@@ -1,0 +1,63 @@
+{
+  "name": "DragonKingdom",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": {
+        "$path": "src/shared"
+      }
+    },
+    "ServerScriptService": {
+      "Server": {
+        "$path": "src/server"
+      }
+    },
+    "StarterPlayer": {
+      "$properties": {
+        "CameraMode": "Classic",
+        "CharacterWalkSpeed": 18
+      },
+      "StarterPlayerScripts": {
+        "Client": {
+          "$path": "src/client"
+        }
+      }
+    },
+    "StarterGui": {
+      "$properties": {
+        "ScreenOrientation": "LandscapeSensor",
+        "ResetPlayerGuiOnSpawn": false
+      }
+    },
+    "Workspace": {
+      "$properties": {
+        "FilteringEnabled": true,
+        "StreamingEnabled": true,
+        "StreamingTargetRadius": 1024,
+        "StreamingMinRadius": 256,
+        "FallenPartsDestroyHeight": -500
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "Ambient": [0.32, 0.3, 0.38],
+        "OutdoorAmbient": [0.45, 0.43, 0.5],
+        "Brightness": 2.4,
+        "ClockTime": 14.5,
+        "GeographicLatitude": 12,
+        "GlobalShadows": true,
+        "EnvironmentDiffuseScale": 0.55,
+        "EnvironmentSpecularScale": 0.7,
+        "ExposureCompensation": 0.18,
+        "ShadowSoftness": 0.35,
+        "Technology": "Future"
+      }
+    },
+    "SoundService": {
+      "$properties": {
+        "AmbientReverb": "Plain",
+        "RespectFilteringEnabled": true
+      }
+    }
+  }
+}

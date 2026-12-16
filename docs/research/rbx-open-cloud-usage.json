@@ -1,0 +1,9 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "Unknown skill: \"rbx-open-cloud-usage\". Available skills: nightfall-gameplay, nightfall-production, nightfall-quality-review, nightfall-world-design, rbx-configs-experimentation, rbx-convert-to-streaming, rbx-create-skill, rbx-debug, rbx-device-simulator-lua, rbx-docs-search, rbx-generate-animation, rbx-import-asset, rbx-input-action-system, rbx-instrument-analytics, rbx-luau-heap-profiling, rbx-network-simulator, rbx-perf-profiling, rbx-permissions, rbx-scene-analysis, rbx-server-authority, rbx-ugc-validation, rbx-unit-test"
+    }
+  ],
+  "isError": true
+}
