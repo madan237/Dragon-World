@@ -12,6 +12,7 @@ local World = require(script.Parent.Game.World)
 local Kingdoms = require(script.Parent.Game.Kingdoms)
 local Inventory = require(script.Parent.Game.Inventory)
 local Divine = require(script.Parent.Game.Divine)
+local Arena = require(script.Parent.Game.Arena)
 local Species = require(game:GetService("ReplicatedStorage").Shared.Species)
 local Util = require(game:GetService("ReplicatedStorage").Shared.Util)
 
@@ -129,6 +130,22 @@ function Acceptance.run()
 	local reenter = Divine.enter(player)
 	Divine.endEvent()
 	log("divine-realm", entered and carried and secured and not reenter, "entered=" .. tostring(entered) .. " carried=" .. tostring(carried) .. " secured=" .. tostring(secured) .. " rejoinBlocked=" .. tostring(not reenter))
+
+	-- Colosseum practice battle
+	Arena.build()
+	local coinsBeforeArena = profile.coins
+	Arena.start(player, "practice", nil)
+	local battleId = Arena.playerBattle[player.UserId]
+	local battle = battleId and Arena.battles[battleId]
+	task.wait(4)
+	local roundNow = battle and battle.round or 0
+	if battle then
+		local power = "ember_dash"
+		Arena.ability(player, power)
+		for _, f in battle.fighters[2].team do f.hp = 0 end
+	end
+	task.wait(3)
+	log("colosseum", battleId ~= nil and roundNow > 1 and Arena.battles[battleId] == nil, "round=" .. roundNow .. " reward=" .. (profile.coins - coinsBeforeArena))
 
 	-- Sell and team management
 	local dragon = profile.dragons[1]

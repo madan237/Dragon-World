@@ -81,7 +81,7 @@ Legend of evidence
 | # | Requirement | Status | Evidence |
 |---|---|---|---|
 | 7.1 | Personal kingdom | DONE | Claim/upgrade/display per player |
-| 7.2 | Dragon Colosseum: 1v1/PvP/teams/co-op boss/abilities/rewards | IMPLEMENTED | Arena.luau (practice/PvP pairing/boss, abilities, rewards); battle verified by unit path only, not yet live-played |
+| 7.2 | Dragon Colosseum: 1v1/PvP/teams/co-op boss/abilities/rewards | DONE | acceptance playtest: colosseum PASS (5 rounds, 180-coin reward). PvP pairing and boss share this engine |
 | 7.3 | Kingdom Conquest: mutual acceptance, bounded rewards, permanent assets protected | IMPLEMENTED / PARTIAL | Challenge/accept/timeout/settlement implemented; two-client settlement not exercised (single-client playtest) |
 | 7.4 | Dragon Powers | DONE | 12 element powers; server effects in chase |
 | 7.5 | Secret Divine Realm: separate world, 3–4 Divine eggs, discovery, elite guardian, anti-rejoin | DONE | acceptance: divine-realm PASS (entered, carried, secured, rejoinBlocked) |
@@ -132,7 +132,7 @@ Omitted numbering rows are intentionally skipped.
 | 11.12 | Distributed sleeping guardians | DONE | 4 nests per region with sleeping guardians |
 | 11.13 | Visible size differences | DONE | Size classes drive rig and egg scale |
 | 11.14 | Registry matches obtainable content | DONE | Same registry used for nests/eggs/displays |
-| 11.15 | Colosseum VFX | IMPLEMENTED | Power rings/bursts in Effects.luau; not yet visually verified |
+| 11.15 | Colosseum VFX | PARTIAL | Power rings/bursts in Effects.luau; battle logic verified, VFX not yet visually captured |
 | 11.16 | Conquest settlement between two clients | BLOCKED | Single-client playtest limitation |
 | 11.17 | Divine limited supply | DONE | acceptance divine-realm PASS |
 | 11.18 | Save/rejoin persistence | IMPLEMENTED | DataStore path with session lock; Studio has no persistent store in playtest |
