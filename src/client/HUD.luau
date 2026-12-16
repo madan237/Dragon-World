@@ -106,7 +106,7 @@ local function request(kind: string, data: any?)
 	Net.request(localPlayer, kind, data)
 end
 
-local function pill(parent: Instance, width: number, accent: Color3): Frame
+local function pill(parent: Instance, width: number, accent: Color3, iconId: string?): Frame
 	local f = new("Frame", {
 		Size = UDim2.fromOffset(width, 42),
 		BackgroundColor3 = CARD,
@@ -114,12 +114,21 @@ local function pill(parent: Instance, width: number, accent: Color3): Frame
 	}, parent)
 	corner(21, f)
 	stroke(accent, 1.5, 0.3, f)
-	local dot = new("Frame", {
-		Size = UDim2.fromOffset(10, 10),
-		Position = UDim2.fromOffset(14, 16),
-		BackgroundColor3 = accent,
-	}, f)
-	corner(5, dot)
+	if iconId then
+		new("ImageLabel", {
+			Size = UDim2.fromOffset(22, 22),
+			Position = UDim2.fromOffset(10, 10),
+			BackgroundTransparency = 1,
+			Image = iconId,
+		}, f)
+	else
+		local dot = new("Frame", {
+			Size = UDim2.fromOffset(10, 10),
+			Position = UDim2.fromOffset(14, 16),
+			BackgroundColor3 = accent,
+		}, f)
+		corner(5, dot)
+	end
 	return f
 end
 
@@ -174,14 +183,14 @@ function HUD.build()
 		BackgroundTransparency = 1,
 	}, root)
 	local topLayout = new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), VerticalAlignment = Enum.VerticalAlignment.Center }, topBar)
-	local coinPill = pill(topBar, 168, GOLD)
+	local coinPill = pill(topBar, 168, GOLD, Config.ICONS.coin)
 	coinLabel = textLabel(coinPill, { Text = "0", Size = UDim2.new(1, -38, 1, 0), Position = UDim2.fromOffset(30, 0), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBlack })
 	textLabel(coinPill, { Text = "GOLD", Size = UDim2.new(1, -38, 0, 10), Position = UDim2.new(0, 30, 1, -13), TextColor3 = MUTED, Font = Enum.Font.GothamMedium })
-	local eggPill = pill(topBar, 120, TEAL)
+	local eggPill = pill(topBar, 120, TEAL, Config.ICONS.egg)
 	eggLabel = textLabel(eggPill, { Text = "0 EGGS", Size = UDim2.new(1, -34, 1, 0), Position = UDim2.fromOffset(30, 0), TextXAlignment = Enum.TextXAlignment.Left })
-	local colPill = pill(topBar, 150, PURPLE)
+	local colPill = pill(topBar, 150, PURPLE, Config.ICONS.dragon)
 	collectionLabel = textLabel(colPill, { Text = "0/300", Size = UDim2.new(1, -34, 1, 0), Position = UDim2.fromOffset(30, 0), TextXAlignment = Enum.TextXAlignment.Left })
-	local trophyPill = pill(topBar, 124, CORAL)
+	local trophyPill = pill(topBar, 124, CORAL, Config.ICONS.trophy)
 	trophyLabel = textLabel(trophyPill, { Text = "0", Size = UDim2.new(1, -34, 1, 0), Position = UDim2.fromOffset(30, 0), TextXAlignment = Enum.TextXAlignment.Left })
 
 	-- Contextual hint
@@ -203,11 +212,11 @@ function HUD.build()
 	}, root)
 	new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, rail)
 	local railButtons = {
-		{ "SHOP", GOLD, function() HUD.open("shop") end },
-		{ "KINGDOM", CORAL, function() HUD.open("kingdom") end },
-		{ "DRAGONS", PURPLE, function() HUD.open("dragons") end },
-		{ "EGGS", TEAL, function() HUD.open("eggs") end },
-		{ "POWERS", GREEN, function() HUD.open("powers") end },
+		{ "SHOP", GOLD, function() HUD.open("shop") end, Config.ICONS.shop },
+		{ "KINGDOM", CORAL, function() HUD.open("kingdom") end, Config.ICONS.castle },
+		{ "DRAGONS", PURPLE, function() HUD.open("dragons") end, Config.ICONS.dragon },
+		{ "EGGS", TEAL, function() HUD.open("eggs") end, Config.ICONS.egg },
+		{ "POWERS", GREEN, function() HUD.open("powers") end, Config.ICONS.sword },
 	}
 	for _, entry in railButtons do
 		local b = new("TextButton", {
@@ -218,12 +227,21 @@ function HUD.build()
 			Font = Enum.Font.GothamBlack,
 			TextColor3 = entry[2],
 			TextScaled = true,
+			TextXAlignment = Enum.TextXAlignment.Right,
 			LayoutOrder = #rail:GetChildren(),
 		}, rail)
 		corner(10, b)
 		stroke(entry[2], 1.5, 0.35, b)
 		pad(6, b)
-		local color = entry[2]
+		new("ImageLabel", {
+			Size = UDim2.fromOffset(24, 24),
+			Position = UDim2.new(0, 8, 0.5, -12),
+			BackgroundTransparency = 1,
+			Image = entry[4],
+		}, b)
+		local label = b:FindFirstChildOfClass("TextLabel")
+		local padding = label and label:FindFirstChildOfClass("UIPadding")
+		if padding then padding.PaddingLeft = UDim.new(0, 30) end
 		local action = entry[3]
 		b.MouseButton1Click:Connect(function() action() end)
 	end
@@ -238,12 +256,14 @@ function HUD.build()
 	corner(12, stats)
 	stroke(TEAL, 1, 0.5, stats)
 	pad(8, stats)
-	speedLabel = textLabel(stats, { Text = "SPEED  Lv 0", Size = UDim2.new(1, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
+	new("ImageLabel", { Size = UDim2.fromOffset(16, 16), Position = UDim2.fromOffset(0, 0), BackgroundTransparency = 1, Image = Config.ICONS.speed }, stats)
+	speedLabel = textLabel(stats, { Text = "SPEED  Lv 0", Size = UDim2.new(1, -22, 0, 14), Position = UDim2.fromOffset(22, 0), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
 	local speedTrack = new("Frame", { Size = UDim2.new(1, 0, 0, 8), Position = UDim2.fromOffset(0, 18), BackgroundColor3 = INK }, stats)
 	corner(4, speedTrack)
 	speedBar = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = TEAL }, speedTrack)
 	corner(4, speedBar)
-	strengthLabel = textLabel(stats, { Text = "STRENGTH  Lv 0", Size = UDim2.new(1, 0, 0, 14), Position = UDim2.fromOffset(0, 32), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
+	new("ImageLabel", { Size = UDim2.fromOffset(16, 16), Position = UDim2.fromOffset(0, 32), BackgroundTransparency = 1, Image = Config.ICONS.strength }, stats)
+	strengthLabel = textLabel(stats, { Text = "STRENGTH  Lv 0", Size = UDim2.new(1, -22, 0, 14), Position = UDim2.fromOffset(22, 32), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
 	local strengthTrack = new("Frame", { Size = UDim2.new(1, 0, 0, 8), Position = UDim2.fromOffset(0, 50), BackgroundColor3 = INK }, stats)
 	corner(4, strengthTrack)
 	strengthBar = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = CORAL }, strengthTrack)
@@ -310,6 +330,28 @@ function HUD.build()
 	divineLabel = textLabel(divineBanner, { Text = "", Size = UDim2.fromScale(1, 1), Font = Enum.Font.GothamBold })
 
 	-- Action button (divine / arena context)
+	local sprintButton = new("TextButton", {
+		Size = UDim2.fromOffset(132, 44),
+		Position = UDim2.new(1, -144, 1, -136),
+		BackgroundColor3 = CARD,
+		Text = "SPRINT",
+		Font = Enum.Font.GothamBlack,
+		TextColor3 = TEAL,
+		TextScaled = true,
+		TextXAlignment = Enum.TextXAlignment.Right,
+	}, root)
+	corner(22, sprintButton)
+	stroke(TEAL, 1.5, 0.3, sprintButton)
+	pad(6, sprintButton)
+	new("ImageLabel", { Size = UDim2.fromOffset(22, 22), Position = UDim2.fromOffset(10, 11), BackgroundTransparency = 1, Image = Config.ICONS.speed }, sprintButton)
+	local sprinting = false
+	sprintButton.MouseButton1Click:Connect(function()
+		sprinting = not sprinting
+		sprintButton.BackgroundColor3 = sprinting and TEAL or CARD
+		sprintButton.TextColor3 = sprinting and INK or TEAL
+		request(Net.REQ.SPRINT, { on = sprinting })
+	end)
+
 	actionButton = new("TextButton", {
 		Size = UDim2.fromOffset(132, 52),
 		Position = UDim2.new(1, -144, 1, -78),

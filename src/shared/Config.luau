@@ -147,4 +147,43 @@ Config.UI_MAX_SCALE = 1.0
 Config.INTERACT_ICON = "✦"
 Config.SHOW_DEV_BADGES = false
 
+-- Original UI icons uploaded to Roblox (assets/icons).
+Config.ICONS = {
+	castle = "rbxassetid://86926402095538",
+	check = "rbxassetid://77110680565693",
+	close = "rbxassetid://78529468686736",
+	coin = "rbxassetid://76954738115939",
+	colosseum = "rbxassetid://106021295352402",
+	cosmos = "rbxassetid://89737444068243",
+	crown = "rbxassetid://71970124861308",
+	crystal = "rbxassetid://76907563246030",
+	dragon = "rbxassetid://126388943615922",
+	egg = "rbxassetid://81066789021186",
+	essence = "rbxassetid://82838619862099",
+	fire = "rbxassetid://84808549611084",
+	habitat = "rbxassetid://112042484198603",
+	hatchery = "rbxassetid://89928331478146",
+	ice = "rbxassetid://94128439117534",
+	light = "rbxassetid://120259566325387",
+	lock = "rbxassetid://116751254962601",
+	map = "rbxassetid://121479575361309",
+	music = "rbxassetid://83898051154030",
+	nature = "rbxassetid://122854787294055",
+	settings = "rbxassetid://132533333123301",
+	shadow = "rbxassetid://135182036026457",
+	shard = "rbxassetid://82355633376783",
+	shield = "rbxassetid://140651053616265",
+	shop = "rbxassetid://80310090957802",
+	sound = "rbxassetid://88390675897714",
+	speed = "rbxassetid://73108702574624",
+	star = "rbxassetid://124091674118872",
+	storm = "rbxassetid://122826603922824",
+	strength = "rbxassetid://110735668944537",
+	sword = "rbxassetid://96444262293345",
+	treadmill = "rbxassetid://91954997292161",
+	trophy = "rbxassetid://123933800443996",
+	venom = "rbxassetid://80002109362814",
+	water = "rbxassetid://109541670172969",
+}
+
 return Config

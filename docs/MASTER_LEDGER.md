@@ -94,8 +94,8 @@ Legend of evidence
 | 8.3 | Random rocks, varied (not identical) trees | DONE | Per-instance RNG variation |
 | 8.4 | No straight rivers / empty plots / cloned dragon piles | DONE | Crooked path noise; furnished plots; per-species rigs |
 | 8.5 | No old jungle spawn or presentation-style UI | DONE | New hub and HUD |
-| 8.6 | Original Blender art (dragons/eggs/props/architecture/thumbnail) | DONE (source) / BLOCKED (in-game) | assets/blender sources + GLB exports; no verified upload path into the experience, so the game renders procedurally |
-| 8.7 | Strong icons/typography/reward feedback | DONE | HUD glyph system, rarity colors, reward popups; icons in assets/icons |
+| 8.6 | Original Blender art (dragons/eggs/props/architecture/thumbnail) | PARTIAL | assets/blender sources + GLB exports. UI icons ARE uploaded and used in the HUD (35 rbxassetid icons); GLB models and audio still have no verified upload path, so dragons render procedurally |
+| 8.7 | Strong icons/typography/reward feedback | DONE | 35 original icons uploaded to Roblox and wired into the HUD (pills, quick rail, stats, sprint); rarity colors and reward popups. evidence/play_hud_icons.jpg |
 
 ## 9. Mobile-first UI
 | # | Requirement | Status | Evidence |
@@ -149,7 +149,7 @@ Omitted numbering rows are intentionally skipped.
 | 12.5 | Desktop/mobile evidence | PARTIAL | Desktop playtest screenshot captured; mobile capture not available |
 | 12.6 | Multiplayer verification | BLOCKED | Single-client playtest limitation |
 | 12.7 | Performance measurements | DONE | Terrain: 2.29M voxels 0.07s build + 0.03s write; hub 1,705 parts in 0.02s |
-| 12.8 | Original thumbnail/icon | DONE (source) | assets/thumbnails + assets/icons (upload blocked) |
+| 12.8 | Original thumbnail/icon | DONE (source) / PARTIAL | assets/thumbnails + assets/icons; icons uploaded and used, thumbnail upload still blocked |
 | 12.9 | Completion ledger | DONE | This document |
 
 ## 13. Constraints
@@ -165,10 +165,10 @@ Omitted numbering rows are intentionally skipped.
    tool launches a single client. The multiplayer logic (pursuit transfer,
    conquest settlement) is implemented server-side and exercised where a single
    client can exercise it.
-2. **Asset uploads**: there is no verified upload path for the original GLB
-   models, icons and WAV audio into the experience, so the shipped game renders
-   from procedural geometry and the Blender/icon/audio assets remain source
-   deliverables.
+2. **Asset uploads**: UI icons were uploaded through Studio `upload_image`
+   and are used in the HUD. GLB models and WAV audio still have no verified
+   upload path, so dragons render from procedural geometry and those assets
+   remain source deliverables.
 3. **Robux product**: none can exist until an experience is published; the
    treadmill speed-up remains plumbing only.
 4. **DataStore persistence** in Studio playtests depends on place API access;
