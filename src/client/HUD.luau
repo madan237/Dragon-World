@@ -383,11 +383,11 @@ function HUD.build()
 	stroke(CORAL, 2, 0.1, challengeFrame)
 	pad(12, challengeFrame)
 	challengeLabel = textLabel(challengeFrame, { Text = "", Size = UDim2.new(1, 0, 0, 40), TextWrapped = true, Font = Enum.Font.GothamBold, TextScaled = true })
-	local acceptRow = new("Frame", { Size = UDim2.new(1, 0, 0, 40), Position = UDim2.fromOffset(0, 54), BackgroundTransparency = 1 }, challengeFrame)
+	local acceptRow = new("Frame", { Size = UDim2.new(1, 0, 0, 46), Position = UDim2.fromOffset(0, 54), BackgroundTransparency = 1 }, challengeFrame)
 	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), HorizontalAlignment = Enum.HorizontalAlignment.Center }, acceptRow)
-	local accept = new("TextButton", { Size = UDim2.fromOffset(140, 40), BackgroundColor3 = GREEN, Text = "ACCEPT", Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, acceptRow)
+	local accept = new("TextButton", { Size = UDim2.fromOffset(140, 46), BackgroundColor3 = GREEN, Text = "ACCEPT", Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, acceptRow)
 	corner(10, accept)
-	local decline = new("TextButton", { Size = UDim2.fromOffset(140, 40), BackgroundColor3 = CARD2, Text = "DECLINE", Font = Enum.Font.GothamBlack, TextColor3 = TEXT, TextScaled = true }, acceptRow)
+	local decline = new("TextButton", { Size = UDim2.fromOffset(140, 46), BackgroundColor3 = CARD2, Text = "DECLINE", Font = Enum.Font.GothamBlack, TextColor3 = TEXT, TextScaled = true }, acceptRow)
 	corner(10, decline)
 	accept.MouseButton1Click:Connect(function()
 		if state.challenge then
@@ -435,15 +435,15 @@ function HUD.build()
 	pad(14, panelCard)
 	panelTitle = textLabel(panelCard, { Text = "", Size = UDim2.new(1, -48, 0, 30), Font = Enum.Font.GothamBlack, TextXAlignment = Enum.TextXAlignment.Left })
 	local close = new("TextButton", {
-		Size = UDim2.fromOffset(38, 38),
-		Position = UDim2.new(1, -38, 0, 0),
+		Size = UDim2.fromOffset(46, 46),
+		Position = UDim2.new(1, -46, 0, -4),
 		BackgroundColor3 = CARD2,
 		Text = "X",
 		Font = Enum.Font.GothamBlack,
 		TextColor3 = TEXT,
 		TextScaled = true,
 	}, panelCard)
-	corner(19, close)
+	corner(23, close)
 	close.MouseButton1Click:Connect(function() HUD.close() end)
 	panelBody = new("ScrollingFrame", {
 		Size = UDim2.new(1, 0, 1, -42),
