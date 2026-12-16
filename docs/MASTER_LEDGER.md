@@ -94,7 +94,7 @@ Legend of evidence
 | 8.3 | Random rocks, varied (not identical) trees | DONE | Per-instance RNG variation |
 | 8.4 | No straight rivers / empty plots / cloned dragon piles | DONE | Crooked path noise; furnished plots; per-species rigs |
 | 8.5 | No old jungle spawn or presentation-style UI | DONE | New hub and HUD |
-| 8.6 | Original Blender art (dragons/eggs/props/architecture/thumbnail) | PARTIAL | assets/blender sources + GLB exports; GLB kits imported into the place as MeshParts and 35 icons uploaded to the HUD. Original WAV audio still unuploaded (needs an approved upload directory) |
+| 8.6 | Original Blender art (dragons/eggs/props/architecture/thumbnail) | PARTIAL | assets/blender sources + GLB exports; GLB kits imported into the place as MeshParts, 35 icons in the HUD, thumbnail rendered+uploaded. Original WAV audio still unuploaded (needs an approved upload directory) |
 | 8.7 | Strong icons/typography/reward feedback | DONE | 35 original icons uploaded to Roblox and wired into the HUD (pills, quick rail, stats, sprint); rarity colors and reward popups. evidence/play_hud_icons.jpg |
 
 ## 9. Mobile-first UI
@@ -149,7 +149,7 @@ Omitted numbering rows are intentionally skipped.
 | 12.5 | Desktop/mobile evidence | PARTIAL | Desktop playtest screenshot captured; mobile capture not available |
 | 12.6 | Multiplayer verification | DONE | Real 2-player Studio test (1 server + 2 clients): all 18 acceptance stages PASS incl. theft, pursuit transfer and Conquest settlement (evidence/acceptance_2p.txt) |
 | 12.7 | Performance measurements | DONE | Terrain: 2.29M voxels 0.07s build + 0.03s write; hub 1,705 parts in 0.02s |
-| 12.8 | Original thumbnail/icon | DONE (source) / PARTIAL | assets/thumbnails + assets/icons; icons uploaded and used, thumbnail upload still blocked |
+| 12.8 | Original thumbnail/icon | DONE | 35 HUD icons uploaded and used; original thumbnail rendered from the Aetherion Blender source (assets/blender/scripts/render_thumbnail.py) and uploaded as rbxassetid://94795302752834 |
 | 12.9 | Completion ledger | DONE | This document |
 
 ## 13. Constraints
