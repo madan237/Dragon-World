@@ -155,6 +155,78 @@ function Acceptance.run()
 		Inventory.sellDragon(player, dragon.uid)
 		log("sell-dragon", profile.coins > coinsBeforeSell, "coins=" .. profile.coins)
 	end
+	-- Multiplayer-only stages (need two real clients in the same server).
+	local players = Players:GetPlayers()
+	if #players < 2 then
+		log("multiplayer", false, "only " .. #players .. " client(s) in this playtest")
+	else
+		local p1, p2 = players[1], players[2]
+		local prof1 = Profiles.get(p1) or Profiles.load(p1)
+		local prof2 = Profiles.get(p2) or Profiles.load(p2)
+		prof1.coins = 60000
+		prof2.coins = 60000
+		local nest = nil
+		for _ = 1, 24 do
+			nest = World.nests["n1_2"]
+			if nest and nest.egg then break end
+			task.wait(0.5)
+		end
+		if not nest or not nest.egg then
+			log("second-player-theft", false, "no egg available at n1_2")
+		else
+			local c1 = p1.Character or p1.CharacterAdded:Wait()
+			local c2 = p2.Character or p2.CharacterAdded:Wait()
+			local r1 = c1:WaitForChild("HumanoidRootPart", 10)
+			local r2 = c2:WaitForChild("HumanoidRootPart", 10)
+			r1.CFrame = CFrame.new(nest.position + Vector3.new(0, 5, 10))
+			task.wait(0.3)
+			local stole = World.steal(p1, "n1_2")
+			local eggId = nil
+			for _ = 1, 30 do
+				for uid, egg in World.eggById do
+					if egg.grounded and not egg.secured then eggId = uid end
+				end
+				if eggId then break end
+				task.wait(0.5)
+			end
+			local dropped = eggId ~= nil
+			local picked, transfers, secured = false, false, false
+			if eggId then
+				local eggPos = World.eggById[eggId].model:GetPivot().Position
+				r2.CFrame = CFrame.new(eggPos + Vector3.new(0, 5, 4))
+				task.wait(0.3)
+				picked = World.pickupEgg(p2, eggId)
+				transfers = nest.guardian.target == p2.UserId
+				local eggsBefore = #prof2.eggs
+				r2.CFrame = CFrame.new(0, 22, 30)
+				task.wait(1.5)
+				secured = #prof2.eggs > eggsBefore
+			end
+			log("second-player-theft", stole and dropped and picked and transfers and secured,
+				"stole=" .. tostring(stole) .. " dropped=" .. tostring(dropped) .. " picked=" .. tostring(picked)
+				.. " pursuitTransferred=" .. tostring(transfers) .. " secured=" .. tostring(secured))
+		end
+		-- Kingdom Conquest between two rulers.
+		if prof1.kingdom == nil then Kingdoms.claim(p1, 1) end
+		if prof2.kingdom == nil then Kingdoms.claim(p2, 2) end
+		local challenged = Arena.challenge(p1, p2.UserId)
+		local challengeId = nil
+		for id in Arena.conquestChallenges do challengeId = id end
+		local accepted = challengeId ~= nil and Arena.respond(p2, challengeId, true)
+		task.wait(4)
+		local battleId = Arena.playerBattle[p1.UserId]
+		local battle = battleId and Arena.battles[battleId]
+		local trophiesBefore = prof1.trophies + prof2.trophies
+		if battle then
+			for _, f in battle.fighters[2].team do f.hp = 0 end
+		end
+		task.wait(3)
+		local settled = trophiesBefore ~= (prof1.trophies + prof2.trophies)
+		log("conquest-2p", challenged and accepted and settled,
+			"challenge=" .. tostring(challenged) .. " accept=" .. tostring(accepted) .. " settled=" .. tostring(settled)
+			.. " trophies " .. trophiesBefore .. "->" .. (prof1.trophies + prof2.trophies))
+	end
+
 	log("done", true, "all stages executed")
 end
 

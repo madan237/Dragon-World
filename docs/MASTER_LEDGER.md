@@ -121,7 +121,7 @@ Omitted numbering rows are intentionally skipped.
 | 11.1 | Immediate steal attempt | DONE | acceptance steal PASS |
 | 11.2 | Untrained capture | DONE | acceptance capture PASS |
 | 11.3 | Physical drop | DONE | acceptance capture-drops-egg PASS |
-| 11.4 | Second-player theft | BLOCKED | Requires a second client; MCP playtest starts one client |
+| 11.4 | Second-player theft | BLOCKED | Requires a second client; MCP playtest starts one client. The harness now runs this stage automatically when a 2-player test exists |
 | 11.5 | Pursuit transfer | PARTIAL | Verified transfer to the picking-up carrier; two distinct players blocked as above |
 | 11.6 | Escape | DONE | acceptance escape-secures PASS |
 | 11.7 | Correct hatch | DONE | acceptance hatch PASS (dragons+1, collection+1) |
@@ -129,8 +129,8 @@ Omitted numbering rows are intentionally skipped.
 | 11.9 | Treadmill gains/upgrades | DONE | acceptance treadmill PASS |
 | 11.10 | Visible kingdom upgrades | DONE | tier rebuild; acceptance kingdom claim/upgrade PASS |
 | 11.11 | All 15 regions accessible | DONE | Lazy generation; region 1 live-verified; route contiguous |
-| 11.12 | Distributed sleeping guardians | DONE | 4 nests per region with sleeping guardians |
-| 11.13 | Visible size differences | DONE | Size classes drive rig and egg scale |
+| 11.12 | Distributed sleeping guardians | DONE | 4 nests per region; guardian dragon + nest + egg verified visually (evidence/wild_guardian.jpg) |
+| 11.13 | Visible size differences | DONE | Size classes drive rig and egg scale; guardian rig verified in playtest |
 | 11.14 | Registry matches obtainable content | DONE | Same registry used for nests/eggs/displays |
 | 11.15 | Colosseum VFX | PARTIAL | Power rings/bursts in Effects.luau; battle logic verified, VFX not yet visually captured |
 | 11.16 | Conquest settlement between two clients | BLOCKED | Single-client playtest limitation |
