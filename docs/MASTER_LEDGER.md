@@ -82,7 +82,7 @@ Legend of evidence
 |---|---|---|---|
 | 7.1 | Personal kingdom | DONE | Claim/upgrade/display per player |
 | 7.2 | Dragon Colosseum: 1v1/PvP/teams/co-op boss/abilities/rewards | DONE | acceptance playtest: colosseum PASS (5 rounds, 180-coin reward). PvP pairing and boss share this engine |
-| 7.3 | Kingdom Conquest: mutual acceptance, bounded rewards, permanent assets protected | IMPLEMENTED / PARTIAL | Challenge/accept/timeout/settlement implemented; two-client settlement not exercised (single-client playtest) |
+| 7.3 | Kingdom Conquest: mutual acceptance, bounded rewards, permanent assets protected | DONE | 2-player playtest: challenge=true accept=true battle=true settled=true trophies 0/0->34/0; kingdoms never change hands (evidence/acceptance_2p.txt) |
 | 7.4 | Dragon Powers | DONE | 12 element powers; server effects in chase |
 | 7.5 | Secret Divine Realm: separate world, 3–4 Divine eggs, discovery, elite guardian, anti-rejoin | DONE | acceptance: divine-realm PASS (entered, carried, secured, rejoinBlocked) |
 
@@ -121,7 +121,7 @@ Omitted numbering rows are intentionally skipped.
 | 11.1 | Immediate steal attempt | DONE | acceptance steal PASS |
 | 11.2 | Untrained capture | DONE | acceptance capture PASS |
 | 11.3 | Physical drop | DONE | acceptance capture-drops-egg PASS |
-| 11.4 | Second-player theft | BLOCKED | Requires a second client; MCP playtest starts one client. The harness now runs this stage automatically when a 2-player test exists |
+| 11.4 | Second-player theft | DONE | 2-player playtest: stole=true dropped=true picked=true pursuitTransferred=true secured=true (evidence/acceptance_2p.txt) |
 | 11.5 | Pursuit transfer | PARTIAL | Verified transfer to the picking-up carrier; two distinct players blocked as above |
 | 11.6 | Escape | DONE | acceptance escape-secures PASS |
 | 11.7 | Correct hatch | DONE | acceptance hatch PASS (dragons+1, collection+1) |
@@ -133,7 +133,7 @@ Omitted numbering rows are intentionally skipped.
 | 11.13 | Visible size differences | DONE | Size classes drive rig and egg scale; guardian rig verified in playtest |
 | 11.14 | Registry matches obtainable content | DONE | Same registry used for nests/eggs/displays |
 | 11.15 | Colosseum VFX | PARTIAL | Power rings/bursts in Effects.luau; battle logic verified, VFX not yet visually captured |
-| 11.16 | Conquest settlement between two clients | BLOCKED | Single-client playtest limitation |
+| 11.16 | Conquest settlement between two clients | DONE | 2-player playtest: battle settled, challenger +34 trophies, defender floored at 0 (evidence/acceptance_2p.txt) |
 | 11.17 | Divine limited supply | DONE | acceptance divine-realm PASS |
 | 11.18 | Save/rejoin persistence | IMPLEMENTED | DataStore path with session lock; Studio has no persistent store in playtest |
 | 11.19 | Mobile controls | DONE | HUD touch targets; desktop playtest only |
@@ -161,10 +161,10 @@ Omitted numbering rows are intentionally skipped.
 | 13.4 | No unnecessary software installs | DONE |
 
 ## Known environment limitations (honest list)
-1. **Two-client verification** cannot be run: the Studio MCP `start_stop_play`
-   tool launches a single client. The multiplayer logic (pursuit transfer,
-   conquest settlement) is implemented server-side and exercised where a single
-   client can exercise it.
+1. **Two-client verification** runs through Studio's "Clients and Servers"
+   test mode (started from the Studio UI; the MCP play tool only launches a
+   single client). Both multiplayer stages now pass there - see
+   evidence/acceptance_2p.txt.
 2. **Asset uploads**: UI icons were uploaded through Studio `upload_image`
    and are used in the HUD. GLB models and WAV audio still have no verified
    upload path, so dragons render from procedural geometry and those assets

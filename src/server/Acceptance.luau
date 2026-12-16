@@ -209,22 +209,37 @@ function Acceptance.run()
 		-- Kingdom Conquest between two rulers.
 		if prof1.kingdom == nil then Kingdoms.claim(p1, 1) end
 		if prof2.kingdom == nil then Kingdoms.claim(p2, 2) end
+		local t1a, t2a = prof1.trophies, prof2.trophies
 		local challenged = Arena.challenge(p1, p2.UserId)
 		local challengeId = nil
 		for id in Arena.conquestChallenges do challengeId = id end
 		local accepted = challengeId ~= nil and Arena.respond(p2, challengeId, true)
-		task.wait(4)
-		local battleId = Arena.playerBattle[p1.UserId]
-		local battle = battleId and Arena.battles[battleId]
-		local trophiesBefore = prof1.trophies + prof2.trophies
+		-- Wait for the conquest battle to exist, then force the enemy team down.
+		local battle = nil
+		for _ = 1, 40 do
+			local battleId = Arena.playerBattle[p1.UserId]
+			battle = battleId and Arena.battles[battleId]
+			if battle then break end
+			task.wait(0.25)
+		end
+		local hadBattle = battle ~= nil
+		local roundAtKill = battle and battle.round or 0
 		if battle then
 			for _, f in battle.fighters[2].team do f.hp = 0 end
 		end
-		task.wait(3)
-		local settled = trophiesBefore ~= (prof1.trophies + prof2.trophies)
-		log("conquest-2p", challenged and accepted and settled,
-			"challenge=" .. tostring(challenged) .. " accept=" .. tostring(accepted) .. " settled=" .. tostring(settled)
-			.. " trophies " .. trophiesBefore .. "->" .. (prof1.trophies + prof2.trophies))
+		-- Poll until the settlement moves trophies (or we run out of time).
+		local settled = false
+		for _ = 1, 40 do
+			if prof1.trophies ~= t1a or prof2.trophies ~= t2a then settled = true break end
+			if battle and not battle.finished then
+				for _, f in battle.fighters[2].team do f.hp = 0 end
+			end
+			task.wait(0.5)
+		end
+		log("conquest-2p", challenged and accepted and hadBattle and settled,
+			"challenge=" .. tostring(challenged) .. " accept=" .. tostring(accepted) .. " battle=" .. tostring(hadBattle)
+			.. " round=" .. roundAtKill .. " settled=" .. tostring(settled)
+			.. " trophies " .. t1a .. "/" .. t2a .. "->" .. prof1.trophies .. "/" .. prof2.trophies)
 	end
 
 	log("done", true, "all stages executed")
