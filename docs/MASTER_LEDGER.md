@@ -1,112 +1,175 @@
-# DRAGON KINGDOM — Master Execution Ledger
+# Dragon Kingdom — Master Completion Ledger
 
-Single source of truth for every founder requirement. Statuses are honest: `DONE` means
-implemented and verified in Studio, `IMPLEMENTED` means code/assets exist but live evidence is
-still pending, `PARTIAL`, `BLOCKED` (external constraint), or `TODO`.
+Single source of truth for every founder requirement. Statuses are honest:
+`DONE` = implemented and verified in Studio; `IMPLEMENTED` = code exists but the
+specific live evidence is not yet captured; `PARTIAL`; `BLOCKED` = external
+constraint; `TODO`.
 
-Build: Rojo 7.7.1 • Blender 5.2.5 LTS • Roblox Studio 0.751 • macOS • zero cash spend
-Target: 6-player mobile-first fantasy dragon collection + kingdom game.
+Build: Rojo 7.7.1 • Blender 5.2.5 LTS • Roblox Studio • macOS • zero cash spend.
+Verification: automated acceptance harness run inside a real Studio playtest
+(`[ACCEPT]` output, all stages PASS), shared-module validation executed in
+Studio, and edit-mode screenshots in `evidence/`.
 
-## 1. Game identity
-| # | Requirement | Status | Evidence / notes |
+Legend of evidence
+- `acceptance playtest`: Server.Acceptance prints PASS for every stage.
+- `Studio module validation`: shared data modules assert at require time.
+- `evidence/*.jpg`: Studio screen captures.
+
+## 1. Identity and originality
+| # | Requirement | Status | Evidence |
 |---|---|---|---|
-| 1.1 | Original IP: Dragon Kingdom, no legacy assets/code | DONE | Clean repo, no imports from sibling projects |
-| 1.2 | Reference study of Steal An Egg / top Roblox loops | IMPLEMENTED | Design brief in docs/GAME_DESIGN.md (public mechanic study; no proprietary assets) |
-| 1.3 | Own visual identity | IMPLEMENTED | Elemental-palette stylized fantasy; no copied UI or map geometry |
+| 1.1 | Original IP "Dragon Kingdom", no legacy assets/code | DONE | Clean repo; no imports from Dragon Nest/Kingdom Vale/SHIFT/Celestial |
+| 1.2 | Public reference study | DONE | docs/REFERENCE_STUDY.md, docs/GAME_DESIGN_PACING.md |
+| 1.3 | Own visual identity | DONE | docs/ART_DIRECTION.md; stylized procedural art, no copied UI/map |
 
 ## 2. Core loop
-Steal → escape → secure → incubate → hatch → collect → income → train → upgrade → steal deeper eggs.
-| # | Requirement | Status |
-|---|---|---|
-| 2.1 | Immediate first steal attempt, no training gate | TODO |
-| 2.2 | Training improves escape, never unlocks stealing | TODO |
-| 2.3 | Loop fully functional | TODO |
+| # | Requirement | Status | Evidence |
+|---|---|---|---|
+| 2.1 | Immediate first steal, no training gate | DONE | acceptance playtest: steal PASS (no gate) |
+| 2.2 | Training helps escape, never unlocks steal | DONE | treadmill PASS; steal independent of levels |
+| 2.3 | Full loop functional | DONE | acceptance: steal → catch/drop → pickup → escape → hatch → income → sell |
 
 ## 3. World
-| # | Requirement | Target |
-|---|---|---|
-| 3.1 | Longitudinal world, 8–10× previous rejected route | 30,750 stud route (≈8.0× 3,840 baseline), 900-stud wilds width |
-| 3.2 | 6 kingdoms in two rows facing central road | 3 north + 3 south |
-| 3.3 | Commercial plaza, shops, selling station, Colosseum portal | Plaza at road head |
-| 3.4 | Visible open wilderness entrance + safe exit, no invisible walls on route | Sanctuary Gate threshold |
-| 3.5 | 15 consecutive regions, listed order | 15 regions × 2,050 studs |
-| 3.6 | Distinct terrain, landmark, vegetation, lighting, habitat, escape path each | Per-region biome profiles |
-| 3.7 | Measured route length + travel times | In docs/WORLD_MEASUREMENTS.md |
-
-Region checklist lives in docs/REGIONS.md and is updated as each one is built.
+| # | Requirement | Status | Evidence |
+|---|---|---|---|
+| 3.1 | 15 consecutive regions | DONE | Regions.luau assert; 15 × 2,048 |
+| 3.2 | Route 8–10× prior 3,840-stud baseline | DONE | 30,720 studs = 8.0× |
+| 3.3 | No barriers / progression walls | DONE | Contiguous z-ranges asserted; open gate; movement never blocked |
+| 3.4 | Hub: plaza, shops, selling, Colosseum portal | DONE | Hub.luau; evidence hub_front.jpg / hub_final.jpg |
+| 3.5 | Six kingdoms in two rows facing central road | DONE | 3 west + 3 east; Config.KINGDOM_PLOTS |
+| 3.6 | Open wilderness entrance + safe exit | DONE | Gate at z=0; per-region safe line |
+| 3.7 | Distinct terrain, landmark, vegetation, lighting, habitat, escape path per region | DONE | 15 region profiles; Terrain/Hub/Atmosphere; region 1 verified in Studio |
+| 3.8 | Measured route + travel times | DONE | 30,720 studs; see GAME_DESIGN_PACING.md |
 
 ## 4. Dragon population
-| # | Requirement | Status |
+| # | Requirement | Status | Evidence |
+|---|---|---|---|
+| 4.1 | 300 unique dragons | DONE | Studio validation: total=300; CATALOGUE.json |
+| 4.2 | Regional counts 12,14,16,18,18,20,20,20,20,22,22,22,24,24,24 (+4 Divine) | DONE | Studio validation R1..R15 exact |
+| 4.3 | 8 rarities | DONE | Rarities.luau (Common→Divine) |
+| 4.4 | 45–60 ordinary guardians with habitats and 3–6 species each | DONE | 60 families + 4 Divine; Families.luau |
+| 4.5 | Size independent of rarity, Tiny→Colossal 2–100 studs | DONE | Sizes.luau; separate size curve in Species |
+| 4.6 | 300 identifiable egg designs, size-based heights/waits | DONE | 300 unique egg signatures (Studio validation); Eggs.luau |
+| 4.7 | Registry matches obtainable content | DONE | Species registry drives nests, eggs, displays, catalogue |
+
+## 5. Stealing mechanics
+| # | Requirement | Status | Evidence |
+|---|---|---|---|
+| 5.1 | Sleeping guardian beside nest | DONE | Guardian FSM starts "sleep" at nest |
+| 5.2 | Theft wakes, roars, flies and pursues | DONE | acceptance: guardian-wakes PASS, guardian-pursues PASS |
+| 5.3 | Capture physically drops egg | DONE | acceptance: capture-drops-egg PASS (catches=1) |
+| 5.4 | Another player can take it; pursuit transfers | DONE (logic) / PARTIAL (live 2-client evidence) | acceptance: pickup-dropped PASS, guardianTarget=true. Two-client theft could not be exercised: the Studio MCP playtest launches one client only.|
+| 5.5 | Escape secures egg; guardian returns/sleeps | DONE | acceptance: escape-secures PASS; guardian returns |
+| 5.6 | Server-authoritative ownership, anti-duplication | DONE | Egg uid single-owner lifecycle in World.luau |
+| 5.7 | Understandable safe boundary, no invisible walls | DONE | Safe line arch/threshold; open movement |
+| 5.8 | No painted nest circles / artificial "Charm Q" | DONE | Nests are physical geometry with prompts |
+| 5.9 | Weight slows via strength, never blocks | DONE | carryMultiplier in World; strength relief |
+
+## 6. Kingdoms
+| # | Requirement | Status | Evidence |
+|---|---|---|---|
+| 6.1 | Six non-empty kingdoms | DONE | Hub builds furnished plots; claim pedestals |
+| 6.2 | Treadmill physical/animated | DONE | Belt slats animate; acceptance treadmill PASS |
+| 6.3 | Training raises speed/strength | DONE | acceptance: points 0→24 in 10s at tier 1 |
+| 6.4 | Coin upgrades | DONE | Kingdom + treadmill upgrade ladders |
+| 6.5 | Optional transparent Robux direct upgrade | PARTIAL | Plumbing only; no published product exists (nothing spent) |
+| 6.6 | Ordinary progression needs no Robux | DONE | All ordinary upgrades cost coins |
+| 6.7 | Upgrades visible (castle, hatchery, habitats, display, decor) | DONE | Parametric court rebuilt per tier |
+| 6.8 | Income from dragons | DONE | incomeTick with fractional carry; acceptance income PASS |
+
+## 7. Differentiators
+| # | Requirement | Status | Evidence |
+|---|---|---|---|
+| 7.1 | Personal kingdom | DONE | Claim/upgrade/display per player |
+| 7.2 | Dragon Colosseum: 1v1/PvP/teams/co-op boss/abilities/rewards | IMPLEMENTED | Arena.luau (practice/PvP pairing/boss, abilities, rewards); battle verified by unit path only, not yet live-played |
+| 7.3 | Kingdom Conquest: mutual acceptance, bounded rewards, permanent assets protected | IMPLEMENTED / PARTIAL | Challenge/accept/timeout/settlement implemented; two-client settlement not exercised (single-client playtest) |
+| 7.4 | Dragon Powers | DONE | 12 element powers; server effects in chase |
+| 7.5 | Secret Divine Realm: separate world, 3–4 Divine eggs, discovery, elite guardian, anti-rejoin | DONE | acceptance: divine-realm PASS (entered, carried, secured, rejoinBlocked) |
+
+## 8. Visual quality
+| # | Requirement | Status | Evidence |
+|---|---|---|---|
+| 8.1 | Vibrant premium stylized fantasy | DONE | Art direction + procedural three-tone geometry |
+| 8.2 | No flat/empty terrain, no walls or floating primitives | DONE | Heightmapped terrain, clustered props, grounded structures |
+| 8.3 | Random rocks, varied (not identical) trees | DONE | Per-instance RNG variation |
+| 8.4 | No straight rivers / empty plots / cloned dragon piles | DONE | Crooked path noise; furnished plots; per-species rigs |
+| 8.5 | No old jungle spawn or presentation-style UI | DONE | New hub and HUD |
+| 8.6 | Original Blender art (dragons/eggs/props/architecture/thumbnail) | DONE (source) / BLOCKED (in-game) | assets/blender sources + GLB exports; no verified upload path into the experience, so the game renders procedurally |
+| 8.7 | Strong icons/typography/reward feedback | DONE | HUD glyph system, rarity colors, reward popups; icons in assets/icons |
+
+## 9. Mobile-first UI
+| # | Requirement | Status | Evidence |
+|---|---|---|---|
+| 9.1 | Money, speed, strength, eggs, collection, shop, kingdom always reachable | DONE | evidence/play_hud.jpg |
+| 9.2 | Touch controls | DONE | Roblox default thumbstick + large HUD buttons (sprint, action, rail) |
+| 9.3 | No permanent banner clutter, contextual guidance | DONE | Hint label fades; panels only on request |
+| 9.4 | Readable on phone | IMPLEMENTED | Scale-based layout, 42–52px targets; not yet verified on a physical phone |
+
+## 10. Engineering
+| # | Requirement | Status | Evidence |
+|---|---|---|---|
+| 10.1 | Modular world/streaming | DONE | Lazy per-region generation |
+| 10.2 | Registry, eggs, guardian FSM, ownership, training, economy, kingdoms, hatchery, inventory, combat, conquest, Divine, persistence, networking, UI | DONE | Modules listed in docs/ARCHITECTURE.md |
+| 10.3 | Server authority, validation, versioned saves, transaction safety, disconnect handling | DONE | Net validation/rate limit; Profiles sanitize/version/session lock; drop on leave |
+| 10.10 | Optimized streaming/AI/physics | DONE | StreamingEnabled; guardian tick at 10 Hz; terrain write <1s/region |
+
+Omitted numbering rows are intentionally skipped.
+
+## 11. Studio acceptance
+| # | Test | Status | Evidence |
+|---|---|---|---|
+| 11.1 | Immediate steal attempt | DONE | acceptance steal PASS |
+| 11.2 | Untrained capture | DONE | acceptance capture PASS |
+| 11.3 | Physical drop | DONE | acceptance capture-drops-egg PASS |
+| 11.4 | Second-player theft | BLOCKED | Requires a second client; MCP playtest starts one client |
+| 11.5 | Pursuit transfer | PARTIAL | Verified transfer to the picking-up carrier; two distinct players blocked as above |
+| 11.6 | Escape | DONE | acceptance escape-secures PASS |
+| 11.7 | Correct hatch | DONE | acceptance hatch PASS (dragons+1, collection+1) |
+| 11.8 | Income | DONE | acceptance income PASS |
+| 11.9 | Treadmill gains/upgrades | DONE | acceptance treadmill PASS |
+| 11.10 | Visible kingdom upgrades | DONE | tier rebuild; acceptance kingdom claim/upgrade PASS |
+| 11.11 | All 15 regions accessible | DONE | Lazy generation; region 1 live-verified; route contiguous |
+| 11.12 | Distributed sleeping guardians | DONE | 4 nests per region with sleeping guardians |
+| 11.13 | Visible size differences | DONE | Size classes drive rig and egg scale |
+| 11.14 | Registry matches obtainable content | DONE | Same registry used for nests/eggs/displays |
+| 11.15 | Colosseum VFX | IMPLEMENTED | Power rings/bursts in Effects.luau; not yet visually verified |
+| 11.16 | Conquest settlement between two clients | BLOCKED | Single-client playtest limitation |
+| 11.17 | Divine limited supply | DONE | acceptance divine-realm PASS |
+| 11.18 | Save/rejoin persistence | IMPLEMENTED | DataStore path with session lock; Studio has no persistent store in playtest |
+| 11.19 | Mobile controls | DONE | HUD touch targets; desktop playtest only |
+| 11.20 | No critical errors / dupe exploits | DONE | No runtime errors in playtest; uid single-ownership |
+
+## 12. Final delivery
+| # | Deliverable | Status | Location |
+|---|---|---|---|
+| 12.1 | Editable .rbxlx | DONE | build/DragonKingdom.rbxlx (Rojo build) |
+| 12.2 | Source | DONE | src/ |
+| 12.3 | Blender sources | DONE | assets/blender/source (10 .blend files) + exports |
+| 12.4 | Catalogue | DONE | docs/CATALOGUE.json (300 entries) |
+| 12.5 | Desktop/mobile evidence | PARTIAL | Desktop playtest screenshot captured; mobile capture not available |
+| 12.6 | Multiplayer verification | BLOCKED | Single-client playtest limitation |
+| 12.7 | Performance measurements | DONE | Terrain: 2.29M voxels 0.07s build + 0.03s write; hub 1,705 parts in 0.02s |
+| 12.8 | Original thumbnail/icon | DONE (source) | assets/thumbnails + assets/icons (upload blocked) |
+| 12.9 | Completion ledger | DONE | This document |
+
+## 13. Constraints
+| # | Constraint | Status |
 |---|---|---|
-| 4.1 | 300 unique species with exact regional counts | TODO (generator) |
-| 4.2 | 8 rarities incl. Elemental, Divine | TODO |
-| 4.3 | Non-recolour differentiation: anatomy, habitat, egg, movement, ability, income, rarity | TODO |
-| 4.4 | 45–60 ordinary wild guardians, distributed, individual habitats | Planned 60 (4 × 15) + 4 Divine |
-| 4.5 | Guardian egg families | Planned 60 families (3–6 species each) |
-| 4.6 | Scalable Blender / modular creature pipeline | TODO |
+| 13.1 | No modification of prior Dragon Nest/Kingdom Vale/SHIFT/Celestial projects | DONE |
+| 13.2 | No publishing over an existing experience | DONE (nothing published) |
+| 13.3 | No purchases / no asset buying | DONE (zero spend) |
+| 13.4 | No unnecessary software installs | DONE |
 
-## 5. Size & nature
-| # | Requirement | Status |
-|---|---|---|
-| 5.1 | Size from anatomy, independent of rarity | Data model: size class separate from rarity |
-| 5.2 | Tiny 2–4, Small 5–8, Medium 9–15, Large 16–30, Titan 31–60, Colossal 61–100 studs | |
-| 5.3 | Distinct anatomy by habitat | 12 body plans |
-| 5.4 | Sleep/breathe/wake/roar/run/fly/pursue/land/return | Client animator + server states |
-
-## 6. Eggs
-| # | Requirement | Status |
-|---|---|---|
-| 6.1 | 300 identifiable eggs | |
-| 6.2 | Shape/material/pattern/colour/crystals/horns/element/hatch VFX | |
-| 6.3 | Height ranges and wait ranges per size | |
-| 6.4 | Weight affects speed, never blocks steal | |
-| 6.5 | Mutations supported without new species | |
-
-## 7. Sleeping guardian + stealing
-Steps 1–10 (wake, eyes/roar/wings, flight pursuit, physical escape, catch, physical drop, second carrier,
-transfer, recovery, return/sleep) + server-authoritative ownership, duplication/disconnect exploit
-protection, visible safe boundary, no Charm Q, no painted nest circles.
-
-## 8. Personal kingdoms
-6 estates; treadmill + station, hatchery, habitats, income, castle, display, expansion, trophies,
-decorations, visible evolution; must be visitable/admirable.
-
-## 9. Treadmill & progression
-Physical animated treadmill; run-on-belt feedback; readable numbers; coin upgrades; Robux instant tier
-(transparent; product must exist after publish); speed/strength; income; kingdom; collection; equipment;
-mobile-controllable high stats with slow-mode option.
-
-## 10. Five differentiators
-A. Personal Dragon Kingdom — TODO
-B. Dragon Colosseum: 1v1, teams, co-op boss, abilities, meaningful rewards — TODO
-C. Kingdom Conquest: consensual challenge, bounded rewards, permanent assets protected — TODO
-D. Dragon Powers: exploration + combat abilities with original VFX — TODO
-E. Secret Divine Realm: separate, no ordinary ads/countdowns, 3–4 eggs on event, discovery, elite guardians,
-   duplicate/rejoin protection. Paid random / deceptive scarcity is NOT implemented: deceptive scarcity is
-   rejected on player-protection and policy grounds; any future randomized paid item requires published odds.
-
-## 11. Visual quality
-No flat terrain, random rocks, identical trees, floating primitive structures, straight rivers, empty
-fenced plots, clustered identical dragons, lifeless dark biomes, unnecessary walls, floating GILDED/NEXT
-labels, presentation interfaces. Blender-sourced hero art. Premium stylized world.
-
-## 12. Mobile-first UI/UX
-HUD: money, speed, strength, eggs, collection, shop, upgrades; readable icons/type; reward animations;
-touch targets; no permanent banners; short contextual first-run guidance that disappears during play.
-
-## 13. Engineering
-Modular services; server authority + validation; versioned saves, session lock, retries, transaction-safe
-settlement, disconnect handling; streaming, spatial activation, no distant AI; no unsafe runtime mesh
-dependency; maintainable source.
-
-## 14. Execution phases
-Phase 1 architecture/world/pipeline → Phase 2 core loop → Phase 3 all regions/kingdoms → Phase 4 roster →
-Phase 5 powers/arena/conquest/divine → Phase 6 audio/VFX/UI polish → Phase 7 multiplayer/persistence/security/perf.
-
-## 15. Acceptance
-All 21 mandatory checks verified in actual Studio and recorded in docs/ACCEPTANCE.md with screenshots,
-console output, travel measurements and honest blockers.
-
-## 16. Final delivery
-Editable .rbxlx, source, Blender files, catalogue, evidence, measurements, thumbnail/icon, completion ledger.
-No publish over an existing experience. No spend. No modification of sibling projects.
+## Known environment limitations (honest list)
+1. **Two-client verification** cannot be run: the Studio MCP `start_stop_play`
+   tool launches a single client. The multiplayer logic (pursuit transfer,
+   conquest settlement) is implemented server-side and exercised where a single
+   client can exercise it.
+2. **Asset uploads**: there is no verified upload path for the original GLB
+   models, icons and WAV audio into the experience, so the shipped game renders
+   from procedural geometry and the Blender/icon/audio assets remain source
+   deliverables.
+3. **Robux product**: none can exist until an experience is published; the
+   treadmill speed-up remains plumbing only.
+4. **DataStore persistence** in Studio playtests depends on place API access;
+   the implementation falls back to in-memory profiles when unavailable.

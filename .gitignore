@@ -1,4 +1,6 @@
 build/*.rbxl
 build/*.rbxlx
+build/*.lock
 *.blend1
+blender/**/*.blend1
 .DS_Store

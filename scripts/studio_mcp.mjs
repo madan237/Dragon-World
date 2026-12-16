@@ -91,6 +91,17 @@ async function main() {
     }
     if (!ready) throw new Error("Studio did not connect to proxy within 30s");
     const result = await request("tools/call", { name, arguments: params }, 240000);
+    if (process.env.CAPTURE_PATH && Array.isArray(result?.content)) {
+      const img = result.content.find((c) => c.type === "image" && c.data);
+      if (img) {
+        const fs = await import("node:fs");
+        fs.mkdirSync(new URL(".", `file://${process.env.CAPTURE_PATH}`).pathname, { recursive: true });
+        fs.writeFileSync(process.env.CAPTURE_PATH, Buffer.from(img.data, "base64"));
+        const text = result.content.filter((c) => c.type === "text").map((c) => c.text).join("\n");
+        console.log(`saved ${process.env.CAPTURE_PATH} (${img.mimeType})\n${text}`);
+        return;
+      }
+    }
     console.log(JSON.stringify(result, null, 2));
     return;
   }

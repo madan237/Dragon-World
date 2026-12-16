@@ -1,5 +1,150 @@
 --!strict
-return {
-	PROJECT = "DragonKingdom",
-	VERSION = "0.1.0",
+-- Global tuning. All server-authoritative values live here so balance changes
+-- never require client edits.
+
+local Config = {}
+
+Config.PROJECT = "Dragon Kingdom"
+Config.VERSION = "1.0.0"
+Config.SAVE_VERSION = 1
+Config.MAX_PLAYERS = 6
+Config.SERVER_TICK = 0.1
+
+-- World scale ---------------------------------------------------------------
+Config.REGION_LENGTH = 2048
+Config.REGION_WIDTH = 840
+Config.REGION_COUNT = 15
+Config.ROUTE_LENGTH = Config.REGION_LENGTH * Config.REGION_COUNT -- 30,750
+Config.HUB_Z = 0                 -- wilderness gate
+Config.HUB_LENGTH = 1200          -- hub extends from z=0 to z=-1200
+Config.HUB_WIDTH = 760
+Config.SAFE_LINE_OFFSET = 42      -- safe veil sits this far inside each region
+Config.SPAWN = Vector3.new(0, 6, -235)
+Config.SPAWN_LOOK = Vector3.new(0, 6, 60)
+Config.WILDERNESS_GATE = Vector3.new(0, 8, 4)
+
+-- Movement -----------------------------------------------------------------
+Config.WALK_SPEED = 16
+Config.SPRINT_SPEED = 27
+Config.SPRINT_STAMINA_DRAIN = 12
+Config.SPRINT_STAMINA_REGEN = 9
+Config.SPEED_PER_LEVEL = 0.11
+Config.MAX_STAT_LEVEL = 100
+Config.STAMINA_MAX = 100
+Config.STAMINA_DRAIN = 9
+Config.STAMINA_REGEN = 16
+Config.STAMINA_SPRINT_MIN = 6
+Config.JUMP_POWER = 50
+Config.GALE_JUMP_POWER = 96
+
+-- Egg carrying -------------------------------------------------------------
+Config.CARRY_SPEED_FLOOR = 11
+Config.CARRY_PENALTY_MIN = 0.08
+Config.CARRY_PENALTY_MAX = 0.62
+Config.CARRY_PENALTY_SIZE = 26 -- egg height that reaches the cap at 0 strength
+Config.STRENGTH_PENALTY_RELIEF = 0.006 -- per strength level
+
+-- Guardian pursuit ---------------------------------------------------------
+Config.GUARDIAN_WAKE_DELAY = 1.35
+Config.GUARDIAN_CHASE_DELAY = 0.35
+Config.GUARDIAN_CATCH_RADIUS = 7
+Config.GUARDIAN_TERRITORY = 250
+Config.GUARDIAN_MAX_CHASE = 460
+Config.GUARDIAN_BASE_SPEED = 15.5
+Config.GUARDIAN_SPEED_JITTER = 4
+Config.GUARDIAN_TICK = 0.1
+Config.GUARDIAN_ACTIVE_RADIUS = 900
+Config.GUARDIAN_VISUAL_RADIUS = 340
+
+-- Nests / eggs -------------------------------------------------------------
+Config.NEST_EGG_SLOTS = 3
+Config.NEST_RESTOCK_SECONDS = 24
+Config.EGG_MAX_INVENTORY = 16
+Config.EGG_MAX_OFFLINE = 8 * 3600
+Config.DROPPED_EGG_LIFETIME = 30
+Config.DROPPED_EGG_PICKUP_RADIUS = 11
+Config.STEAL_RADIUS = 14
+Config.HATCH_BASE_SLOTS = 2
+Config.HATCH_BOOST_COST_PER_SECOND = 0.6
+Config.HATCH_BOOST_MIN = 8
+
+-- Economy ------------------------------------------------------------------
+Config.START_COINS = 250
+Config.MAX_DRAGONS = 140
+Config.INCOME_TICK = 10
+Config.OFFLINE_INCOME_CAP = 8 * 3600
+Config.KINGDOM_CLAIM_COST = 1000
+Config.SELL_EGG_MULTIPLIER = 8
+Config.SELL_DRAGON_MULTIPLIER = 30
+Config.COLLECTION_INCOME_BONUS = 0.006 -- per unique species, capped at 60%
+Config.COLLECTION_INCOME_CAP = 0.6
+Config.KINGDOM_INCOME_BONUS = 0.09   -- per kingdom tier
+Config.MUTATION_CHANCE = 0.055
+Config.MUTATION_MULTIPLIER = 2.1
+Config.MUTATION_NAMES = { "Gilded", "Prismatic", "Ember-Kissed", "Moonlit", "Ancient", "Storm-Touched" }
+
+-- Training -----------------------------------------------------------------
+Config.TRAIN_POINTS_PER_LEVEL = 45
+Config.TRAIN_BASE_RATE = 2.4
+Config.TRAIN_RATE_PER_TIER = 1.5
+Config.TRAIN_INTERACT_RADIUS = 18
+Config.TREADMILL_TIERS = 8
+Config.TREADMILL_COSTS = { 0, 300, 750, 1800, 4200, 9500, 21000, 46000 }
+Config.TREADMILL_INCOME_BONUS = 0.02
+
+-- Kingdoms -----------------------------------------------------------------
+Config.KINGDOM_TIERS = 5
+Config.KINGDOM_COSTS = { 0, 1600, 4200, 9800, 23000, 52000 }
+Config.KINGDOM_BONUSES = { 0, 0.1, 0.22, 0.36, 0.55, 0.8 }
+Config.KINGDOM_PLOTS = {
+	{ id = 1, side = "West", center = Vector3.new(-310, 0, -430), facing = Vector3.new(1, 0, 0) },
+	{ id = 2, side = "West", center = Vector3.new(-310, 0, -720), facing = Vector3.new(1, 0, 0) },
+	{ id = 3, side = "West", center = Vector3.new(-310, 0, -1010), facing = Vector3.new(1, 0, 0) },
+	{ id = 4, side = "East", center = Vector3.new(310, 0, -430), facing = Vector3.new(-1, 0, 0) },
+	{ id = 5, side = "East", center = Vector3.new(310, 0, -720), facing = Vector3.new(-1, 0, 0) },
+	{ id = 6, side = "East", center = Vector3.new(310, 0, -1010), facing = Vector3.new(-1, 0, 0) },
 }
+Config.PLOT_SIZE = Vector3.new(250, 8, 270)
+
+-- Combat -------------------------------------------------------------------
+Config.TEAM_SIZE = 3
+Config.BATTLE_TICK = 0.85
+Config.BATTLE_MAX_SECONDS = 75
+Config.PRACTICE_REWARD = 180
+Config.PVP_REWARD = 420
+Config.COLOSSEUM_PORTAL = Vector3.new(128, 0, -300)
+Config.ARENA_CENTER = Vector3.new(-1750, 24, -620)
+Config.ARENA_RETURN = Vector3.new(0, 6, -220)
+Config.CONQUEST_REWARD_WIN = 600
+Config.CONQUEST_REWARD_LOSS = 180
+Config.CONQUEST_TROPHY_WIN = 34
+Config.CONQUEST_TROPHY_LOSS = 9
+Config.CONQUEST_TIMEOUT = 30
+Config.CONQUEST_COOLDOWN = 90
+
+-- Powers -------------------------------------------------------------------
+Config.POWER_COOLDOWN_DEFAULT = 35
+Config.POWER_UNLOCK_DRAGONS = 3
+
+-- Divine realm -------------------------------------------------------------
+Config.DIVINE_INTERVAL = 300
+Config.DIVINE_FIRST_DELAY = 150
+Config.DIVINE_DURATION = 300
+Config.DIVINE_EGG_COUNT = 3
+Config.DIVINE_REALM_CENTER = Vector3.new(0, 900, 36000)
+Config.DIVINE_GUARDIAN_SPEED = 27
+Config.DIVINE_GUARDIAN_TERRITORY = 190
+Config.DIVINE_MIN_DRAGONS = 6
+Config.DIVINE_HINT_RADIUS = 240
+
+-- Persistence --------------------------------------------------------------
+Config.DATASTORE_NAME = "DragonKingdom_Profiles_v1"
+Config.SESSION_LOCK_SECONDS = 90
+Config.AUTOSAVE_SECONDS = 75
+
+-- UI -----------------------------------------------------------------------
+Config.UI_MAX_SCALE = 1.0
+Config.INTERACT_ICON = "✦"
+Config.SHOW_DEV_BADGES = false
+
+return Config

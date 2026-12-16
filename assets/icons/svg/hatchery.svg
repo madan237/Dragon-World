@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+
+<defs>
+<linearGradient id="plate" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#452F4A"/>
+  <stop offset="1" stop-color="#221A2C"/>
+</linearGradient>
+<clipPath id="plateClip"><rect x="14" y="14" width="228" height="228" rx="54"/></clipPath>
+</defs>
+<rect x="18" y="22" width="228" height="228" rx="54" fill="#05070F" opacity="0.35"/>
+<rect x="14" y="14" width="228" height="228" rx="54" fill="url(#plate)"/>
+<g clip-path="url(#plateClip)">
+  <ellipse cx="128" cy="118" rx="94" ry="86" fill="#FF86B8" opacity="0.16"/>
+  <path d="M26 92 C50 46 94 26 148 26 L200 26 C220 26 230 40 230 60 L230 78 C160 62 92 86 32 136 Z" fill="#FFFFFF" opacity="0.07"/>
+  <path d="M14 196 C60 214 96 208 128 200 C164 192 200 196 242 214 L242 242 L14 242 Z" fill="#05070F" opacity="0.18"/>
+</g>
+<rect x="14" y="14" width="228" height="228" rx="54" fill="none" stroke="#FFE9C7" stroke-width="2" opacity="0.5"/>
+<rect x="20" y="20" width="216" height="216" rx="49" fill="none" stroke="#FF86B8" stroke-width="2" opacity="0.28"/>
+
+<g stroke="#2E1D14" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+  
+<path d="M128 56 C150 56 168 100 168 138 C168 166 150 190 128 190 C106 190 88 166 88 138 C88 100 106 56 128 56 Z" fill="#FF86B8"/>
+<path d="M92 128 L108 116 L122 130 L136 116 L150 130 L164 118" fill="none" stroke="#A64A78" stroke-width="8"/>
+<path d="M106 96 C112 82 120 72 128 68" fill="none" stroke="#FFE3EF" stroke-width="6" opacity="0.65"/>
+<path d="M58 152 C58 188 90 206 128 206 C166 206 198 188 198 152 Z" fill="#F5C451"/>
+<path d="M58 152 C88 166 168 166 198 152" fill="none" stroke="#A64A78" stroke-width="6" opacity="0.6"/>
+<path d="M80 168 C84 184 96 196 112 200 M112 166 C114 184 120 196 128 202 M144 166 C142 184 136 196 128 202 M176 168 C172 184 160 196 144 200" fill="none" stroke="#A64A78" stroke-width="3" opacity="0.4"/>
+<path d="M70 180 C92 188 164 188 186 180" fill="none" stroke="#A64A78" stroke-width="3" opacity="0.35"/>
+<path d="M64 152 L50 142 M192 152 L206 142" stroke="#F5C451" stroke-width="7" stroke-linecap="round"/>
+<path d="M68 100 L72 110 L82 114 L72 118 L68 128 L64 118 L54 114 L64 110 Z" fill="#FFE3EF" opacity="0.9"/>
+<path d="M190 86 L193 94 L201 97 L193 100 L190 108 L187 100 L179 97 L187 94 Z" fill="#FFE3EF" opacity="0.8"/>
+
+</g>
+</svg>

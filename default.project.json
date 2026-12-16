@@ -35,13 +35,22 @@
         "StreamingEnabled": true,
         "StreamingTargetRadius": 1024,
         "StreamingMinRadius": 256,
-        "FallenPartsDestroyHeight": -500
+        "FallenPartsDestroyHeight": -500,
+        "StreamingIntegrityMode": "MinimumRadiusPause"
       }
     },
     "Lighting": {
       "$properties": {
-        "Ambient": [0.32, 0.3, 0.38],
-        "OutdoorAmbient": [0.45, 0.43, 0.5],
+        "Ambient": [
+          0.32,
+          0.3,
+          0.38
+        ],
+        "OutdoorAmbient": [
+          0.45,
+          0.43,
+          0.5
+        ],
         "Brightness": 2.4,
         "ClockTime": 14.5,
         "GeographicLatitude": 12,
@@ -57,6 +66,12 @@
       "$properties": {
         "AmbientReverb": "Plain",
         "RespectFilteringEnabled": true
+      }
+    },
+    "Players": {
+      "$properties": {
+        "MaxPlayers": 6,
+        "CharacterAutoLoads": true
       }
     }
   }

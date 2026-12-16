@@ -1,0 +1,435 @@
+{
+  "set": "Dragon Kingdom UI Icons",
+  "version": "1.0.0",
+  "count": 35,
+  "canvas": "256x256 transparent PNG source, 64x64 derived",
+  "style": {
+    "grid": "232px rounded back plate, 54px corner radius, 24px optical margin",
+    "strokes": "20-28px main strokes, rounded caps and joins, 3px warm-dark keyline",
+    "fill": "two-tone accent + dark shade, tinted navy back plate, one sheen wedge, one glyph highlight",
+    "palette_source": "docs/ART_DIRECTION.md master palette + element palettes"
+  },
+  "rbxasset_note": "Upload is NOT performed. These are local PNG sources. If uploaded later to Roblox, reference them as rbxassetid://<id-after-upload>; no asset IDs exist yet.",
+  "icons": [
+    {
+      "name": "castle",
+      "png_256": "assets/icons/png/256/castle.png",
+      "png_64": "assets/icons/png/64/castle.png",
+      "svg_source": "assets/icons/svg/castle.svg",
+      "dominant_colors": [
+        "#E8E3D2",
+        "#7E8CB8",
+        "#FFFFFF"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "check",
+      "png_256": "assets/icons/png/256/check.png",
+      "png_64": "assets/icons/png/64/check.png",
+      "svg_source": "assets/icons/svg/check.svg",
+      "dominant_colors": [
+        "#43D6A0",
+        "#1F7A5C",
+        "#D8FFF1"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "close",
+      "png_256": "assets/icons/png/256/close.png",
+      "png_64": "assets/icons/png/64/close.png",
+      "svg_source": "assets/icons/svg/close.svg",
+      "dominant_colors": [
+        "#FF4E4E",
+        "#9E1B2E",
+        "#FFD8D8"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "coin",
+      "png_256": "assets/icons/png/256/coin.png",
+      "png_64": "assets/icons/png/64/coin.png",
+      "svg_source": "assets/icons/svg/coin.svg",
+      "dominant_colors": [
+        "#F5C451",
+        "#B57C14",
+        "#FFF3C9"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "colosseum",
+      "png_256": "assets/icons/png/256/colosseum.png",
+      "png_64": "assets/icons/png/64/colosseum.png",
+      "svg_source": "assets/icons/svg/colosseum.svg",
+      "dominant_colors": [
+        "#FF7A59",
+        "#A83A1C",
+        "#FFE3D9"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "cosmos",
+      "png_256": "assets/icons/png/256/cosmos.png",
+      "png_64": "assets/icons/png/64/cosmos.png",
+      "svg_source": "assets/icons/svg/cosmos.svg",
+      "dominant_colors": [
+        "#A98BFF",
+        "#15133F",
+        "#FFF3C9"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "crown",
+      "png_256": "assets/icons/png/256/crown.png",
+      "png_64": "assets/icons/png/64/crown.png",
+      "svg_source": "assets/icons/svg/crown.svg",
+      "dominant_colors": [
+        "#F5C451",
+        "#A66A12",
+        "#FFF3C9"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "crystal",
+      "png_256": "assets/icons/png/256/crystal.png",
+      "png_64": "assets/icons/png/64/crystal.png",
+      "svg_source": "assets/icons/svg/crystal.svg",
+      "dominant_colors": [
+        "#FF86D8",
+        "#6A2D8F",
+        "#FFFFFF"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "dragon",
+      "png_256": "assets/icons/png/256/dragon.png",
+      "png_64": "assets/icons/png/64/dragon.png",
+      "svg_source": "assets/icons/svg/dragon.svg",
+      "dominant_colors": [
+        "#43D6A0",
+        "#1F7A5C",
+        "#D8FFF1"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "egg",
+      "png_256": "assets/icons/png/256/egg.png",
+      "png_64": "assets/icons/png/64/egg.png",
+      "svg_source": "assets/icons/svg/egg.svg",
+      "dominant_colors": [
+        "#FFF3C9",
+        "#D9A25C",
+        "#FFFFFF"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "essence",
+      "png_256": "assets/icons/png/256/essence.png",
+      "png_64": "assets/icons/png/64/essence.png",
+      "svg_source": "assets/icons/svg/essence.svg",
+      "dominant_colors": [
+        "#A879FF",
+        "#5B3AA8",
+        "#E7D9FF"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "fire",
+      "png_256": "assets/icons/png/256/fire.png",
+      "png_64": "assets/icons/png/64/fire.png",
+      "svg_source": "assets/icons/svg/fire.svg",
+      "dominant_colors": [
+        "#FF7138",
+        "#A83A1C",
+        "#FFF3C9"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "habitat",
+      "png_256": "assets/icons/png/256/habitat.png",
+      "png_64": "assets/icons/png/64/habitat.png",
+      "svg_source": "assets/icons/svg/habitat.svg",
+      "dominant_colors": [
+        "#43D6A0",
+        "#1F7A5C",
+        "#D8FFF1"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "hatchery",
+      "png_256": "assets/icons/png/256/hatchery.png",
+      "png_64": "assets/icons/png/64/hatchery.png",
+      "svg_source": "assets/icons/svg/hatchery.svg",
+      "dominant_colors": [
+        "#FF86B8",
+        "#A64A78",
+        "#FFE3EF"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "ice",
+      "png_256": "assets/icons/png/256/ice.png",
+      "png_64": "assets/icons/png/64/ice.png",
+      "svg_source": "assets/icons/svg/ice.svg",
+      "dominant_colors": [
+        "#A9E7FF",
+        "#4D7EC9",
+        "#FFFFFF"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "light",
+      "png_256": "assets/icons/png/256/light.png",
+      "png_64": "assets/icons/png/64/light.png",
+      "svg_source": "assets/icons/svg/light.svg",
+      "dominant_colors": [
+        "#FFC44D",
+        "#A66A12",
+        "#FFF0A6"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "lock",
+      "png_256": "assets/icons/png/256/lock.png",
+      "png_64": "assets/icons/png/64/lock.png",
+      "svg_source": "assets/icons/svg/lock.svg",
+      "dominant_colors": [
+        "#F5C451",
+        "#A66A12",
+        "#FFF3C9"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "map",
+      "png_256": "assets/icons/png/256/map.png",
+      "png_64": "assets/icons/png/64/map.png",
+      "svg_source": "assets/icons/svg/map.svg",
+      "dominant_colors": [
+        "#EAD9A8",
+        "#8C6743",
+        "#FFF8E6"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "music",
+      "png_256": "assets/icons/png/256/music.png",
+      "png_64": "assets/icons/png/64/music.png",
+      "svg_source": "assets/icons/svg/music.svg",
+      "dominant_colors": [
+        "#A879FF",
+        "#5B3AA8",
+        "#E7D9FF"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "nature",
+      "png_256": "assets/icons/png/256/nature.png",
+      "png_64": "assets/icons/png/64/nature.png",
+      "svg_source": "assets/icons/svg/nature.svg",
+      "dominant_colors": [
+        "#57CC6A",
+        "#25602F",
+        "#E4FFD0"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "settings",
+      "png_256": "assets/icons/png/256/settings.png",
+      "png_64": "assets/icons/png/64/settings.png",
+      "svg_source": "assets/icons/svg/settings.svg",
+      "dominant_colors": [
+        "#C6CBE0",
+        "#5C6588",
+        "#FFFFFF"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "shadow",
+      "png_256": "assets/icons/png/256/shadow.png",
+      "png_64": "assets/icons/png/64/shadow.png",
+      "svg_source": "assets/icons/svg/shadow.svg",
+      "dominant_colors": [
+        "#6D4BB5",
+        "#201432",
+        "#B18CFF"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "shard",
+      "png_256": "assets/icons/png/256/shard.png",
+      "png_64": "assets/icons/png/64/shard.png",
+      "svg_source": "assets/icons/svg/shard.svg",
+      "dominant_colors": [
+        "#54C8FF",
+        "#1B6FA8",
+        "#DFF4FF"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "shield",
+      "png_256": "assets/icons/png/256/shield.png",
+      "png_64": "assets/icons/png/64/shield.png",
+      "svg_source": "assets/icons/svg/shield.svg",
+      "dominant_colors": [
+        "#43D6A0",
+        "#1F7A5C",
+        "#D8FFF1"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "shop",
+      "png_256": "assets/icons/png/256/shop.png",
+      "png_64": "assets/icons/png/64/shop.png",
+      "svg_source": "assets/icons/svg/shop.svg",
+      "dominant_colors": [
+        "#F5C451",
+        "#A66A12",
+        "#FFF3C9"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "sound",
+      "png_256": "assets/icons/png/256/sound.png",
+      "png_64": "assets/icons/png/64/sound.png",
+      "svg_source": "assets/icons/svg/sound.svg",
+      "dominant_colors": [
+        "#54C8FF",
+        "#1B6FA8",
+        "#E8F8FF"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "speed",
+      "png_256": "assets/icons/png/256/speed.png",
+      "png_64": "assets/icons/png/64/speed.png",
+      "svg_source": "assets/icons/svg/speed.svg",
+      "dominant_colors": [
+        "#54C8FF",
+        "#1B6FA8",
+        "#E8F8FF"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "star",
+      "png_256": "assets/icons/png/256/star.png",
+      "png_64": "assets/icons/png/64/star.png",
+      "svg_source": "assets/icons/svg/star.svg",
+      "dominant_colors": [
+        "#FFB13D",
+        "#A66A12",
+        "#FFF3C9"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "storm",
+      "png_256": "assets/icons/png/256/storm.png",
+      "png_64": "assets/icons/png/64/storm.png",
+      "svg_source": "assets/icons/svg/storm.svg",
+      "dominant_colors": [
+        "#8B7BFF",
+        "#2B1C63",
+        "#F4E455"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "strength",
+      "png_256": "assets/icons/png/256/strength.png",
+      "png_64": "assets/icons/png/64/strength.png",
+      "svg_source": "assets/icons/svg/strength.svg",
+      "dominant_colors": [
+        "#FF7A59",
+        "#A83A1C",
+        "#FFE0D4"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "sword",
+      "png_256": "assets/icons/png/256/sword.png",
+      "png_64": "assets/icons/png/64/sword.png",
+      "svg_source": "assets/icons/svg/sword.svg",
+      "dominant_colors": [
+        "#DDE6F2",
+        "#7E8CB8",
+        "#FFFFFF"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "treadmill",
+      "png_256": "assets/icons/png/256/treadmill.png",
+      "png_64": "assets/icons/png/64/treadmill.png",
+      "svg_source": "assets/icons/svg/treadmill.svg",
+      "dominant_colors": [
+        "#54C8FF",
+        "#1B6FA8",
+        "#E8F8FF"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "trophy",
+      "png_256": "assets/icons/png/256/trophy.png",
+      "png_64": "assets/icons/png/64/trophy.png",
+      "svg_source": "assets/icons/svg/trophy.svg",
+      "dominant_colors": [
+        "#F5C451",
+        "#A66A12",
+        "#FFF3C9"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "venom",
+      "png_256": "assets/icons/png/256/venom.png",
+      "png_64": "assets/icons/png/64/venom.png",
+      "svg_source": "assets/icons/svg/venom.svg",
+      "dominant_colors": [
+        "#B6F04A",
+        "#4A7C2B",
+        "#F2FFD0"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    },
+    {
+      "name": "water",
+      "png_256": "assets/icons/png/256/water.png",
+      "png_64": "assets/icons/png/64/water.png",
+      "svg_source": "assets/icons/svg/water.svg",
+      "dominant_colors": [
+        "#37B7E8",
+        "#0D3C6E",
+        "#E8FBFF"
+      ],
+      "intended_ui_size": "64px HUD/button default; 256px source for shop cards, tooltips and store art"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+
+<defs>
+<linearGradient id="plate" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#203D5A"/>
+  <stop offset="1" stop-color="#112133"/>
+</linearGradient>
+<clipPath id="plateClip"><rect x="14" y="14" width="228" height="228" rx="54"/></clipPath>
+</defs>
+<rect x="18" y="22" width="228" height="228" rx="54" fill="#05070F" opacity="0.35"/>
+<rect x="14" y="14" width="228" height="228" rx="54" fill="url(#plate)"/>
+<g clip-path="url(#plateClip)">
+  <ellipse cx="128" cy="118" rx="94" ry="86" fill="#54C8FF" opacity="0.16"/>
+  <path d="M26 92 C50 46 94 26 148 26 L200 26 C220 26 230 40 230 60 L230 78 C160 62 92 86 32 136 Z" fill="#FFFFFF" opacity="0.07"/>
+  <path d="M14 196 C60 214 96 208 128 200 C164 192 200 196 242 214 L242 242 L14 242 Z" fill="#05070F" opacity="0.18"/>
+</g>
+<rect x="14" y="14" width="228" height="228" rx="54" fill="none" stroke="#FFE9C7" stroke-width="2" opacity="0.5"/>
+<rect x="20" y="20" width="216" height="216" rx="49" fill="none" stroke="#54C8FF" stroke-width="2" opacity="0.28"/>
+
+<g stroke="#2E1D14" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+  
+<path d="M154 50 L98 136 L130 136 L118 206 L182 112 L146 112 Z" fill="#54C8FF"/>
+<path d="M82 96 L106 128 L82 160" fill="none" stroke="#1B6FA8" stroke-width="14"/>
+<path d="M56 108 L72 128 L56 148" fill="none" stroke="#1B6FA8" stroke-width="10" opacity="0.7"/>
+<path d="M148 72 L122 122" fill="none" stroke="#E8F8FF" stroke-width="6" opacity="0.6"/>
+
+</g>
+</svg>

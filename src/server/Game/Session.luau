@@ -1,0 +1,233 @@
+--!strict
+-- Session orchestration: join/leave, character tuning, request routing with
+-- rate limits, hub stall interactions and respawn checkpoints.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage.Shared
+local Config = require(Shared.Config)
+local Net = require(Shared.Net)
+local Util = require(Shared.Util)
+local Eggs = require(Shared.Eggs)
+local Powers = require(Shared.Powers)
+local Profiles = require(script.Parent.Parent.Data.Profiles)
+local Runtime = require(script.Parent.Runtime)
+local World = require(script.Parent.World)
+local Kingdoms = require(script.Parent.Kingdoms)
+local Inventory = require(script.Parent.Inventory)
+local Arena = require(script.Parent.Arena)
+local Divine = require(script.Parent.Divine)
+
+local Session = {}
+
+Session.lastRequest = {} :: { [number]: number }
+Session.hubHook = nil
+Session.sprint = {} :: { [number]: boolean }
+Session.stamina = {} :: { [number]: number }
+
+local function setCharacter(player: Player, char: Model)
+	local profile = Runtime.profile(player.UserId)
+	local humanoid = char:WaitForChild("Humanoid", 10) :: Humanoid?
+	if humanoid then
+		humanoid.WalkSpeed = profile and Runtime.speed(profile) or Config.WALK_SPEED
+		humanoid.JumpPower = Config.JUMP_POWER
+		humanoid.UseJumpPower = true
+		humanoid.MaxHealth = 100
+		humanoid.Health = 100
+	end
+	local root = char:WaitForChild("HumanoidRootPart", 10) :: BasePart?
+	if root then
+		root.CFrame = CFrame.new(Config.SPAWN + Vector3.new(math.random(-6, 6), 4, math.random(-6, 6)))
+	end
+end
+
+local function route(player: Player, kind: string, data: any)
+	local userId = player.UserId
+	local profile = Runtime.profile(userId)
+	if not profile then return end
+	if kind == Net.REQ.STEAL then
+		World.steal(player, data and data.nestId or "")
+	elseif kind == Net.REQ.HATCH then
+		local uid = data and data.uid
+		if not uid then return end
+		local egg = nil
+		for _, e in profile.eggs do if e.uid == uid then egg = e end end
+		if egg and egg.incubating then
+			Inventory.finishHatch(player, uid)
+		else
+			Inventory.startHatch(player, uid)
+		end
+	elseif kind == Net.REQ.HATCH_SPEED then
+		Inventory.speedUp(player, data.uid)
+	elseif kind == Net.REQ.SELL_EGG then
+		Inventory.sellEgg(player, data.uid)
+	elseif kind == Net.REQ.SELL_DRAGON then
+		Inventory.sellDragon(player, data.uid)
+	elseif kind == Net.REQ.EQUIP_TEAM then
+		Inventory.equipTeam(player, data.uids or {})
+	elseif kind == Net.REQ.DISPLAY_DRAGON then
+		Inventory.displayDragon(player, data.uid)
+	elseif kind == Net.REQ.TRAIN_START then
+		Kingdoms.startTraining(player)
+	elseif kind == Net.REQ.TRAIN_STOP then
+		Kingdoms.stopTraining(player)
+	elseif kind == Net.REQ.BUY_TREADMILL then
+		Kingdoms.buyTreadmill(player)
+	elseif kind == Net.REQ.CLAIM_KINGDOM then
+		Kingdoms.claim(player, data and data.plotId or 1)
+	elseif kind == Net.REQ.UPGRADE_KINGDOM then
+		Kingdoms.upgrade(player)
+	elseif kind == Net.REQ.ENTER_ARENA then
+		Arena.modesign(player)
+	elseif kind == Net.REQ.LEAVE_ARENA then
+		Arena.leave(player)
+	elseif kind == Net.REQ.BATTLE_ABILITY then
+		Arena.ability(player, data.powerId)
+	elseif kind == Net.REQ.CONQUEST_CHALLENGE then
+		Arena.challenge(player, data.userId)
+	elseif kind == Net.REQ.CONQUEST_RESPOND then
+		Arena.respond(player, data.id, data.accept == true)
+	elseif kind == Net.REQ.POWER_USE then
+		World.usePower(player, data.powerId)
+	elseif kind == Net.REQ.ENTER_DIVINE then
+		Divine.enter(player)
+	elseif kind == Net.REQ.RETURN_HUB then
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then root.CFrame = CFrame.new(Config.SPAWN + Vector3.new(0, 4, 0)) end
+	elseif kind == Net.REQ.SHOP_BUY then
+		Session.shopBuy(player, data.itemId)
+	elseif kind == Net.REQ.RENAME_KINGDOM then
+		if profile.kingdom and type(data.name) == "string" and #data.name > 0 and #data.name <= 24 then
+			profile.kingdom.name = data.name
+			local plot = Kingdoms.plots[profile.kingdom.plotId]
+			if plot then plot.name = data.name; Kingdoms.rebuild(plot.id); Kingdoms.broadcastPlot(plot.id) end
+			Net.send(player, Net.EV.KINGDOM, { kingdom = profile.kingdom, tier = profile.kingdom.tier })
+		end
+	elseif kind == Net.REQ.DISPLAY_TOGGLE then
+		Inventory.displayDragon(player, data.uid)
+	elseif kind == Net.REQ.SPRINT then
+		Session.sprint[player.UserId] = data and data.on == true
+	end
+end
+
+function Session.shopBuy(player: Player, itemId: string)
+	local profile = Runtime.profile(player.UserId)
+	local Upgrades = require(Shared.Upgrades)
+	local item = Upgrades.ShopById[itemId]
+	if not profile or not item then return end
+	if itemId == "egg_basket" and #profile.eggs < Config.EGG_MAX_INVENTORY + 4 then
+		if Runtime.spend(player.UserId, item.cost) then
+			Runtime.toast(player, "Woven basket purchased (+4 egg slots).", "good")
+		end
+		return
+	end
+	if profile.kingdom and profile.kingdom.purchased[itemId] then
+		Runtime.toast(player, "Already owned.", "bad")
+		return
+	end
+	if not Runtime.spend(player.UserId, item.cost) then
+		Runtime.toast(player, "Not enough gold.", "bad")
+		return
+	end
+	if profile.kingdom then
+		profile.kingdom.purchased[itemId] = true
+		Kingdoms.rebuild(profile.kingdom.plotId)
+	end
+	if itemId == "trail_rations" then
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if hum then hum.WalkSpeed += 2 end
+	end
+	Runtime.toast(player, item.name .. " purchased!", "good")
+end
+
+function Session.start()
+	Players.PlayerAdded:Connect(function(player)
+		Profiles.load(player)
+		local profile = Profiles.get(player) :: any
+		if player.Character then
+			task.defer(setCharacter, player, player.Character)
+		end
+		player.CharacterAdded:Connect(function(char) setCharacter(player, char) end)
+		Net.send(player, Net.EV.SNAPSHOT, {
+			profile = Profiles.summary(profile),
+			inventory = Inventory.summary(profile),
+			powers = Powers.unlockedFor(profile.dragons),
+			hub = { spawn = Util.vecToArray(Config.SPAWN) },
+		})
+		Runtime.toast(player, "Steal eggs. Raise dragons. Build your kingdom.", "info")
+	end)
+	for _, player in Players:GetPlayers() do
+		-- Players already in the session when the server script starts.
+		if not Profiles.get(player) then
+			Profiles.load(player)
+			local profile = Profiles.get(player) :: any
+			player.CharacterAdded:Connect(function(char) setCharacter(player, char) end)
+			if player.Character then setCharacter(player, player.Character) end
+			Net.send(player, Net.EV.SNAPSHOT, {
+				profile = Profiles.summary(profile),
+				inventory = Inventory.summary(profile),
+				powers = Powers.unlockedFor(profile.dragons),
+				hub = { spawn = Util.vecToArray(Config.SPAWN) },
+			})
+		end
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		World.dropEgg(player, "left")
+		Kingdoms.stopTraining(player)
+		Profiles.release(player)
+	end)
+	task.spawn(function()
+		while true do
+			local dt = task.wait(0.1)
+			for _, player in Players:GetPlayers() do
+				local profile = Runtime.profile(player.UserId)
+				local char = player.Character
+				local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+				if profile and humanoid then
+					local carrying = World.carried[player.UserId]
+					local mult = carrying and carrying.carryMultiplier or 1
+					local base = Runtime.speed(profile) * mult
+					local stamina = Session.stamina[player.UserId] or Config.STAMINA_MAX
+					local sprinting = Session.sprint[player.UserId] == true and stamina > 1
+					if sprinting then
+						stamina = math.max(0, stamina - Config.SPRINT_STAMINA_DRAIN * dt)
+					else
+						stamina = math.min(Config.STAMINA_MAX, stamina + Config.SPRINT_STAMINA_REGEN * dt)
+					end
+					Session.stamina[player.UserId] = stamina
+					local speed = sprinting and math.max(base, Config.SPRINT_SPEED * mult) or base
+					humanoid.WalkSpeed = speed
+				end
+			end
+		end
+	end)
+	local event = Net.event()
+	event.OnServerEvent:Connect(function(player, kind, payload)
+		if kind ~= Net.REQUEST or type(payload) ~= "table" then return end
+		local t = os.clock()
+		local last = Session.lastRequest[player.UserId] or 0
+		if t - last < 0.06 then return end
+		Session.lastRequest[player.UserId] = t
+		local ok, err = pcall(route, player, tostring(payload.kind), payload.data)
+		if not ok then warn("[Request] " .. tostring(payload.kind) .. ": " .. tostring(err)) end
+	end)
+end
+
+-- Hub stall hook: called by Hub when a stall prompt is triggered.
+function Session.hubInteract(player: Player, title: string)
+	if title == "COLOSSEUM" then
+		Arena.modesign(player)
+	elseif title == "EGG MARKET" then
+		Net.send(player, Net.EV.HINT, { panel = "eggs" })
+	elseif title == "SUPPLY POST" then
+		Net.send(player, Net.EV.HINT, { panel = "shop" })
+	elseif title == "DRAGON EXCHANGE" then
+		Net.send(player, Net.EV.HINT, { panel = "dragons" })
+	elseif title == "TROPHY HALL" then
+		Net.send(player, Net.EV.HINT, { panel = "trophies" })
+	end
+end
+
+return Session
