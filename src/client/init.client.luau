@@ -13,11 +13,13 @@ local Net = require(Shared.Net)
 local Render = require(script.Render)
 local HUD = require(script.HUD)
 local Effects = require(script.Effects)
+local Sfx = require(script.Sfx)
 
 local localPlayer = Players.LocalPlayer
 
 HUD.build()
 Render.start()
+Sfx.preload()
 
 local event = Net.clientEvent()
 event.OnClientEvent:Connect(function(kind, payload)

@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local Net = require(ReplicatedStorage.Shared.Net)
+local Sfx = require(script.Parent.Sfx)
 
 local Effects = {}
 
@@ -60,6 +61,11 @@ function Effects.onEvent(kind: string, payload: any)
 	if kind ~= Net.EV.FX then return end
 	local position = payload.position
 	if typeof(position) ~= "Vector3" then return end
+	if payload.kind == "egg_drop" then
+		Sfx.play("wobble")
+	elseif payload.kind == "power" then
+		Sfx.play("reward")
+	end
 	if payload.kind == "guardian_roar" then
 		ring(position, Color3.fromRGB(255, 113, 56), 10)
 		burst(position + Vector3.new(0, 8, 0), Color3.fromRGB(255, 180, 90), 24)

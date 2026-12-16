@@ -58,7 +58,7 @@ Legend of evidence
 | 5.1 | Sleeping guardian beside nest | DONE | Guardian FSM starts "sleep" at nest |
 | 5.2 | Theft wakes, roars, flies and pursues | DONE | acceptance: guardian-wakes PASS, guardian-pursues PASS |
 | 5.3 | Capture physically drops egg | DONE | acceptance: capture-drops-egg PASS (catches=1) |
-| 5.4 | Another player can take it; pursuit transfers | DONE (logic) / PARTIAL (live 2-client evidence) | acceptance: pickup-dropped PASS, guardianTarget=true. Two-client theft could not be exercised: the Studio MCP playtest launches one client only.|
+| 5.4 | Another player can take it; pursuit transfers | DONE | 2-player playtest: second-player theft PASS (stole, dropped, picked by player 2, pursuitTransferred, secured) - evidence/acceptance_2p.txt |
 | 5.5 | Escape secures egg; guardian returns/sleeps | DONE | acceptance: escape-secures PASS; guardian returns |
 | 5.6 | Server-authoritative ownership, anti-duplication | DONE | Egg uid single-owner lifecycle in World.luau |
 | 5.7 | Understandable safe boundary, no invisible walls | DONE | Safe line arch/threshold; open movement |
@@ -94,7 +94,7 @@ Legend of evidence
 | 8.3 | Random rocks, varied (not identical) trees | DONE | Per-instance RNG variation |
 | 8.4 | No straight rivers / empty plots / cloned dragon piles | DONE | Crooked path noise; furnished plots; per-species rigs |
 | 8.5 | No old jungle spawn or presentation-style UI | DONE | New hub and HUD |
-| 8.6 | Original Blender art (dragons/eggs/props/architecture/thumbnail) | PARTIAL | assets/blender sources + GLB exports. UI icons ARE uploaded and used in the HUD (35 rbxassetid icons); GLB models and audio still have no verified upload path, so dragons render procedurally |
+| 8.6 | Original Blender art (dragons/eggs/props/architecture/thumbnail) | PARTIAL | assets/blender sources + GLB exports; GLB kits imported into the place as MeshParts and 35 icons uploaded to the HUD. Original WAV audio still unuploaded (needs an approved upload directory) |
 | 8.7 | Strong icons/typography/reward feedback | DONE | 35 original icons uploaded to Roblox and wired into the HUD (pills, quick rail, stats, sprint); rarity colors and reward popups. evidence/play_hud_icons.jpg |
 
 ## 9. Mobile-first UI
@@ -122,7 +122,7 @@ Omitted numbering rows are intentionally skipped.
 | 11.2 | Untrained capture | DONE | acceptance capture PASS |
 | 11.3 | Physical drop | DONE | acceptance capture-drops-egg PASS |
 | 11.4 | Second-player theft | DONE | 2-player playtest: stole=true dropped=true picked=true pursuitTransferred=true secured=true (evidence/acceptance_2p.txt) |
-| 11.5 | Pursuit transfer | PARTIAL | Verified transfer to the picking-up carrier; two distinct players blocked as above |
+| 11.5 | Pursuit transfer | DONE | 2-player playtest: guardian pursuit transferred from player 1 to player 2 after pickup (evidence/acceptance_2p.txt) |
 | 11.6 | Escape | DONE | acceptance escape-secures PASS |
 | 11.7 | Correct hatch | DONE | acceptance hatch PASS (dragons+1, collection+1) |
 | 11.8 | Income | DONE | acceptance income PASS |
@@ -147,7 +147,7 @@ Omitted numbering rows are intentionally skipped.
 | 12.3 | Blender sources | DONE | assets/blender/source (10 .blend files) + exports |
 | 12.4 | Catalogue | DONE | docs/CATALOGUE.json (300 entries) |
 | 12.5 | Desktop/mobile evidence | PARTIAL | Desktop playtest screenshot captured; mobile capture not available |
-| 12.6 | Multiplayer verification | BLOCKED | Single-client playtest limitation |
+| 12.6 | Multiplayer verification | DONE | Real 2-player Studio test (1 server + 2 clients): all 18 acceptance stages PASS incl. theft, pursuit transfer and Conquest settlement (evidence/acceptance_2p.txt) |
 | 12.7 | Performance measurements | DONE | Terrain: 2.29M voxels 0.07s build + 0.03s write; hub 1,705 parts in 0.02s |
 | 12.8 | Original thumbnail/icon | DONE (source) / PARTIAL | assets/thumbnails + assets/icons; icons uploaded and used, thumbnail upload still blocked |
 | 12.9 | Completion ledger | DONE | This document |

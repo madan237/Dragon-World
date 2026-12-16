@@ -186,4 +186,16 @@ Config.ICONS = {
 	water = "rbxassetid://109541670172969",
 }
 
+-- Original SFX (assets/audio). Filled with asset ids once uploaded; an empty
+-- id means that effect is silently skipped.
+Config.SOUNDS = {
+	click = "",
+	open = "",
+	close = "",
+	coin = "",
+	reward = "",
+	hatch = "",
+	wobble = "",
+}
+
 return Config

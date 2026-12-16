@@ -16,6 +16,7 @@ local Sizes = require(Shared.Sizes)
 local Rarities = require(Shared.Rarities)
 local Upgrades = require(Shared.Upgrades)
 local Powers = require(Shared.Powers)
+local Sfx = require(script.Parent.Sfx)
 local Util = require(Shared.Util)
 
 local HUD = {}
@@ -155,7 +156,7 @@ local function button(parent: Instance, label: string, color: Color3, height: nu
 	corner(12, b)
 	textLabel(b, { Text = label, Size = UDim2.fromScale(1, 1), TextColor3 = INK, Font = Enum.Font.GothamBlack, TextScaled = true })
 	pad(6, b:FindFirstChildOfClass("TextLabel") :: Instance)
-	b.MouseButton1Click:Connect(onClick)
+	b.MouseButton1Click:Connect(function() Sfx.play("click") onClick() end)
 	return b
 end
 
@@ -672,6 +673,7 @@ local function renderPanel()
 end
 
 function HUD.open(kind: string)
+	Sfx.play("open")
 	state.panel = kind
 	overlay.Visible = true
 	panelTitle.Text = string.upper(kind)
@@ -679,6 +681,7 @@ function HUD.open(kind: string)
 end
 
 function HUD.close()
+	Sfx.play("close")
 	state.panel = nil
 	overlay.Visible = false
 	clearChildren(panelBody)
@@ -838,9 +841,11 @@ function HUD.onEvent(kind: string, payload: any)
 	elseif kind == Net.EV.TOAST then
 		HUD.toast(payload.text, payload.kind)
 	elseif kind == Net.EV.REWARD then
+		Sfx.play("reward")
 		HUD.reward(payload.coins, payload.text or "")
 	elseif kind == Net.EV.EGG then
 		if payload.action == "secured" then
+			Sfx.play("wobble")
 			HUD.setCargo(nil)
 			HUD.hint("Egg secured. Hatch it in your kingdom.")
 			request(Net.REQ.HATCH, { uid = payload.egg.uid })
@@ -863,6 +868,7 @@ function HUD.onEvent(kind: string, payload: any)
 		if state.panel == "eggs" then renderPanel() end
 	elseif kind == Net.EV.DRAGON then
 		if payload.action == "hatched" then
+			Sfx.play("hatch")
 			table.insert(state.inventory.dragons, payload.dragon)
 			HUD.toast("Hatched " .. payload.dragon.name .. "!", "good")
 			HUD.reward(0, payload.dragon.name .. " joined your roost")
