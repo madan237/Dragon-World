@@ -53,6 +53,10 @@ local state = {
 local gui: ScreenGui
 local root: Frame
 local topBar: Frame
+local topGrid: UIGridLayout
+local rail: Frame
+local railGrid: UIGridLayout
+local stats: Frame
 local coinLabel: TextLabel
 local eggLabel: TextLabel
 local collectionLabel: TextLabel
@@ -75,10 +79,10 @@ local divineBanner: Frame
 local divineLabel: TextLabel
 local challengeFrame: Frame
 local challengeLabel: TextLabel
+local sprintButton: TextButton
 local actionButton: TextButton
 local actionButtonLabel: TextLabel
 local guardianVignette: Frame
-local contextLabel: TextLabel
 
 local TOAST_COLORS = { good = GREEN, bad = RED, info = TEAL }
 
@@ -107,9 +111,9 @@ local function request(kind: string, data: any?)
 	Net.request(localPlayer, kind, data)
 end
 
-local function pill(parent: Instance, width: number, accent: Color3, iconId: string?): Frame
+local function pill(parent: Instance, accent: Color3, iconId: string?): Frame
 	local f = new("Frame", {
-		Size = UDim2.fromOffset(width, 42),
+		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = CARD,
 		BackgroundTransparency = 0.12,
 	}, parent)
@@ -174,128 +178,160 @@ end
 -- HUD build -------------------------------------------------------------------
 
 function HUD.build()
-	gui = new("ScreenGui", { Name = "DK_HUD", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 10 }, localPlayer:WaitForChild("PlayerGui"))
+	-- CoreUISafeInsets keeps the HUD clear of the Roblox topbar on every device
+	-- (GetGuiInset reports 58px on the emulated phone). The 70px bottom offset
+	-- and side margins keep controls clear of the notch and home indicator.
+	gui = new("ScreenGui", {
+		Name = "DK_HUD",
+		ResetOnSpawn = false,
+		IgnoreGuiInset = false,
+		ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
+		DisplayOrder = 10,
+	}, localPlayer:WaitForChild("PlayerGui"))
 	root = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, gui)
 
-	-- Top bar
+	-- Top bar: 4 pills in a row on landscape/desktop, 2x2 grid on narrow
+	-- portrait screens (positioned by HUD.layout).
 	topBar = new("Frame", {
-		Size = UDim2.new(1, -24, 0, 46),
+		Size = UDim2.new(1, -24, 0, 42),
 		Position = UDim2.fromOffset(12, 10),
 		BackgroundTransparency = 1,
 	}, root)
-	local topLayout = new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), VerticalAlignment = Enum.VerticalAlignment.Center }, topBar)
-	local coinPill = pill(topBar, 168, GOLD, Config.ICONS.coin)
+	topGrid = new("UIGridLayout", {
+		CellSize = UDim2.new(0.25, -6, 0, 42),
+		CellPadding = UDim2.new(0, 8, 0, 6),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		FillDirection = Enum.FillDirection.Horizontal,
+		FillDirectionMaxCells = 4,
+	}, topBar)
+	local coinPill = pill(topBar, GOLD, Config.ICONS.coin)
+	coinPill.LayoutOrder = 1
 	coinLabel = textLabel(coinPill, { Text = "0", Size = UDim2.new(1, -38, 1, 0), Position = UDim2.fromOffset(30, 0), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBlack })
 	textLabel(coinPill, { Text = "GOLD", Size = UDim2.new(1, -38, 0, 10), Position = UDim2.new(0, 30, 1, -13), TextColor3 = MUTED, Font = Enum.Font.GothamMedium })
-	local eggPill = pill(topBar, 120, TEAL, Config.ICONS.egg)
+	local eggPill = pill(topBar, TEAL, Config.ICONS.egg)
+	eggPill.LayoutOrder = 2
 	eggLabel = textLabel(eggPill, { Text = "0 EGGS", Size = UDim2.new(1, -34, 1, 0), Position = UDim2.fromOffset(30, 0), TextXAlignment = Enum.TextXAlignment.Left })
-	local colPill = pill(topBar, 150, PURPLE, Config.ICONS.dragon)
+	local colPill = pill(topBar, PURPLE, Config.ICONS.dragon)
+	colPill.LayoutOrder = 3
 	collectionLabel = textLabel(colPill, { Text = "0/300", Size = UDim2.new(1, -34, 1, 0), Position = UDim2.fromOffset(30, 0), TextXAlignment = Enum.TextXAlignment.Left })
-	local trophyPill = pill(topBar, 124, CORAL, Config.ICONS.trophy)
+	local trophyPill = pill(topBar, CORAL, Config.ICONS.trophy)
+	trophyPill.LayoutOrder = 4
 	trophyLabel = textLabel(trophyPill, { Text = "0", Size = UDim2.new(1, -34, 1, 0), Position = UDim2.fromOffset(30, 0), TextXAlignment = Enum.TextXAlignment.Left })
 
 	-- Contextual hint
 	hintLabel = textLabel(root, {
 		Text = "",
-		Size = UDim2.new(1, -32, 0, 26),
-		Position = UDim2.fromOffset(16, 62),
+		Size = UDim2.new(1, -32, 0, 24),
+		Position = UDim2.fromOffset(16, 60),
 		TextColor3 = TEXT,
 		Font = Enum.Font.GothamMedium,
 		TextScaled = true,
 		TextTransparency = 1,
 	})
 
-	-- Left quick rail
-	local rail = new("Frame", {
-		Size = UDim2.fromOffset(92, 300),
-		Position = UDim2.new(0, 12, 0.5, -60),
+	-- Quick rail: 2x3 grid of large icon tiles (all >= 44px) kept above the
+	-- mobile thumbstick zone.
+	rail = new("Frame", {
+		Size = UDim2.fromOffset(128, 170),
+		Position = UDim2.fromOffset(12, 60),
 		BackgroundTransparency = 1,
 	}, root)
-	new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, rail)
+	railGrid = new("UIGridLayout", {
+		CellSize = UDim2.fromOffset(62, 54),
+		CellPadding = UDim2.fromOffset(4, 4),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		FillDirection = Enum.FillDirection.Horizontal,
+		FillDirectionMaxCells = 2,
+	}, rail)
 	local railButtons = {
 		{ "SHOP", GOLD, function() HUD.open("shop") end, Config.ICONS.shop },
 		{ "KINGDOM", CORAL, function() HUD.open("kingdom") end, Config.ICONS.castle },
 		{ "DRAGONS", PURPLE, function() HUD.open("dragons") end, Config.ICONS.dragon },
 		{ "EGGS", TEAL, function() HUD.open("eggs") end, Config.ICONS.egg },
 		{ "POWERS", GREEN, function() HUD.open("powers") end, Config.ICONS.sword },
+		{ "TROPHY", GOLD, function() HUD.open("trophies") end, Config.ICONS.trophy },
 	}
-	for _, entry in railButtons do
+	for i, entry in railButtons do
 		local b = new("TextButton", {
-			Size = UDim2.fromOffset(88, 46),
+			Size = UDim2.fromOffset(62, 54),
 			BackgroundColor3 = CARD,
 			BackgroundTransparency = 0.1,
-			Text = entry[1],
-			Font = Enum.Font.GothamBlack,
-			TextColor3 = entry[2],
-			TextScaled = true,
-			TextXAlignment = Enum.TextXAlignment.Right,
-			LayoutOrder = #rail:GetChildren(),
+			Text = "",
+			AutoButtonColor = true,
+			LayoutOrder = i,
 		}, rail)
-		corner(10, b)
+		corner(12, b)
 		stroke(entry[2], 1.5, 0.35, b)
-		pad(6, b)
 		new("ImageLabel", {
 			Size = UDim2.fromOffset(24, 24),
-			Position = UDim2.new(0, 8, 0.5, -12),
+			Position = UDim2.new(0.5, 0, 0, 5),
+			AnchorPoint = Vector2.new(0.5, 0),
 			BackgroundTransparency = 1,
 			Image = entry[4],
 		}, b)
-		local label = b:FindFirstChildOfClass("TextLabel")
-		local padding = label and label:FindFirstChildOfClass("UIPadding")
-		if padding then padding.PaddingLeft = UDim.new(0, 30) end
+		textLabel(b, {
+			Text = entry[1],
+			Size = UDim2.new(1, -6, 0, 16),
+			Position = UDim2.new(0, 3, 1, -19),
+			TextColor3 = entry[2],
+			Font = Enum.Font.GothamBold,
+			TextScaled = true,
+		})
 		local action = entry[3]
-		b.MouseButton1Click:Connect(function() action() end)
+		b.MouseButton1Click:Connect(function() Sfx.play("click") action() end)
 	end
 
-	-- Stats bottom-left
-	local stats = new("Frame", {
-		Size = UDim2.fromOffset(220, 64),
-		Position = UDim2.new(0, 12, 1, -78),
+	-- Stats bottom-centre, above the thumbstick / jump zones on phones.
+	stats = new("Frame", {
+		Size = UDim2.fromOffset(200, 62),
+		Position = UDim2.new(0.5, 0, 1, -70),
+		AnchorPoint = Vector2.new(0.5, 1),
 		BackgroundColor3 = CARD,
 		BackgroundTransparency = 0.12,
 	}, root)
 	corner(12, stats)
 	stroke(TEAL, 1, 0.5, stats)
-	pad(8, stats)
-	new("ImageLabel", { Size = UDim2.fromOffset(16, 16), Position = UDim2.fromOffset(0, 0), BackgroundTransparency = 1, Image = Config.ICONS.speed }, stats)
-	speedLabel = textLabel(stats, { Text = "SPEED  Lv 0", Size = UDim2.new(1, -22, 0, 14), Position = UDim2.fromOffset(22, 0), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
-	local speedTrack = new("Frame", { Size = UDim2.new(1, 0, 0, 8), Position = UDim2.fromOffset(0, 18), BackgroundColor3 = INK }, stats)
+	pad(7, stats)
+	new("ImageLabel", { Size = UDim2.fromOffset(14, 14), Position = UDim2.fromOffset(0, 0), BackgroundTransparency = 1, Image = Config.ICONS.speed }, stats)
+	speedLabel = textLabel(stats, { Text = "SPEED  Lv 0", Size = UDim2.new(1, -22, 0, 14), Position = UDim2.fromOffset(20, 0), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
+	local speedTrack = new("Frame", { Size = UDim2.new(1, 0, 0, 7), Position = UDim2.fromOffset(0, 16), BackgroundColor3 = INK }, stats)
 	corner(4, speedTrack)
 	speedBar = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = TEAL }, speedTrack)
 	corner(4, speedBar)
-	new("ImageLabel", { Size = UDim2.fromOffset(16, 16), Position = UDim2.fromOffset(0, 32), BackgroundTransparency = 1, Image = Config.ICONS.strength }, stats)
-	strengthLabel = textLabel(stats, { Text = "STRENGTH  Lv 0", Size = UDim2.new(1, -22, 0, 14), Position = UDim2.fromOffset(22, 32), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
-	local strengthTrack = new("Frame", { Size = UDim2.new(1, 0, 0, 8), Position = UDim2.fromOffset(0, 50), BackgroundColor3 = INK }, stats)
+	new("ImageLabel", { Size = UDim2.fromOffset(14, 14), Position = UDim2.fromOffset(0, 28), BackgroundTransparency = 1, Image = Config.ICONS.strength }, stats)
+	strengthLabel = textLabel(stats, { Text = "STRENGTH  Lv 0", Size = UDim2.new(1, -22, 0, 14), Position = UDim2.fromOffset(20, 28), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
+	local strengthTrack = new("Frame", { Size = UDim2.new(1, 0, 0, 7), Position = UDim2.fromOffset(0, 44), BackgroundColor3 = INK }, stats)
 	corner(4, strengthTrack)
 	strengthBar = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = CORAL }, strengthTrack)
 	corner(4, strengthBar)
 
-	-- Toast feed
+	-- Toast feed: anchored above the stats / cargo area.
 	toastFrame = new("Frame", {
-		Size = UDim2.new(1, -200, 0, 120),
-		Position = UDim2.new(0.5, 0, 1, -170),
-		AnchorPoint = Vector2.new(0.5, 0),
+		Size = UDim2.new(1, -32, 0, 120),
+		Position = UDim2.new(0.5, 0, 1, -182),
+		AnchorPoint = Vector2.new(0.5, 1),
 		BackgroundTransparency = 1,
 	}, root)
-	local toastLayout = new("UIListLayout", { Padding = UDim.new(0, 4), VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, toastFrame)
+	new("UIListLayout", { Padding = UDim.new(0, 4), VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, toastFrame)
 
 	-- Cargo indicator
 	cargoFrame = new("Frame", {
-		Size = UDim2.fromOffset(260, 36),
-		Position = UDim2.new(0.5, 0, 1, -64),
-		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(260, 34),
+		Position = UDim2.new(0.5, 0, 1, -140),
+		AnchorPoint = Vector2.new(0.5, 1),
 		BackgroundColor3 = INK,
 		BackgroundTransparency = 0.2,
 		Visible = false,
 	}, root)
-	corner(18, cargoFrame)
+	corner(17, cargoFrame)
 	stroke(GOLD, 1.5, 0.2, cargoFrame)
 	cargoLabel = textLabel(cargoFrame, { Text = "", Size = UDim2.fromScale(1, 1), Font = Enum.Font.GothamBold })
+	pad(4, cargoLabel)
 
 	-- Reward popup
 	rewardLabel = textLabel(root, {
 		Text = "",
-		Size = UDim2.fromOffset(400, 56),
+		Size = UDim2.new(0.92, 0, 0, 48),
 		Position = UDim2.new(0.5, 0, 0.32, 0),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		TextColor3 = GOLD,
@@ -319,43 +355,48 @@ function HUD.build()
 
 	-- Divine banner
 	divineBanner = new("Frame", {
-		Size = UDim2.fromOffset(300, 38),
-		Position = UDim2.new(0.5, 0, 0, 64),
+		Size = UDim2.fromOffset(300, 34),
+		Position = UDim2.new(0.5, 0, 0, 40),
 		AnchorPoint = Vector2.new(0.5, 0),
 		BackgroundColor3 = CARD,
 		BackgroundTransparency = 0.1,
 		Visible = false,
 	}, root)
-	corner(19, divineBanner)
+	corner(17, divineBanner)
 	stroke(PURPLE, 1.5, 0.2, divineBanner)
 	divineLabel = textLabel(divineBanner, { Text = "", Size = UDim2.fromScale(1, 1), Font = Enum.Font.GothamBold })
+	pad(4, divineLabel)
 
 	-- Action button (divine / arena context)
-	local sprintButton = new("TextButton", {
+	sprintButton = new("TextButton", {
 		Size = UDim2.fromOffset(132, 44),
-		Position = UDim2.new(1, -144, 1, -136),
+		Position = UDim2.new(1, -144, 1, -186),
 		BackgroundColor3 = CARD,
-		Text = "SPRINT",
-		Font = Enum.Font.GothamBlack,
-		TextColor3 = TEAL,
-		TextScaled = true,
-		TextXAlignment = Enum.TextXAlignment.Right,
+		Text = "",
 	}, root)
 	corner(22, sprintButton)
 	stroke(TEAL, 1.5, 0.3, sprintButton)
-	pad(6, sprintButton)
-	new("ImageLabel", { Size = UDim2.fromOffset(22, 22), Position = UDim2.fromOffset(10, 11), BackgroundTransparency = 1, Image = Config.ICONS.speed }, sprintButton)
+	new("ImageLabel", { Size = UDim2.fromOffset(22, 22), Position = UDim2.fromOffset(12, 11), BackgroundTransparency = 1, Image = Config.ICONS.speed }, sprintButton)
+	local sprintLabel = textLabel(sprintButton, {
+		Text = "SPRINT",
+		Size = UDim2.new(1, -44, 1, 0),
+		Position = UDim2.fromOffset(38, 0),
+		TextColor3 = TEAL,
+		Font = Enum.Font.GothamBlack,
+		TextScaled = true,
+	})
+	pad(8, sprintLabel)
 	local sprinting = false
 	sprintButton.MouseButton1Click:Connect(function()
 		sprinting = not sprinting
 		sprintButton.BackgroundColor3 = sprinting and TEAL or CARD
-		sprintButton.TextColor3 = sprinting and INK or TEAL
+		sprintLabel.TextColor3 = sprinting and INK or TEAL
 		request(Net.REQ.SPRINT, { on = sprinting })
 	end)
 
 	actionButton = new("TextButton", {
 		Size = UDim2.fromOffset(132, 52),
-		Position = UDim2.new(1, -144, 1, -78),
+		Position = UDim2.new(1, -144, 1, -244),
 		BackgroundColor3 = PURPLE,
 		Text = "",
 		Visible = false,
@@ -373,12 +414,13 @@ function HUD.build()
 
 	-- Conquest challenge
 	challengeFrame = new("Frame", {
-		Size = UDim2.fromOffset(320, 110),
-		Position = UDim2.new(0.5, 0, 0.5, -220),
+		Size = UDim2.new(1, -32, 0, 110),
+		Position = UDim2.new(0.5, 0, 0.45, 0),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = CARD,
 		Visible = false,
 	}, root)
+	new("UISizeConstraint", { MaxSize = Vector2.new(340, 120), MinSize = Vector2.new(280, 110) }, challengeFrame)
 	corner(14, challengeFrame)
 	stroke(CORAL, 2, 0.1, challengeFrame)
 	pad(12, challengeFrame)
@@ -406,13 +448,14 @@ function HUD.build()
 
 	-- Battle frame
 	battleFrame = new("Frame", {
-		Size = UDim2.new(1, -120, 0, 128),
+		Size = UDim2.new(1, -32, 0, 148),
 		Position = UDim2.new(0.5, 0, 1, -150),
 		AnchorPoint = Vector2.new(0.5, 1),
 		BackgroundColor3 = CARD,
 		BackgroundTransparency = 0.08,
 		Visible = false,
 	}, root)
+	new("UISizeConstraint", { MaxSize = Vector2.new(560, 160), MinSize = Vector2.new(280, 148) }, battleFrame)
 	corner(14, battleFrame)
 	stroke(PURPLE, 1.5, 0.3, battleFrame)
 	pad(10, battleFrame)
@@ -425,7 +468,7 @@ function HUD.build()
 		Visible = false,
 	}, root)
 	panelCard = new("Frame", {
-		Size = UDim2.new(0.92, 0, 0.82, 0),
+		Size = UDim2.new(0.92, 0, 0.86, 0),
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = CARD,
@@ -456,15 +499,55 @@ function HUD.build()
 	}, panelCard)
 	new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, panelBody)
 
-	-- Context label above prompts on mobile
-	contextLabel = textLabel(root, {
-		Text = "",
-		Size = UDim2.new(1, -32, 0, 22),
-		Position = UDim2.new(0, 16, 1, -120),
-		TextColor3 = MUTED,
-		Font = Enum.Font.GothamMedium,
-		TextScaled = true,
-	})
+	-- Responsive layout. Landscape phones (the default, locked via
+	-- ScreenOrientation = LandscapeSensor) get a single row of 4 pills, a
+	-- 3x2 icon rail on the left, and action buttons on the right, leaving the
+	-- centre of the screen open. Narrow portrait (tablets in portrait or the
+	-- Studio emulator before rotating) falls back to a 2x2 top bar and 2x3 rail.
+	local function layout()
+		if not gui then return end
+		local size = root.AbsoluteSize
+		if size.X <= 0 or size.Y <= 0 then
+			local cam = workspace.CurrentCamera
+			size = cam and cam.ViewportSize or Vector2.new(800, 600)
+		end
+		local w = size.X
+		local narrow = w < 600 and size.Y >= size.X
+		local topH = narrow and 90 or 42
+		topBar.Size = UDim2.new(1, -24, 0, topH)
+		topGrid.CellSize = narrow and UDim2.new(0.5, -4, 0, 42) or UDim2.new(0.25, -6, 0, 42)
+		topGrid.FillDirectionMaxCells = narrow and 2 or 4
+		local topBottom = 10 + topH
+		local divine = divineBanner.Visible
+		hintLabel.Size = UDim2.new(1, -32, 0, 24)
+		if narrow then
+			railGrid.FillDirectionMaxCells = 2
+			rail.Size = UDim2.fromOffset(128, 170)
+			divineBanner.Position = UDim2.new(0.5, 0, 0, topBottom + 4)
+			divineBanner.Size = UDim2.new(1, -32, 0, 34)
+			hintLabel.Position = UDim2.fromOffset(16, topBottom + (divine and 44 or 4))
+			rail.Position = UDim2.fromOffset(12, topBottom + (divine and 74 or 34))
+			sprintButton.Position = UDim2.new(1, -144, 1, -186)
+			actionButton.Position = UDim2.new(1, -144, 1, -244)
+		else
+			railGrid.FillDirectionMaxCells = 3
+			rail.Size = UDim2.fromOffset(194, 112)
+			divineBanner.Position = UDim2.new(0.5, 0, 0, topBottom + 4)
+			divineBanner.Size = UDim2.fromOffset(300, 34)
+			hintLabel.Position = UDim2.fromOffset(16, topBottom + 4)
+			rail.Position = UDim2.fromOffset(12, topBottom + 8)
+			sprintButton.Position = UDim2.new(1, -144, 1, -170)
+			actionButton.Position = UDim2.new(1, -144, 1, -226)
+		end
+		panelCard.Size = narrow and UDim2.new(0.94, 0, 0.9, 0) or UDim2.new(0.92, 0, 0.88, 0)
+		-- Toast / cargo / stats stack upward from the bottom edge, clear of
+		-- the rail on the left and the action buttons on the right.
+		toastFrame.Position = UDim2.new(0.5, 0, 1, -182)
+		toastFrame.Size = UDim2.new(1, -32, 0, 120)
+	end
+	HUD.layout = layout
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+	layout()
 
 	HUD.refreshAll()
 end
@@ -481,41 +564,83 @@ local function emptyNote(parent: Instance, text: string)
 	textLabel(parent, { Text = text, Size = UDim2.new(1, 0, 0, 60), TextColor3 = MUTED, Font = Enum.Font.GothamMedium, TextWrapped = true })
 end
 
+local function isCompact(): boolean
+	local s = root.AbsoluteSize
+	return s.X >= 560 or s.X > s.Y
+end
+
+-- Button strip for a row: on landscape phones buttons sit on the right of the
+-- row (compact horizontal cards, more rows visible per scroll); on narrow
+-- portrait they sit in a full-width row underneath the text.
+local function buttonStrip(r: Frame, rowH: number, totalW: number): Frame
+	if isCompact() then
+		local f = new("Frame", {
+			Size = UDim2.fromOffset(totalW, 44),
+			Position = UDim2.new(1, -10, 0.5, 0),
+			AnchorPoint = Vector2.new(1, 0.5),
+			BackgroundTransparency = 1,
+		}, r)
+		new("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			Padding = UDim.new(0, 8),
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			HorizontalAlignment = Enum.HorizontalAlignment.Right,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}, f)
+		return f
+	end
+	local f = new("Frame", { Size = UDim2.new(1, -20, 0, 44), Position = UDim2.fromOffset(10, rowH - 54), BackgroundTransparency = 1 }, r)
+	new("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		Padding = UDim.new(0, 8),
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, f)
+	return f
+end
+
 local function renderEggs()
 	local eggs = state.inventory.eggs or {}
 	if #eggs == 0 then
 		emptyNote(panelBody, "No eggs yet. Find a nest in the wilderness and steal one.")
 		return
 	end
+	local compact = isCompact()
+	local rowH = compact and 74 or 118
+	local totalW = 280
 	for i, egg in eggs do
-		local r = row(panelBody, 76)
+		local r = row(panelBody, rowH)
 		r.LayoutOrder = i
 		local sp = Species.get(egg.speciesId)
 		local design = Eggs.design(egg.speciesId)
-		local swatch = new("Frame", { Size = UDim2.fromOffset(44, 54), Position = UDim2.fromOffset(10, 11), BackgroundColor3 = design.shellColor }, r)
+		local swatch = new("Frame", { Size = UDim2.fromOffset(44, 54), Position = UDim2.fromOffset(10, compact and 10 or 12), BackgroundColor3 = design.shellColor }, r)
 		corner(22, swatch)
 		stroke(design.accentColor, 2, 0.1, swatch)
-		textLabel(r, { Text = (egg.mutation and (egg.mutation .. " ") or "") .. sp.name, Size = UDim2.new(1, -170, 0, 22), Position = UDim2.fromOffset(64, 10), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
-		textLabel(r, { Text = sp.rarity .. "  ·  " .. egg.sizeClass .. "  ·  " .. egg.rarity, Size = UDim2.new(1, -170, 0, 16), Position = UDim2.fromOffset(64, 32), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rarityColor(egg.rarity), Font = Enum.Font.GothamMedium })
+		local tw = compact and UDim2.new(1, -(64 + totalW + 22), 0, 22) or UDim2.new(1, -74, 0, 22)
+		textLabel(r, { Text = (egg.mutation and (egg.mutation .. " ") or "") .. sp.name, Size = tw, Position = UDim2.fromOffset(64, compact and 12 or 10), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
+		textLabel(r, { Text = sp.rarity .. "  ·  " .. egg.sizeClass .. "  ·  " .. egg.rarity, Size = UDim2.new(tw.X.Scale, tw.X.Offset, 0, 18), Position = UDim2.fromOffset(64, compact and 36 or 32), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rarityColor(egg.rarity), Font = Enum.Font.GothamMedium })
 		local status = egg.incubating and ("READY" ) or "HATCH"
 		if egg.incubating and egg.readyAt > os.time() then
 			status = Util.formatTime(egg.readyAt - os.time())
 		end
-		local action = new("TextButton", { Size = UDim2.fromOffset(96, 34), Position = UDim2.new(1, -108, 0, 8), BackgroundColor3 = egg.incubating and GOLD or GREEN, Text = status, Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, r)
-		corner(9, action)
-		pad(4, action)
+		local btnRow = buttonStrip(r, rowH, totalW)
+		local action = new("TextButton", { Size = UDim2.fromOffset(96, 44), BackgroundColor3 = egg.incubating and GOLD or GREEN, Text = status, Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, btnRow)
+		corner(10, action)
+		pad(6, action)
 		local uid = egg.uid
 		action.MouseButton1Click:Connect(function()
 			request(Net.REQ.HATCH, { uid = uid })
 		end)
-		local sell = new("TextButton", { Size = UDim2.fromOffset(96, 28), Position = UDim2.new(1, -108, 0, 44), BackgroundColor3 = CARD, Text = "SELL", Font = Enum.Font.GothamBold, TextColor3 = CORAL, TextScaled = true }, r)
-		corner(8, sell)
+		local sell = new("TextButton", { Size = UDim2.fromOffset(96, 44), BackgroundColor3 = CARD, Text = "SELL", Font = Enum.Font.GothamBold, TextColor3 = CORAL, TextScaled = true }, btnRow)
+		corner(10, sell)
+		pad(6, sell)
 		sell.MouseButton1Click:Connect(function()
 			request(Net.REQ.SELL_EGG, { uid = uid })
 		end)
 		if egg.incubating then
-			local speed = new("TextButton", { Size = UDim2.fromOffset(60, 22), Position = UDim2.new(1, -174, 0, 12), BackgroundColor3 = TEAL, Text = "⚡", Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, r)
-			corner(8, speed)
+			local speed = new("TextButton", { Size = UDim2.fromOffset(72, 44), BackgroundColor3 = TEAL, Text = "SPEED", Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, btnRow)
+			corner(10, speed)
+			pad(6, speed)
 			speed.MouseButton1Click:Connect(function()
 				request(Net.REQ.HATCH_SPEED, { uid = uid })
 			end)
@@ -529,20 +654,26 @@ local function renderDragons()
 		emptyNote(panelBody, "No dragons yet. Hatch an egg to meet your first companion.")
 		return
 	end
+	local compact = isCompact()
+	local rowH = compact and 74 or 118
+	local totalW = 276
 	local team = state.profile.team or {}
 	local displayed = state.profile.displayed or {}
 	for i, d in dragons do
-		local r = row(panelBody, 72)
+		local r = row(panelBody, rowH)
 		r.LayoutOrder = i
 		local sp = Species.get(d.speciesId)
-		local swatch = new("Frame", { Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(10, 16), BackgroundColor3 = sp.colors.primary }, r)
+		local swatch = new("Frame", { Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(10, compact and 17 or 12), BackgroundColor3 = sp.colors.primary }, r)
 		corner(20, swatch)
 		stroke(sp.colors.accent, 2, 0.1, swatch)
-		textLabel(r, { Text = d.name, Size = UDim2.new(1, -160, 0, 22), Position = UDim2.fromOffset(60, 10), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
-		textLabel(r, { Text = sp.rarity .. "  ·  " .. d.sizeClass .. "  ·  " .. sp.element, Size = UDim2.new(1, -160, 0, 16), Position = UDim2.fromOffset(60, 32), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rarityColor(sp.rarity), Font = Enum.Font.GothamMedium })
+		local tw = compact and UDim2.new(1, -(60 + totalW + 24), 0, 22) or UDim2.new(1, -74, 0, 22)
+		textLabel(r, { Text = d.name, Size = tw, Position = UDim2.fromOffset(60, compact and 14 or 10), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
+		textLabel(r, { Text = sp.rarity .. "  ·  " .. d.sizeClass .. "  ·  " .. sp.element, Size = UDim2.new(tw.X.Scale, tw.X.Offset, 0, 18), Position = UDim2.fromOffset(60, compact and 38 or 32), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rarityColor(sp.rarity), Font = Enum.Font.GothamMedium })
+		local btnRow = buttonStrip(r, rowH, totalW)
 		local inTeam = table.find(team, d.uid) ~= nil
-		local teamBtn = new("TextButton", { Size = UDim2.fromOffset(48, 26), Position = UDim2.new(1, -116, 0, 8), BackgroundColor3 = inTeam and GOLD or CARD, Text = "TEAM", Font = Enum.Font.GothamBlack, TextColor3 = inTeam and INK or TEXT, TextScaled = true }, r)
-		corner(8, teamBtn)
+		local teamBtn = new("TextButton", { Size = UDim2.fromOffset(92, 44), BackgroundColor3 = inTeam and GOLD or CARD, Text = "TEAM", Font = Enum.Font.GothamBlack, TextColor3 = inTeam and INK or TEXT, TextScaled = true }, btnRow)
+		corner(10, teamBtn)
+		pad(6, teamBtn)
 		teamBtn.MouseButton1Click:Connect(function()
 			local newTeam = {}
 			for _, uid in team do if uid ~= d.uid then table.insert(newTeam, uid) end end
@@ -550,13 +681,15 @@ local function renderDragons()
 			request(Net.REQ.EQUIP_TEAM, { uids = newTeam })
 		end)
 		local inDisplay = table.find(displayed, d.uid) ~= nil
-		local dispBtn = new("TextButton", { Size = UDim2.fromOffset(48, 26), Position = UDim2.new(1, -116, 0, 38), BackgroundColor3 = inDisplay and PURPLE or CARD, Text = "SHOW", Font = Enum.Font.GothamBlack, TextColor3 = inDisplay and INK or TEXT, TextScaled = true }, r)
-		corner(8, dispBtn)
+		local dispBtn = new("TextButton", { Size = UDim2.fromOffset(92, 44), BackgroundColor3 = inDisplay and PURPLE or CARD, Text = "SHOW", Font = Enum.Font.GothamBlack, TextColor3 = inDisplay and INK or TEXT, TextScaled = true }, btnRow)
+		corner(10, dispBtn)
+		pad(6, dispBtn)
 		dispBtn.MouseButton1Click:Connect(function()
 			request(Net.REQ.DISPLAY_DRAGON, { uid = d.uid })
 		end)
-		local sellBtn = new("TextButton", { Size = UDim2.fromOffset(44, 26), Position = UDim2.new(1, -60, 0, 8), BackgroundColor3 = CARD, Text = "SELL", Font = Enum.Font.GothamBold, TextColor3 = CORAL, TextScaled = true }, r)
-		corner(8, sellBtn)
+		local sellBtn = new("TextButton", { Size = UDim2.fromOffset(76, 44), BackgroundColor3 = CARD, Text = "SELL", Font = Enum.Font.GothamBold, TextColor3 = CORAL, TextScaled = true }, btnRow)
+		corner(10, sellBtn)
+		pad(6, sellBtn)
 		sellBtn.MouseButton1Click:Connect(function()
 			request(Net.REQ.SELL_DRAGON, { uid = d.uid })
 		end)
@@ -564,15 +697,17 @@ local function renderDragons()
 end
 
 local function renderShop()
-	local profile = state.profile
+	local compact = isCompact()
+	local rowH = compact and 86 or 112
 	textLabel(panelBody, { Text = "SUPPLIES", Size = UDim2.new(1, 0, 0, 20), TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBlack })
 	for i, item in Upgrades.Shop do
-		local r = row(panelBody, 58)
+		local r = row(panelBody, rowH)
 		r.LayoutOrder = i
-		textLabel(r, { Text = item.name, Size = UDim2.new(1, -150, 0, 20), Position = UDim2.fromOffset(10, 8), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
-		textLabel(r, { Text = item.description, Size = UDim2.new(1, -150, 0, 24), Position = UDim2.fromOffset(10, 28), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = MUTED, Font = Enum.Font.GothamMedium, TextWrapped = true })
-		local buy = new("TextButton", { Size = UDim2.fromOffset(110, 34), Position = UDim2.new(1, -120, 0.5, -17), BackgroundColor3 = GOLD, Text = Util.formatNumber(item.cost) .. " G", Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, r)
-		corner(9, buy)
+		textLabel(r, { Text = item.name, Size = UDim2.new(1, -140, 0, 20), Position = UDim2.fromOffset(10, 8), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
+		textLabel(r, { Text = item.description, Size = UDim2.new(1, -140, 0, 46), Position = UDim2.fromOffset(10, 30), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = MUTED, Font = Enum.Font.GothamMedium, TextWrapped = true, TextScaled = false, TextSize = 13 })
+		local buy = new("TextButton", { Size = UDim2.fromOffset(110, 44), Position = UDim2.new(1, -10, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = GOLD, Text = Util.formatNumber(item.cost) .. " G", Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, r)
+		corner(10, buy)
+		pad(6, buy)
 		local id = item.id
 		buy.MouseButton1Click:Connect(function() request(Net.REQ.SHOP_BUY, { itemId = id }) end)
 	end
@@ -593,24 +728,36 @@ local function renderKingdom()
 	textLabel(r, { Text = "Tier " .. k.tier .. "  ·  " .. tier.name, Size = UDim2.new(1, -20, 0, 18), Position = UDim2.fromOffset(10, 34), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = MUTED, Font = Enum.Font.GothamMedium })
 	textLabel(r, { Text = string.format("Income bonus +%d%%   ·   Hatchery %d   ·   Habitats %d   ·   Display %d", math.floor(tier.bonus * 100), tier.hatchery, tier.habitats, tier.display), Size = UDim2.new(1, -20, 0, 32), Position = UDim2.fromOffset(10, 54), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = TEXT, Font = Enum.Font.GothamMedium, TextWrapped = true })
 	if next then
-		local up = new("TextButton", { Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = CORAL, Text = "UPGRADE TO " .. string.upper(next.name) .. "  ·  " .. Util.formatNumber(next.cost) .. " G", Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, panelBody)
+		local up = new("TextButton", { Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = CORAL, Text = "UPGRADE TO " .. string.upper(next.name) .. "  ·  " .. Util.formatNumber(next.cost) .. " G", Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, panelBody)
 		corner(10, up)
-		pad(6, up)
+		pad(8, up)
 		up.MouseButton1Click:Connect(function() request(Net.REQ.UPGRADE_KINGDOM, {}) end)
 	end
+	local compact = isCompact()
 	local treadmill = Upgrades.treadmill(k.treadmillTier)
 	local nextTread = Upgrades.treadmill(k.treadmillTier + 1)
-	local r2 = row(panelBody, 84)
-	textLabel(r2, { Text = "TREADMILL  ·  " .. treadmill.name, Size = UDim2.new(1, -20, 0, 22), Position = UDim2.fromOffset(10, 8), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
-	textLabel(r2, { Text = "Training rate " .. string.format("%.1f", treadmill.rate) .. " points/s", Size = UDim2.new(1, -20, 0, 18), Position = UDim2.fromOffset(10, 32), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = MUTED, Font = Enum.Font.GothamMedium })
+	local r2 = row(panelBody, compact and 78 or 108)
+	local tw = compact and UDim2.new(1, -180, 0, 22) or UDim2.new(1, -20, 0, 22)
+	textLabel(r2, { Text = "TREADMILL  ·  " .. treadmill.name, Size = tw, Position = UDim2.fromOffset(10, 8), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
+	textLabel(r2, { Text = "Training rate " .. string.format("%.1f", treadmill.rate) .. " points/s", Size = UDim2.new(tw.X.Scale, tw.X.Offset, 0, 18), Position = UDim2.fromOffset(10, 32), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = MUTED, Font = Enum.Font.GothamMedium })
 	if nextTread then
-		local buy = new("TextButton", { Size = UDim2.fromOffset(150, 30), Position = UDim2.new(0, 10, 1, -38), BackgroundColor3 = TEAL, Text = "UPGRADE  ·  " .. Util.formatNumber(nextTread.cost - treadmill.cost) .. " G", Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, r2)
-		corner(8, buy)
+		local buy = new("TextButton", {
+			Size = UDim2.fromOffset(compact and 160 or 150, 44),
+			Position = compact and UDim2.new(1, -10, 0.5, 0) or UDim2.fromOffset(10, 54),
+			AnchorPoint = compact and Vector2.new(1, 0.5) or Vector2.new(0, 0),
+			BackgroundColor3 = TEAL,
+			Text = "UPGRADE  ·  " .. Util.formatNumber(nextTread.cost - treadmill.cost) .. " G",
+			Font = Enum.Font.GothamBlack,
+			TextColor3 = INK,
+			TextScaled = true,
+		}, r2)
+		corner(10, buy)
+		pad(6, buy)
 		buy.MouseButton1Click:Connect(function() request(Net.REQ.BUY_TREADMILL, {}) end)
 	end
-	local rename = new("TextBox", { Size = UDim2.new(1, 0, 0, 36), BackgroundColor3 = CARD2, Text = k.name, PlaceholderText = "Rename your kingdom", Font = Enum.Font.GothamMedium, TextColor3 = TEXT, ClearTextOnFocus = false }, panelBody)
-	corner(8, rename)
-	pad(8, rename)
+	local rename = new("TextBox", { Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = CARD2, Text = k.name, PlaceholderText = "Rename your kingdom", Font = Enum.Font.GothamMedium, TextColor3 = TEXT, ClearTextOnFocus = false, TextSize = 16 }, panelBody)
+	corner(10, rename)
+	pad(10, rename)
 	rename.FocusLost:Connect(function()
 		if #rename.Text > 0 then request(Net.REQ.RENAME_KINGDOM, { name = rename.Text }) end
 	end)
@@ -624,14 +771,15 @@ local function renderPowers()
 	textLabel(panelBody, { Text = "DRAGON POWERS", Size = UDim2.new(1, 0, 0, 20), TextColor3 = GREEN, TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBlack })
 	for i, power in Powers.List do
 		local have = table.find(unlocked, power.id) ~= nil
-		local r = row(panelBody, 62)
+		local r = row(panelBody, isCompact() and 84 or 96)
 		r.LayoutOrder = i
-		textLabel(r, { Text = power.name .. "  ·  " .. power.element, Size = UDim2.new(1, -20, 0, 22), Position = UDim2.fromOffset(10, 8), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold, TextColor3 = have and TEXT or MUTED })
-		textLabel(r, { Text = have and power.description or ("Collect a " .. power.element .. " dragon to awaken this power."), Size = UDim2.new(1, -20, 0, 26), Position = UDim2.fromOffset(10, 30), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = have and MUTED or CARD2, Font = Enum.Font.GothamMedium, TextWrapped = true })
+		textLabel(r, { Text = power.name .. "  ·  " .. power.element, Size = UDim2.new(1, -110, 0, 22), Position = UDim2.fromOffset(10, 8), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold, TextColor3 = have and TEXT or MUTED })
+		textLabel(r, { Text = have and power.description or ("Collect a " .. power.element .. " dragon to awaken this power."), Size = UDim2.new(1, -110, 0, 46), Position = UDim2.fromOffset(10, 30), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = have and MUTED or CARD2, Font = Enum.Font.GothamMedium, TextWrapped = true, TextScaled = false, TextSize = 13 })
 		if have then
 			local readyAt = state.powerReady[power.id] or 0
-			local use = new("TextButton", { Size = UDim2.fromOffset(70, 28), Position = UDim2.new(1, -80, 0, 16), BackgroundColor3 = GREEN, Text = "USE", Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, r)
-			corner(8, use)
+			local use = new("TextButton", { Size = UDim2.fromOffset(84, 44), Position = UDim2.new(1, -10, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = GREEN, Text = "USE", Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, r)
+			corner(10, use)
+			pad(6, use)
 			use.MouseButton1Click:Connect(function() request(Net.REQ.POWER_USE, { powerId = power.id }) end)
 		end
 	end
@@ -650,8 +798,9 @@ local function renderDivine()
 	if state.divine and state.divine.open then
 		textLabel(panelBody, { Text = "THE SECRET DIVINE REALM IS OPEN", Size = UDim2.new(1, 0, 0, 24), TextColor3 = PURPLE, TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBlack, TextWrapped = true })
 		emptyNote(panelBody, "A separate world waits beyond the sky. Divine eggs: " .. tostring(state.divine.remaining or 0) .. ". Each dragon thief may enter once per event, and the eggs are strictly limited.")
-		local go = new("TextButton", { Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = PURPLE, Text = "ENTER THE DIVINE REALM", Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, panelBody)
+		local go = new("TextButton", { Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = PURPLE, Text = "ENTER THE DIVINE REALM", Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, panelBody)
 		corner(10, go)
+		pad(8, go)
 		go.MouseButton1Click:Connect(function() request(Net.REQ.ENTER_DIVINE, {}) end)
 	else
 		local opens = state.divine and state.divine.closesAt or nil
@@ -707,11 +856,19 @@ function HUD.refreshAll()
 end
 
 function HUD.toast(message: string, kind: string?)
-	local holder = new("Frame", { Size = UDim2.fromOffset(420, 30), BackgroundColor3 = CARD, BackgroundTransparency = 0.15 }, toastFrame)
-	corner(15, holder)
+	local w, h = 420, 300
+	if root then
+		local s = root.AbsoluteSize
+		if s.X > 0 and s.Y > 0 then w, h = s.X, s.Y end
+	end
+	-- Landscape: keep toasts in the clear centre column between the left rail
+	-- and the right-hand action buttons.
+	local holderW = (w > h) and math.clamp(w - 420, 180, 420) or math.clamp(w - 32, 180, 420)
+	local holder = new("Frame", { Size = UDim2.fromOffset(holderW, 34), BackgroundColor3 = CARD, BackgroundTransparency = 0.15 }, toastFrame)
+	corner(17, holder)
 	stroke(TOAST_COLORS[kind or "info"] or TEAL, 1.5, 0.2, holder)
 	local label = textLabel(holder, { Text = message, Size = UDim2.new(1, -20, 1, 0), Position = UDim2.fromOffset(10, 0), Font = Enum.Font.GothamMedium, TextScaled = true })
-	pad(6, label)
+	pad(8, label)
 	task.delay(4.2, function()
 		if holder.Parent then
 			TweenService:Create(holder, TweenInfo.new(0.4), { BackgroundTransparency = 1 }):Play()
@@ -771,24 +928,25 @@ function HUD.battle(payload: any)
 		local frac = maxHp > 0 and totalHp / maxHp or 0
 		local barW = (battleFrame.AbsoluteSize.X - 30) / math.max(1, #sides)
 		local x = 10 + (i - 1) * (barW + 10)
-		local label = textLabel(battleFrame, { Text = (i == 1 and "YOU" or "FOE") .. "  " .. math.floor(totalHp) .. "/" .. math.floor(maxHp), Size = UDim2.fromOffset(barW, 18), Position = UDim2.fromOffset(x, 6), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
+		local label = textLabel(battleFrame, { Text = (i == 1 and "YOU" or "FOE") .. "  " .. math.floor(totalHp) .. "/" .. math.floor(maxHp), Size = UDim2.fromOffset(barW, 18), Position = UDim2.fromOffset(x, 4), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
 		label.TextScaled = true
-		local track = new("Frame", { Size = UDim2.fromOffset(barW, 12), Position = UDim2.fromOffset(x, 28), BackgroundColor3 = INK }, battleFrame)
+		local track = new("Frame", { Size = UDim2.fromOffset(barW, 12), Position = UDim2.fromOffset(x, 24), BackgroundColor3 = INK }, battleFrame)
 		corner(6, track)
 		local fill = new("Frame", { Size = UDim2.fromScale(math.clamp(frac, 0, 1), 1), BackgroundColor3 = i == 1 and GREEN or CORAL }, track)
 		corner(6, fill)
 		local namesRow = {}
 		for _, f in team do table.insert(namesRow, f.name) end
-		textLabel(battleFrame, { Text = table.concat(namesRow, " · "), Size = UDim2.fromOffset(barW, 30), Position = UDim2.fromOffset(x, 44), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = MUTED, Font = Enum.Font.GothamMedium, TextWrapped = true, TextScaled = true })
+		textLabel(battleFrame, { Text = table.concat(namesRow, " · "), Size = UDim2.fromOffset(barW, 24), Position = UDim2.fromOffset(x, 40), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = MUTED, Font = Enum.Font.GothamMedium, TextWrapped = true, TextScaled = true })
 	end
-	textLabel(battleFrame, { Text = "ROUND " .. (payload.round or 1) .. "  ·  " .. string.upper(payload.kind or ""), Size = UDim2.new(1, -20, 0, 18), Position = UDim2.fromOffset(10, 78), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = GOLD, Font = Enum.Font.GothamBold })
-	local abilityRow = new("Frame", { Size = UDim2.new(1, -20, 0, 26), Position = UDim2.fromOffset(10, 98), BackgroundTransparency = 1 }, battleFrame)
-	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6) }, abilityRow)
+	textLabel(battleFrame, { Text = "ROUND " .. (payload.round or 1) .. "  ·  " .. string.upper(payload.kind or ""), Size = UDim2.new(1, -20, 0, 20), Position = UDim2.fromOffset(10, 66), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = GOLD, Font = Enum.Font.GothamBold })
+	local abilityRow = new("Frame", { Size = UDim2.new(1, -20, 0, 44), Position = UDim2.fromOffset(10, 90), BackgroundTransparency = 1 }, battleFrame)
+	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), VerticalAlignment = Enum.VerticalAlignment.Center }, abilityRow)
 	for _, powerId in state.powers do
 		local power = Powers.ById[powerId]
 		if power and (power.kind == "combat" or power.kind == "both") then
-			local b = new("TextButton", { Size = UDim2.fromOffset(80, 26), BackgroundColor3 = CARD2, Text = power.name, Font = Enum.Font.GothamBold, TextColor3 = GREEN, TextScaled = true }, abilityRow)
-			corner(8, b)
+			local b = new("TextButton", { Size = UDim2.fromOffset(78, 44), BackgroundColor3 = CARD2, Text = power.name, Font = Enum.Font.GothamBold, TextColor3 = GREEN, TextScaled = true }, abilityRow)
+			corner(10, b)
+			pad(5, b)
 			b.MouseButton1Click:Connect(function() request(Net.REQ.BATTLE_ABILITY, { powerId = power.id }) end)
 		end
 	end
@@ -816,6 +974,7 @@ function HUD.divine(payload: any)
 		divineBanner.Visible = false
 		actionButton.Visible = false
 	end
+	if HUD.layout then HUD.layout() end
 	if state.panel == "divine" then renderPanel() end
 end
 
@@ -937,6 +1096,7 @@ function HUD.tick()
 			state.divine.open = false
 			divineBanner.Visible = false
 			actionButton.Visible = false
+			if HUD.layout then HUD.layout() end
 			return
 		end
 		divineLabel.Text = "DIVINE REALM OPEN  ·  " .. Util.formatTime(left) .. "  ·  EGGS " .. tostring(state.divine.remaining or 0)

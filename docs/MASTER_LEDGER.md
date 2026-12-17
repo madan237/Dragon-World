@@ -103,7 +103,7 @@ Legend of evidence
 | 9.1 | Money, speed, strength, eggs, collection, shop, kingdom always reachable | DONE | evidence/play_hud.jpg |
 | 9.2 | Touch controls | DONE | Roblox default thumbstick + large HUD buttons (sprint, action, rail) |
 | 9.3 | No permanent banner clutter, contextual guidance | DONE | Hint label fades; panels only on request |
-| 9.4 | Readable on phone | DONE | Verified in Studio Device Emulation (iPhone 16-class custom device 852×393, touch=true): viewport 848×388, 7 visible HUD buttons, none under 44px, none out of bounds (evidence/mobile_layout_audit.txt, evidence/mobile_phone_emulated.jpg). Not a physical phone |
+| 9.4 | Readable on phone | DONE | Landscape-locked (StarterGui.ScreenOrientation = LandscapeSensor). Verified in Studio Device Emulation (iPhone 17 Pro landscape, touch=true): viewport 750×381, 7 visible HUD buttons, none under 44px, none out of bounds (evidence/mobile_layout_audit.txt, evidence/mobile_landscape_hud.jpg). Horizontal layout: 4 pills top, 3×2 icon rail left, stats bottom-centre, sprint/action right; panel rows are horizontal cards with 44px buttons (evidence/mobile_landscape_shop.jpg, mobile_landscape_kingdom.jpg). Not a physical phone |
 
 ## 10. Engineering
 | # | Requirement | Status | Evidence |
@@ -136,7 +136,7 @@ Omitted numbering rows are intentionally skipped.
 | 11.16 | Conquest settlement between two clients | DONE | 2-player playtest: battle settled, challenger +34 trophies, defender floored at 0 (evidence/acceptance_2p.txt) |
 | 11.17 | Divine limited supply | DONE | acceptance divine-realm PASS |
 | 11.18 | Save/rejoin persistence | IMPLEMENTED | DataStore path with session lock; Studio has no persistent store in playtest |
-| 11.19 | Mobile controls | DONE | All visible HUD buttons ≥44px and on-screen in the emulated phone viewport (touch=true); Roblox touch jump/thumbstick shown |
+| 11.19 | Mobile controls | DONE | All visible HUD buttons ≥44px and on-screen in the emulated iPhone 17 Pro landscape viewport (touch=true): rail tiles 62×54, sprint 132×44, panel close 46×46, shop buy 110×44, battle abilities 78×44; Roblox touch jump/thumbstick shown. Evidence: evidence/mobile_layout_audit.txt, mobile_landscape_hud.jpg, mobile_landscape_shop.jpg |
 | 11.20 | No critical errors / dupe exploits | DONE | No runtime errors in playtest; uid single-ownership |
 
 ## 12. Final delivery
@@ -146,7 +146,7 @@ Omitted numbering rows are intentionally skipped.
 | 12.2 | Source | DONE | src/ |
 | 12.3 | Blender sources | DONE | assets/blender/source (10 .blend files) + exports |
 | 12.4 | Catalogue | DONE | docs/CATALOGUE.json (300 entries) |
-| 12.5 | Desktop/mobile evidence | DONE | Desktop screenshots (evidence/play_hud_icons.jpg, wild_guardian.jpg) + mobile evidence in emulated iPhone 16-class viewport 852×393 touch=true (evidence/mobile_phone_emulated.jpg, mobile_device_emulation.jpg, mobile_layout_audit.txt) |
+| 12.5 | Desktop/mobile evidence | DONE | Desktop screenshots (evidence/play_hud_icons.jpg, wild_guardian.jpg) + mobile evidence in emulated iPhone 17 Pro landscape viewport 750×381 touch=true (evidence/mobile_landscape_hud.jpg, mobile_landscape_shop.jpg, mobile_landscape_kingdom.jpg, mobile_device_emulation.jpg, mobile_layout_audit.txt) |
 | 12.6 | Multiplayer verification | DONE | Real 2-player Studio test (1 server + 2 clients): all 18 acceptance stages PASS incl. theft, pursuit transfer and Conquest settlement (evidence/acceptance_2p.txt) |
 | 12.7 | Performance measurements | DONE | Terrain: 2.29M voxels 0.07s build + 0.03s write; hub 1,705 parts in 0.02s |
 | 12.8 | Original thumbnail/icon | DONE | 35 HUD icons uploaded and used; original thumbnail rendered from the Aetherion Blender source (assets/blender/scripts/render_thumbnail.py) and uploaded as rbxassetid://94795302752834 |
