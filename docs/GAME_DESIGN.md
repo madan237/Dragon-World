@@ -67,7 +67,9 @@ buys deeper eggs.
 ## Competing
 
 - **Dragon Colosseum**: 1v1 and team battles, practice against scaled teams,
-  PvP pairing, boss bouts, element abilities, coin rewards.
+  PvP pairing, boss bouts, element abilities, coin rewards. Every exchange in
+  the ring throws a gold (side 1) or violet (side 2) shock ring and spark burst
+  across the arena floor (`arena_clash` FX, double ring every 4th round).
 - **Kingdom Conquest**: challenge another kingdom holder; both must accept.
   Rewards are bounded (coins + trophies). Kingdoms and dragons are never
   transferred, so permanent assets are always protected.
