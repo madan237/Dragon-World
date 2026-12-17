@@ -422,9 +422,11 @@ function Kingdoms.toggleTraining(player: Player)
 	local plot = Kingdoms.plots[profile.kingdom.plotId]
 	if plot.trainers[player.UserId] then
 		plot.trainers[player.UserId] = nil
+		player:SetAttribute("TreadmillSpeed", 0)
 		Net.send(player, Net.EV.TOAST, { text = "Training paused.", kind = "info" })
 	else
 		plot.trainers[player.UserId] = os.clock()
+		player:SetAttribute("TreadmillSpeed", 6)
 		Net.send(player, Net.EV.TOAST, { text = "Training! Keep near the treadmill.", kind = "good" })
 	end
 end
@@ -435,6 +437,7 @@ function Kingdoms.startTraining(player: Player): boolean
 	local plot = Kingdoms.plots[profile.kingdom.plotId]
 	if plot.trainers[player.UserId] then return true end
 	plot.trainers[player.UserId] = os.clock()
+	player:SetAttribute("TreadmillSpeed", 6)
 	return true
 end
 
@@ -443,6 +446,15 @@ function Kingdoms.stopTraining(player: Player)
 	if not profile or not profile.kingdom then return end
 	local plot = Kingdoms.plots[profile.kingdom.plotId]
 	plot.trainers[player.UserId] = nil
+	player:SetAttribute("TreadmillSpeed", 0)
+end
+
+-- World position of the hatchery on a plot; used as the egg-hatch cinematic
+-- anchor sent to the hatching client.
+function Kingdoms.hatchPosition(plotId: number): Vector3?
+	local plot = Kingdoms.plots[plotId]
+	if not plot then return nil end
+	return plot.center + Vector3.new(0, 3, 82)
 end
 
 function Kingdoms.trainTick(dt: number)
@@ -465,10 +477,13 @@ function Kingdoms.trainTick(dt: number)
 			local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if not player or not profile or not root then
 				plot.trainers[userId] = nil
+				if player then player:SetAttribute("TreadmillSpeed", 0) end
 			elseif (root.Position - plot.center).Magnitude > 150 then
 				plot.trainers[userId] = nil
+				player:SetAttribute("TreadmillSpeed", 0)
 				Net.send(player, Net.EV.TOAST, { text = "You left the treadmill.", kind = "info" })
 			else
+				player:SetAttribute("TreadmillSpeed", 6)
 				local rate = Upgrades.trainRate(plot.treadmillTier)
 				local gain = rate * dt
 				profile.speedPoints += gain

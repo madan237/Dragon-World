@@ -14,18 +14,22 @@ local Render = require(script.Render)
 local HUD = require(script.HUD)
 local Effects = require(script.Effects)
 local Sfx = require(script.Sfx)
+local HatchVFX = require(script.HatchVFX)
+local TreadmillVFX = require(script.TreadmillVFX)
 
 local localPlayer = Players.LocalPlayer
 
 HUD.build()
 Render.start()
 Sfx.preload()
+TreadmillVFX.start()
 
 local event = Net.clientEvent()
 event.OnClientEvent:Connect(function(kind, payload)
 	local ok, err = pcall(function()
 		HUD.onEvent(kind, payload)
 		Effects.onEvent(kind, payload)
+		HatchVFX.onEvent(kind, payload)
 	end)
 	if not ok then
 		warn("[Client] event " .. tostring(kind) .. " failed: " .. tostring(err))

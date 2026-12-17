@@ -198,4 +198,23 @@ Config.SOUNDS = {
 	wobble = "",
 }
 
+-- Client VFX timings --------------------------------------------------------
+-- Tunable values for the egg-hatch cinematic and treadmill visuals. The
+-- server never runs these; they only shape what each player sees.
+Config.VFX = {
+	HATCH_SHAKE_SECONDS = 2.0,   -- phase 1: egg rattles in place
+	HATCH_LIFT_SECONDS = 1.5,    -- phase 2: lift + spin + scale
+	HATCH_CHARGE_SECONDS = 1.0,  -- phase 3: neon flash + particles
+	HATCH_LIFT_STUDS = 5,        -- how high the egg floats
+	HATCH_FLASH_STUDS = 8,       -- charge sphere max diameter
+	HATCH_CAMERA_SHAKE = 1.5,    -- seconds of camera shake at shatter
+	HATCH_GLOW_SECONDS = 3.0,    -- bloom/saturation restore delay
+	HATCH_REVEAL_SECONDS = 6.0,  -- newborn dragon stays highlighted this long
+	HATCH_PILLARS = 6,           -- energy pillars at shatter
+	HATCH_RINGS = 3,             -- shockwave rings at shatter
+	HATCH_BEAMS = 3,             -- lightning beams at shatter
+	TREADMILL_LINES = 14,        -- speed-line frames on screen
+	TREADMILL_LINE_SPEED = 900,  -- px/sec at base treadmill speed
+}
+
 return Config

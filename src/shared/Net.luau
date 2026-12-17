@@ -4,6 +4,7 @@
 -- Server -> client messages use `kind` + payload tables.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Remotes = require(script.Parent.Remotes)
 
 local Net = {}
@@ -81,7 +82,13 @@ function Net.broadcast(kind: string, payload: any?)
 end
 
 function Net.request(player: Player, kind: string, payload: any?)
-	Net.send(player, Net.REQUEST, { kind = kind, data = payload })
+	local body = { kind = kind, data = payload }
+	if RunService:IsClient() then
+		-- Client -> server: FireServer is the only legal direction here.
+		Net.event():FireServer(Net.REQUEST, body)
+	else
+		Net.send(player, Net.REQUEST, body)
+	end
 end
 
 return Net

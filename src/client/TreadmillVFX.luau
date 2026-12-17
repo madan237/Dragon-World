@@ -1,0 +1,185 @@
+--!strict
+-- Client treadmill visuals, driven by the server-published "TreadmillSpeed"
+-- player attribute (never hardcoded): on-screen speed lines, dust + fire
+-- trails at the feet, and a faster run-animation pace while training.
+-- Everything is created on demand and torn down when speed drops to 0 or the
+-- character respawns.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+
+local localPlayer = Players.LocalPlayer
+local VFX = Config.VFX
+
+local DUST_TEX = "rbxasset://textures/particles/smoke_main.dds"
+local FIRE_TEX = "rbxasset://textures/particles/fire_main.dds"
+
+local TreadmillVFX = {}
+
+local speed = 0
+local linesGui: ScreenGui? = nil
+local lines: { Frame } = {}
+local lineConn: RBXScriptConnection? = nil
+local paceConn: RBXScriptConnection? = nil
+local trails: { Trail } = {}
+local footAtts: { Attachment } = {}
+local footConns: { RBXScriptConnection } = {}
+
+-- Speed lines --------------------------------------------------------------
+
+local function stopLines()
+	if lineConn then lineConn:Disconnect(); lineConn = nil end
+	for _, f in lines do f:Destroy() end
+	lines = {}
+	if linesGui then linesGui:Destroy(); linesGui = nil end
+end
+
+local function startLines()
+	if linesGui then return end
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "DK_SpeedLines"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Parent = localPlayer:WaitForChild("PlayerGui")
+	linesGui = gui
+
+	local w = gui.AbsoluteSize.X > 0 and gui.AbsoluteSize.X or 1200
+	for i = 1, VFX.TREADMILL_LINES do
+		local f = Instance.new("Frame")
+		f.AnchorPoint = Vector2.new(0, 0.5)
+		f.Size = UDim2.fromOffset(60 + math.random() * 90, 2)
+		f.Position = UDim2.fromScale(math.random(), 0.18 + math.random() * 0.64)
+		f.BackgroundColor3 = Color3.fromRGB(210, 245, 255)
+		f.BackgroundTransparency = 0.35 + math.random() * 0.3
+		f.BorderSizePixel = 0
+		f:SetAttribute("yScale", f.Position.Y.Scale)
+		f.Parent = gui
+		table.insert(lines, f)
+	end
+
+	lineConn = RunService.Heartbeat:Connect(function(dt: number)
+		local guiSize = linesGui and linesGui.AbsoluteSize
+		if not guiSize or guiSize.X <= 0 then return end
+		local pace = VFX.TREADMILL_LINE_SPEED * (speed / 6)
+		for _, f in lines do
+			local x = f.Position.X.Offset + pace * dt * (0.6 + f.Size.X.Offset / 150)
+			local yScale = f:GetAttribute("yScale") or 0.5
+			if x > guiSize.X + 40 then
+				x = -f.Size.X.Offset - math.random() * 80
+				yScale = 0.18 + math.random() * 0.64
+				f:SetAttribute("yScale", yScale)
+				f.BackgroundTransparency = 0.35 + math.random() * 0.3
+			end
+			f.Position = UDim2.new(0, x, yScale, 0)
+		end
+	end)
+end
+
+-- Foot trails --------------------------------------------------------------
+
+local function clearTrails()
+	for _, c in footConns do c:Disconnect() end
+	footConns = {}
+	for _, t in trails do
+		if t.Parent then t:Destroy() end
+	end
+	trails = {}
+	for _, a in footAtts do
+		if a.Parent then a:Destroy() end
+	end
+	footAtts = {}
+end
+
+local function makeTrail(foot: BasePart, color: ColorSequence, lightEmission: number, tex: string)
+	local up = Instance.new("Attachment")
+	up.Position = Vector3.new(0, 0.7, 0)
+	up.Parent = foot
+	local down = Instance.new("Attachment")
+	down.Position = Vector3.new(0, -0.6, 0.3)
+	down.Parent = foot
+	table.insert(footAtts, up)
+	table.insert(footAtts, down)
+
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = up
+	trail.Attachment1 = down
+	trail.Color = color
+	trail.Lifetime = 0.4
+	trail.LightEmission = lightEmission
+	trail.Texture = tex
+	trail.Enabled = speed > 0
+	trail.Parent = foot
+	table.insert(trails, trail)
+end
+
+local function applyCharacter(char: Model)
+	clearTrails()
+	local humanoid = char:WaitForChild("Humanoid", 8)
+	if not humanoid then return end
+	-- R15 limb parts can arrive slightly after the Humanoid, so wait for them.
+	for _, name in { "LeftFoot", "RightFoot" } do
+		local foot = char:FindFirstChild(name) or char:WaitForChild(name, 4)
+		if foot and foot:IsA("BasePart") then
+			makeTrail(foot, ColorSequence.new(Color3.fromRGB(150, 130, 100), Color3.fromRGB(90, 80, 70)), 0, DUST_TEX)
+			makeTrail(foot, ColorSequence.new(Color3.fromRGB(255, 170, 60), Color3.fromRGB(255, 90, 20)), 0.8, FIRE_TEX)
+		else
+			warn("[TreadmillVFX] foot part missing on " .. char:GetFullName() .. ": " .. name)
+		end
+	end
+	for _, t in trails do t.Enabled = speed > 0 end
+
+	-- Run-animation pace scales with treadmill speed (checked periodically
+	-- because animation tracks restart).
+	if paceConn then paceConn:Disconnect(); paceConn = nil end
+	paceConn = RunService.Heartbeat:Connect(function()
+		if speed <= 0 then return end
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		if not hum then return end
+		local scale = math.clamp(1 + speed / 16, 1, 2.2)
+		for _, track in hum:GetPlayingAnimationTracks() do
+			local n = string.lower(track.Animation.Name)
+			if string.find(n, "run") or string.find(n, "walk") or string.find(n, "sprint") then
+				track.SpeedScale = scale
+			end
+		end
+	end)
+end
+
+-- Attribute wiring ---------------------------------------------------------
+
+local function update()
+	local on = speed > 0
+	if on then
+		startLines()
+	else
+		stopLines()
+	end
+	for _, t in trails do t.Enabled = on end
+	if not on and paceConn then
+		paceConn:Disconnect()
+		paceConn = nil
+	end
+end
+
+function TreadmillVFX.start()
+	local function read()
+		local v = localPlayer:GetAttribute("TreadmillSpeed")
+		local nextSpeed = (typeof(v) == "number") and v or 0
+		if nextSpeed ~= speed then
+			speed = nextSpeed
+			update()
+		end
+	end
+	localPlayer:GetAttributeChangedSignal("TreadmillSpeed"):Connect(read)
+	read()
+	localPlayer.CharacterAdded:Connect(function(char)
+		task.defer(function() applyCharacter(char) end)
+	end)
+	if localPlayer.Character then applyCharacter(localPlayer.Character) end
+end
+
+return TreadmillVFX

@@ -161,6 +161,8 @@ function Inventory.finishHatch(player: Player, uid: string): boolean
 		action = "hatched",
 		dragon = { uid = dragon.uid, speciesId = dragon.speciesId, name = dragon.name, rarity = dragon.rarity, sizeClass = dragon.sizeClass, element = dragon.element },
 		mutation = egg.mutation,
+		-- Hatchery anchor for the client-side hatch cinematic.
+		position = profile.kingdom and Kingdoms.hatchPosition(profile.kingdom.plotId) or nil,
 	})
 	Net.send(player, Net.EV.POWER, { unlocked = Powers.unlockedFor(profile.dragons) })
 	if profile.kingdom then

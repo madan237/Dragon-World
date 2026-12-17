@@ -81,6 +81,21 @@ strictly limited number of Divine eggs (3), elite guardians, and each player may
 enter a given event once. Eggs are removed from the pool when taken, so
 rejoining cannot farm them.
 
+## Feel and feedback
+
+- **Egg-hatch cinematic** (client, triggered by the server's hatch event):
+  the egg rattles with rising intensity, floats 5 studs while spinning and
+  scaling, charges inside a neon sphere with fire and smoke, then shatters —
+  revealing the newborn dragon under an orange highlight with energy pillars,
+  shockwave rings, lightning beams, a 1.5s camera shake and a brief bloom /
+  saturation flash. Every temporary object and connection is cleaned up.
+- **Treadmill visuals**: belt slats scroll while anyone trains; the trainer
+  gets on-screen speed lines, dust and fire trails at the feet, and a faster
+  run animation. All of it is driven by the server-published `TreadmillSpeed`
+  attribute, so the client never guesses the pace.
+- **Colosseum clash**: alternating gold/violet shock rings and spark bursts
+  every attack round (see Competing).
+
 ## Fair-play commitments
 
 No deceptive scarcity. No paid random items. Loot-box style mechanics are not
