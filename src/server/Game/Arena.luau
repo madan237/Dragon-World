@@ -304,6 +304,21 @@ function Arena.run(battle: Battle)
 					local damage = attacker.atk * (0.8 + math.random() * 0.4) * side.boost * (1 - math.min(0.6, other.shield))
 					target.hp -= damage
 					side.boost = math.max(1, side.boost - 0.05)
+					-- Colosseum clash VFX: alternating gold / violet rings and bursts
+					-- around the arena floor so the stands see every exchange.
+					local angle = (battle.round * 1.7) + i * math.pi
+					local fxPos = Config.ARENA_CENTER + Vector3.new(math.cos(angle) * 26, 6, math.sin(angle) * 26)
+					for _, viewSide in battle.fighters do
+						local viewer = viewSide.owner ~= 0 and Players:GetPlayerByUserId(viewSide.owner) or nil
+						if viewer then
+							Net.send(viewer, Net.EV.FX, {
+								kind = "arena_clash",
+								position = fxPos,
+								side = i,
+								round = battle.round,
+							})
+						end
+					end
 				end
 				if #targetAlive == 0 then
 					battle.finished = true

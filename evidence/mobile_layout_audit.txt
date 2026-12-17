@@ -1,0 +1,2 @@
+viewport=848x388 touch=true
+visible buttons=7 under44=0 outOfBounds=0

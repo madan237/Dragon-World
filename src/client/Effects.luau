@@ -79,6 +79,17 @@ function Effects.onEvent(kind: string, payload: any)
 		elseif payload.powerId == "storm_call" then color = Color3.fromRGB(244, 228, 85) end
 		ring(position, color, 6)
 		burst(position + Vector3.new(0, 4, 0), color, 30)
+	elseif payload.kind == "arena_clash" then
+		-- Colosseum battle VFX: each exchange throws a coloured shock ring and
+		-- spark burst across the arena floor (gold for side 1, violet for side 2).
+		local color = payload.side == 1 and Color3.fromRGB(245, 196, 81) or Color3.fromRGB(177, 140, 255)
+		Sfx.play("click", 0.25)
+		ring(position, color, 12)
+		burst(position + Vector3.new(0, 6, 0), color, 26)
+		if typeof(payload.round) == "number" and payload.round % 4 == 0 then
+			ring(position + Vector3.new(0, 1, 0), Color3.fromRGB(255, 255, 255), 6)
+			burst(position + Vector3.new(0, 10, 0), Color3.fromRGB(255, 240, 200), 18)
+		end
 	end
 end
 
