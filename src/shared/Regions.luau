@@ -285,8 +285,8 @@ for i = 2, #Regions.List do
 	local cur = Regions.List[i]
 	assert(cur.zStart == prev.zEnd, string.format("Region gap between %d and %d", prev.id, cur.id))
 end
-assert(Regions.List[1].zStart == 0)
-assert(Regions.List[#Regions.List].zEnd == Config.ROUTE_LENGTH)
+assert(Regions.List[1].zStart == 0, "First region must start at the hub gate")
+assert(Regions.List[#Regions.List].zEnd == Config.ROUTE_LENGTH, "Last region must end at the route end")
 
 function Regions.get(id: number): Region
 	local r = Regions.ById[id]

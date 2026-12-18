@@ -1,14 +1,21 @@
 --!strict
--- Player profiles: versioned schema, validation, and DataStore persistence with
--- session locking. Falls back to in-memory storage when DataStores are not
--- available (Studio offline / API access disabled) so the game always runs.
+-- Player profiles: versioned schema, validation and DataStore persistence.
+--
+-- Persistence is provided by MAD STUDIO's ProfileStore (Apache-2.0, installed
+-- through Wally into ServerPackages/):
+--   * session locking across servers (prevents duping / concurrent saves)
+--   * retries and backoff on DataStore errors, periodic auto-save
+--   * automatic in-memory Mock mode when Roblox API access is unavailable
+--     (local unpublished Studio place), so the game still runs offline.
+--
+-- Whatever ProfileStore returns is normalised through `sanitize` before the
+-- rest of the server ever sees it. Every mutation still goes through the same
+-- `Profile` table API used by the gameplay modules.
 
-local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local HttpService = game:GetService("HttpService")
+local ServerScriptService = game:GetService("ServerScriptService")
 local Config = require(ReplicatedStorage.Shared.Config)
-local Util = require(ReplicatedStorage.Shared.Util)
 
 local Profiles = {}
 
@@ -46,21 +53,13 @@ export type Profile = {
 	incomeCarry: number?,
 }
 
-local store: DataStore? = nil
-local storeOk = false
-pcall(function()
-	store = DataStoreService:GetDataStore(Config.DATASTORE_NAME)
-	storeOk = true
-end)
-
 local cache: { [number]: Profile } = {}
-local loaded: { [number]: boolean } = {}
-local dirty: { [number]: boolean } = {}
--- Sessions in this server own a lock token; other servers respect it.
-local serverId = HttpService:GenerateGUID(false)
+-- ProfileStore session objects (Profile) keyed by userId. Absent in the
+-- pure-Lua fallback when ProfileStore itself could not be loaded.
+local sessions: { [number]: any } = {}
 
 local function key(userId: number): string
-	return "p_" .. tostring(userId)
+	return tostring(userId)
 end
 
 function Profiles.new(userId: number, name: string): Profile
@@ -167,30 +166,85 @@ local function sanitize(raw: any, userId: number, name: string): Profile
 	return p
 end
 
+-- Load ProfileStore from the Wally server packages. If the package is missing
+-- the module still works with a pure in-memory store.
+local ProfileStoreModule: any = nil
+do
+	local ok, mod = pcall(function()
+		return require(ServerScriptService.ServerPackages.ProfileStore)
+	end)
+	if ok and type(mod) == "table" then
+		ProfileStoreModule = mod
+		ProfileStoreModule.OnError:Connect(function(message: string, storeName: string, profileKey: string)
+			warn("[Profiles] ProfileStore error", storeName, profileKey, message)
+		end)
+		ProfileStoreModule.OnOverwrite:Connect(function(storeName: string, profileKey: string)
+			warn("[Profiles] ProfileStore overwrite", storeName, profileKey)
+		end)
+	else
+		warn("[Profiles] ProfileStore not available; running in-memory only", mod)
+	end
+end
+
+local store: any = nil
+if ProfileStoreModule then
+	local ok, created = pcall(function()
+		return ProfileStoreModule.New(Config.DATASTORE_NAME, Profiles.new(0, "Player"))
+	end)
+	if ok then
+		store = created
+	else
+		warn("[Profiles] ProfileStore.New failed; running in-memory only", created)
+	end
+end
+
 function Profiles.load(player: Player): Profile
 	local userId = player.UserId
-	if cache[userId] then return cache[userId] end
+	local existing = cache[userId]
+	if existing then return existing end
+
 	local profile: Profile? = nil
-	if storeOk and store then
-		local ok, data = pcall(function()
-			return store:GetAsync(key(userId))
+	if store then
+		local ok, session = pcall(function()
+			return store:StartSessionAsync(key(userId), {
+				Cancel = function()
+					return player.Parent == nil or not player:IsDescendantOf(Players)
+				end,
+			})
 		end)
-		if ok and type(data) == "table" then
-			-- Session lock: refuse a save that another live server owns.
-			if data.lockServer and data.lockServer ~= serverId and (os.time() - (data.lockAt or 0)) < Config.SESSION_LOCK_SECONDS then
-				warn("[Profiles] another server holds this profile; loading read-only snapshot")
-			end
-			profile = sanitize(data.profile, userId, player.Name)
+		if ok and session ~= nil then
+			pcall(function()
+				session:AddUserId(userId)
+			end)
+			-- Normalise what came back from the store and make that cleaned
+			-- table the live Profile.Data reference so every mutation made by
+			-- gameplay code is what ProfileStore auto-saves.
+			local cleaned = sanitize(session.Data, userId, player.Name)
+			session.Data = cleaned
+			sessions[userId] = session
+			cache[userId] = cleaned
+			profile = cleaned
 		elseif not ok then
-			warn("[Profiles] load failed for", player.Name, data)
+			warn("[Profiles] session start failed for", player.Name, session)
+		elseif player.Parent ~= nil and player:IsDescendantOf(Players) then
+			-- StartSessionAsync returned nil while the player is still here:
+			-- the session is held by another server or the store is down.
+			warn("[Profiles] could not start a save session for", player.Name)
+			pcall(function()
+				player:Kick("Your save is busy on another server. Please rejoin in a moment.")
+			end)
 		end
 	end
+
 	if not profile then
+		-- Fallback (package missing, or the player left while loading): an
+		-- uncached profile is returned so callers still get a valid table.
 		profile = Profiles.new(userId, player.Name)
+		if player.Parent ~= nil then
+			cache[userId] = profile
+		end
 	end
-	cache[userId] = profile
-	loaded[userId] = true
-	return profile
+	return profile :: Profile
 end
 
 function Profiles.get(player: Player): Profile?
@@ -205,30 +259,22 @@ function Profiles.all(): () -> (number?, Profile?)
 	return next, cache, nil
 end
 
-function Profiles.markDirty(userId: number)
-	dirty[userId] = true
-end
+-- Kept for existing call sites. ProfileStore tracks changes to Profile.Data
+-- automatically and saves on its own schedule and on session end.
+function Profiles.markDirty(_userId: number) end
 
 function Profiles.save(userId: number): boolean
 	local profile = cache[userId]
 	if not profile then return false end
 	profile.lastSeen = os.time()
-	if not (storeOk and store) then
-		dirty[userId] = false
-		return true
-	end
-	local payload = {
-		version = profile.version,
-		profile = profile,
-		lockServer = serverId,
-		lockAt = os.time(),
-	}
+	local session = sessions[userId]
+	if not session then return true end
 	local ok, err = pcall(function()
-		store:SetAsync(key(userId), payload)
+		if session:IsActive() then
+			session:Save()
+		end
 	end)
-	if ok then
-		dirty[userId] = false
-	else
+	if not ok then
 		warn("[Profiles] save failed", userId, err)
 	end
 	return ok
@@ -236,43 +282,51 @@ end
 
 function Profiles.release(player: Player)
 	local userId = player.UserId
-	Profiles.save(userId)
+	local profile = cache[userId]
+	if profile then profile.lastSeen = os.time() end
+	local session = sessions[userId]
+	sessions[userId] = nil
 	cache[userId] = nil
-	loaded[userId] = nil
-	dirty[userId] = nil
+	if session then
+		local ok, err = pcall(function()
+			session:EndSession()
+		end)
+		if not ok then
+			warn("[Profiles] release failed", userId, err)
+		end
+	end
 end
 
 function Profiles.startAutosave()
-	task.spawn(function()
-		while true do
-			task.wait(Config.AUTOSAVE_SECONDS)
-			for userId, isDirty in dirty do
-				if isDirty then
-					task.spawn(function() Profiles.save(userId) end)
-				end
-			end
+	-- ProfileStore runs its own auto-save loop and registers BindToClose to
+	-- flush every active profile on shutdown; nothing to start here.
+	if ProfileStoreModule then
+		local state = tostring(ProfileStoreModule.DataStoreState)
+		if state == "Access" then
+			print("[Profiles] ProfileStore active (DataStore access enabled)")
+		elseif state == "NotReady" then
+			print("[Profiles] ProfileStore starting (will report DataStore state)")
+		else
+			print("[Profiles] ProfileStore in mock mode (" .. state .. "): saves are in-memory only")
 		end
-	end)
+	end
 end
 
 -- Economy helpers -----------------------------------------------------------
 function Profiles.addCoins(profile: Profile, amount: number): number
 	local before = profile.coins
 	profile.coins = math.max(0, profile.coins + math.floor(amount))
-	Profiles.markDirty(profile.userId)
 	return profile.coins - before
 end
 
 function Profiles.spend(profile: Profile, amount: number): boolean
 	if profile.coins < amount then return false end
 	profile.coins -= amount
-	Profiles.markDirty(profile.userId)
 	return true
 end
 
 function Profiles.addCollection(profile: Profile, speciesId: string)
 	profile.collection[speciesId] = (profile.collection[speciesId] or 0) + 1
-	Profiles.markDirty(profile.userId)
 end
 
 function Profiles.collectionCount(profile: Profile): number

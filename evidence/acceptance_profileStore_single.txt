@@ -1,0 +1,27 @@
+[profilestore]: Roblox API services unavailable - data will not be saved
+[Profiles] ProfileStore in mock mode (NoAccess): saves are in-memory only
+[DragonKingdom] world online: Dragon Kingdom v1.0.0
+[DragonKingdom] client ready (touch=false) with 0 rigs
+ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type
+ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type
+ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type
+ContentId: rbxassetid://81504106 failed due to: Request asset was not found
+ContentId: rbxassetid://81504106 failed due to: Request asset was not found
+ContentId: rbxassetid://81504106 failed due to: Request asset was not found
+[ACCEPT] nest-exists            PASS  n1_1 family=mossmaw
+[ACCEPT] steal                  PASS  guardian=wake
+[ACCEPT] guardian-wakes         PASS  state=wake
+[ACCEPT] guardian-pursues       PASS  state=pursue
+[ACCEPT] capture-drops-egg      PASS  catches=1 guardian=sleep
+[ACCEPT] pickup-dropped         PASS  guardianTarget=true
+[ACCEPT] escape-secures         PASS  eggs=1
+[ACCEPT] hatch                  PASS  dragons=1 collection=1
+[ACCEPT] kingdom-claim          PASS  tier=2
+[ACCEPT] kingdom-upgrade        PASS  tier=2
+[ACCEPT] treadmill              PASS  points 0.0 -> 24.0 level=0
+[ACCEPT] income                 PASS  57400 -> 57400
+[ACCEPT] divine-realm           PASS  entered=true carried=true secured=true rejoinBlocked=true
+[ACCEPT] colosseum              PASS  round=5 reward=180
+[ACCEPT] sell-dragon            PASS  coins=57720
+[ACCEPT] multiplayer            FAIL  only 1 client(s) in this playtest
+[ACCEPT] done                   PASS  all stages executed

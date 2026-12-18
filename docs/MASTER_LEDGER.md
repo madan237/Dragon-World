@@ -110,11 +110,14 @@ Legend of evidence
 |---|---|---|---|
 | 10.1 | Modular world/streaming | DONE | Lazy per-region generation |
 | 10.2 | Registry, eggs, guardian FSM, ownership, training, economy, kingdoms, hatchery, inventory, combat, conquest, Divine, persistence, networking, UI | DONE | Modules listed in docs/ARCHITECTURE.md |
-| 10.3 | Server authority, validation, versioned saves, transaction safety, disconnect handling | DONE | Net validation/rate limit; Profiles sanitize/version/session lock; drop on leave |
+| 10.3 | Server authority, validation, versioned saves, transaction safety, disconnect handling | DONE | Net validation/rate limit; Profiles sanitize/version + ProfileStore session lock; drop on leave |
 | 10.10 | Optimized streaming/AI/physics | DONE | StreamingEnabled; guardian tick at 10 Hz; terrain write <1s/region |
 | 10.11 | Server-authority audit | DONE | Closed two critical egg-smuggling exploits (RETURN_HUB while carrying; respawn/teleport auto-secure), arena leave-forfeit gold farm, conquest self-challenge/duplicate battle, kingdom re-attach on rejoin, markDirty coverage, Divine egg deletion on respawn, 5 Hz STATS throttle, pcall-guarded server loops, per-player heavy-request throttle, leave cleanup, uid dedupe in sanitize |
 | 10.12 | Client audit | DONE | Panel rebuild decoupled from COINS/STATS ticks (scroll/rename no longer reset), readable onboarding hints, toast cap 3, battle bar sizing guards, nil-guards on partial egg payloads, rig posed at build time (no origin clump), stale hatch bloom cleanup, speed-line X seeding + pace reset, double-start guard |
-| 10.13 | Open-source library survey | DONE | docs/research/OPEN_SOURCE_LIBRARIES.md — 30+ GitHub repos checked via API for stars/licence/activity (18 Dec 2026). Recommends ProfileStore (Apache-2.0) for session-locked saves before publishing, existing StyLua/selene + optional luau-lsp/lune for offline checks, optional Blink/ByteNet spike for networking, optional Ripple/Iris polish; skips ECS/reactive-UI/admin frameworks with reasons. Nothing added to the build; zero spend |
+| 10.13 | Open-source library survey | DONE | docs/research/OPEN_SOURCE_LIBRARIES.md — 30+ GitHub repos checked via API for stars/licence/activity (18 Dec 2026). Recommends ProfileStore (Apache-2.0) for session-locked saves before publishing, existing StyLua/selene + optional luau-lsp/lune for offline checks, optional Blink/ByteNet spike for networking, optional Ripple/Iris polish; skips ECS/reactive-UI/admin frameworks with reasons. Zero spend |
+| 10.14 | Agent skills installed | DONE | `.opencode/skills/` — 43 skills from three repos: nonlooped/roblox-suite (MIT, 17), ivar-anon/roblox-dev (MIT, 8 unique), SyphoDev-yt/roblox-ai-skills (free licence, 18, three IDs prefixed `sypho-` to avoid collisions). Commits, licences and exclusions in `.opencode/skills/_licenses/SOURCES.md`; docs/THIRD_PARTY.md |
+| 10.15 | ProfileStore persistence integration | DONE | Wally: `lm-loleris/profilestore@1.0.3` (server) + `littensy/ripple@0.10.2` (shared, installed for optional UI motion, not yet wired). `Profiles.luau` starts ProfileStore sessions on join (cancel if player leaves), adds GDPR user id, sanitises the loaded data and assigns the cleaned table as `Profile.Data`, ends sessions on leave, logs `OnError`/`OnOverwrite`; falls back to pure in-memory if the package is missing. Studio run: `[Profiles] ProfileStore in mock mode (NoAccess): saves are in-memory only`, world online, single-client acceptance 16/16 applicable stages PASS (only `multiplayer` needs 2 clients as before) |
+| 10.16 | Static analysis gate | DONE | `selene.toml` + generated `roblox.yml` (Roblox std); `selene --allow-warnings src` = 0 errors / 76 warnings. Fixed 4 lint errors: duplicate DISPLAY_DRAGON/DISPLAY_TOGGLE branches merged, duplicate stun branch and duplicate secureEgg branch merged, assert messages in Regions. `scripts/check.sh` runs selene + `rojo build` (passes) |
 
 Omitted numbering rows are intentionally skipped.
 
@@ -164,7 +167,7 @@ Omitted numbering rows are intentionally skipped.
 | 13.1 | No modification of prior Dragon Nest/Kingdom Vale/SHIFT/Celestial projects | DONE |
 | 13.2 | No publishing over an existing experience | DONE (nothing published) |
 | 13.3 | No purchases / no asset buying | DONE (zero spend) |
-| 13.4 | No unnecessary software installs | DONE |
+| 13.4 | No unnecessary software installs | DONE (system tools unchanged; project-scoped Wally packages + agent skills added at user request) |
 
 ## Known environment limitations (honest list)
 1. **Two-client verification** runs through Studio's "Clients and Servers"
@@ -177,5 +180,10 @@ Omitted numbering rows are intentionally skipped.
    remain source deliverables.
 3. **Robux product**: none can exist until an experience is published; the
    treadmill speed-up remains plumbing only.
-4. **DataStore persistence** in Studio playtests depends on place API access;
-   the implementation falls back to in-memory profiles when unavailable.
+4. **DataStore persistence** in Studio playtests depends on place API access.
+   ProfileStore detects the missing access and switches itself to Mock mode
+   (`[Profiles] ProfileStore in mock mode (NoAccess)`), so profiles are
+   in-memory for the server session. The real DataStore path (session locks
+   across servers, periodic auto-saves, `BindToClose` flush) is wired and
+   ready but can only be exercised in a published place with API services
+   enabled.

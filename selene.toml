@@ -1,0 +1,5 @@
+std = "roblox"
+
+[lints]
+# The codebase intentionally uses one-line `if ... then ... end` guards.
+multiple_statements = "allow"

@@ -81,7 +81,7 @@ local function route(player: Player, kind: string, data: any)
 		Inventory.sellDragon(player, data.uid)
 	elseif kind == Net.REQ.EQUIP_TEAM then
 		Inventory.equipTeam(player, data.uids or {})
-	elseif kind == Net.REQ.DISPLAY_DRAGON then
+	elseif kind == Net.REQ.DISPLAY_DRAGON or kind == Net.REQ.DISPLAY_TOGGLE then
 		Inventory.displayDragon(player, data.uid)
 	elseif kind == Net.REQ.TRAIN_START then
 		Kingdoms.startTraining(player)
@@ -134,8 +134,6 @@ local function route(player: Player, kind: string, data: any)
 			end
 			Net.send(player, Net.EV.KINGDOM, { kingdom = profile.kingdom, tier = profile.kingdom.tier })
 		end
-	elseif kind == Net.REQ.DISPLAY_TOGGLE then
-		Inventory.displayDragon(player, data.uid)
 	elseif kind == Net.REQ.SPRINT then
 		Session.sprint[player.UserId] = data and data.on == true
 	end
@@ -182,8 +180,8 @@ end
 
 function Session.start()
 	Players.PlayerAdded:Connect(function(player)
-		Profiles.load(player)
-		local profile = Profiles.get(player) :: any
+		local profile = Profiles.load(player)
+		if player.Parent == nil then return end
 		if player.Character then
 			task.defer(setCharacter, player, player.Character)
 		end
@@ -201,8 +199,8 @@ function Session.start()
 	for _, player in Players:GetPlayers() do
 		-- Players already in the session when the server script starts.
 		if not Profiles.get(player) then
-			Profiles.load(player)
-			local profile = Profiles.get(player) :: any
+			local profile = Profiles.load(player)
+			if player.Parent == nil then continue end
 			player.CharacterAdded:Connect(function(char) setCharacter(player, char) end)
 			player.CharacterRemoving:Connect(function() World.dropEgg(player, "respawn") end)
 			Kingdoms.restore(player)

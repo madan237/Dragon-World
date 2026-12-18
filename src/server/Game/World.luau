@@ -678,7 +678,7 @@ function World.usePower(player: Player, powerId: string): boolean
 	for _, nest in World.nests do
 		local g = nest.guardian
 		if g.target == player.UserId and (g.root.Position - root.Position).Magnitude < 220 then
-			if powerId == "frost_snap" then
+			if powerId == "frost_snap" or powerId == "radiance_flash" then
 				g.stunUntil = now() + power.duration
 			elseif powerId == "shadow_step" then
 				g.untargetable[player.UserId] = now() + power.duration
@@ -686,8 +686,6 @@ function World.usePower(player: Player, powerId: string): boolean
 				g.stunUntil = math.max(g.stunUntil, now() + 0.6)
 			elseif powerId == "gale_leap" then
 				g.stunUntil = math.max(g.stunUntil, now() + 0.8)
-			elseif powerId == "radiance_flash" then
-				g.stunUntil = now() + power.duration
 			end
 		end
 	end
@@ -801,11 +799,12 @@ function World.updateCarriers(dt: number)
 			local penalty = math.clamp(weight / (Config.CARRY_PENALTY_SIZE * 100) * Config.CARRY_PENALTY_MAX - strength * Config.STRENGTH_PENALTY_RELIEF, Config.CARRY_PENALTY_MIN, Config.CARRY_PENALTY_MAX)
 			egg.carryMultiplier = math.max(Config.CARRY_SPEED_FLOOR / Config.WALK_SPEED, 1 - penalty)
 			local region = Regions.atZ(root.Position.Z)
-			if root.Position.Z < region.safeZ and root.Position.Z > region.zStart - 2 then
-				World.secureEgg(player)
-			elseif root.Position.Z < 0 and root.Position.Z > -40 then
-				-- Only the wilderness gate counts as an escape; teleports deep
-				-- into the hub (spawn, arena return) must not secure an egg.
+			-- Crossing the safe veil secures the egg, and so does the wilderness
+			-- gate (crossing z=0 within 40 studs of the hub). Teleports deep into
+			-- the hub (spawn, arena return) must not secure an egg.
+			local atSafeVeil = root.Position.Z < region.safeZ and root.Position.Z > region.zStart - 2
+			local atWildernessGate = root.Position.Z < 0 and root.Position.Z > -40
+			if atSafeVeil or atWildernessGate then
 				World.secureEgg(player)
 			end
 		end

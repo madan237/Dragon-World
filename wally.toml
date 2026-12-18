@@ -1,0 +1,13 @@
+[package]
+name = "dragon-kingdom/game"
+description = "Dragon Kingdom - mobile-first egg-stealing and kingdom-building game"
+version = "1.0.0"
+license = "MIT"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+
+[dependencies]
+Ripple = "littensy/ripple@0.10.2"
+
+[server-dependencies]
+ProfileStore = "lm-loleris/profilestore@1.0.3"
