@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Species = require(Shared.Species)
 local Util = require(Shared.Util)
+local Vfx = require(script.Parent.Vfx)
 
 local Render = {}
 
@@ -189,6 +190,17 @@ function Render.buildRig(root: BasePart, speciesId: string, scale: number, pursu
 	end
 	rig.phase = (sp.globalIndex % 17) / 17 * math.pi * 2
 	Render.rigs[root] = rig
+	-- Elemental aura particles around every dragon rig (destroyed with the
+	-- root). Arena fighters and the hatch reveal burn brightest.
+	local rate = 5
+	if root.Name == "ArenaFighter" then
+		rate = 13
+	elseif root.Name == "DisplayMarker" then
+		rate = 7
+	elseif root.Name == "HatchRevealRoot" then
+		rate = 12
+	end
+	Vfx.attachAura(root, speciesId, { rate = rate, height = 2.2 * s, size = 0.9 * math.max(1, s) })
 	-- Parts are created at CFrame.identity (world origin); place the rig once
 	-- right now so it never flashes as a clump at (0,0,0) for a frame.
 	if root.Parent then poseRig(rig, os.clock(), 0) end

@@ -241,6 +241,7 @@ function Kingdoms.rebuild(plotId: number)
 		end
 	end
 	-- display dragons: pedestals
+	plot.displayMarkers = {}
 	local display = profile and profile.displayed or {}
 	for i = 1, Upgrades.kingdom(tier).display do
 		local a = (i - 1) / math.max(1, Upgrades.kingdom(tier).display) * math.pi
@@ -248,6 +249,7 @@ function Kingdoms.rebuild(plotId: number)
 		Build.cyl(folder, CFrame.new(p + Vector3.new(0, 1.6, 0)), 3.2, 7, STONE_DARK, Enum.Material.Marble)
 		local marker = Build.part({ name = "DisplayMarker", size = Vector3.new(2, 2, 2), cf = CFrame.new(p + Vector3.new(0, 5, 0)), color = Color3.new(1, 1, 1), transparency = 1 }, folder)
 		marker:SetAttribute("Slot", i)
+		plot.displayMarkers[i] = marker
 		local uid = display[i]
 		if uid and profile then
 			for _, d in profile.dragons do
@@ -481,6 +483,13 @@ function Kingdoms.stopTraining(player: Player)
 	if not plot then return end
 	plot.trainers[player.UserId] = nil
 	player:SetAttribute("TreadmillSpeed", 0)
+end
+
+function Kingdoms.displayPosition(plotId: number, slot: number): Vector3?
+	local plot = Kingdoms.plots[plotId]
+	local marker = plot and plot.displayMarkers and plot.displayMarkers[slot]
+	if marker and marker.Parent then return marker.Position end
+	return nil
 end
 
 -- World position of the hatchery on a plot; used as the egg-hatch cinematic

@@ -648,6 +648,11 @@ function World.secureEgg(player: Player)
 		action = "secured",
 		egg = { uid = stored and stored.uid or egg.uid, speciesId = egg.speciesId, rarity = egg.rarity, sizeClass = egg.sizeClass },
 	})
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root then
+		Net.broadcast(Net.EV.FX, { kind = "egg_secured", position = root.Position })
+	end
 	Net.send(player, Net.EV.TOAST, { text = "Egg secured! Hatch it in your kingdom.", kind = "good" })
 end
 

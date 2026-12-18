@@ -17,6 +17,15 @@ Roblox API services are unavailable, so ProfileStore automatically runs in
 mock mode (in-memory saves for the server session); in a published place with
 API access enabled it saves to DataStores with session locking.
 
+## Visual effects
+
+All effects are procedural, built from Roblox parts, Beams and built-in particle
+textures (no asset uploads). `src/client/Vfx.luau` provides the kit; hatch,
+steal/pursuit, power casting, dragon display and Colosseum battles compose it
+(slashes, shockwave rings, pillars, lightning, speed lines, screen flash, camera
+shake and elemental dragon auras). World FX are distance-culled so mobile clients
+skip effects far from the camera.
+
 ## Build from source
 
 Requires [Rojo](https://rojo.space) and [Wally](https://github.com/UpliftGames/wally):

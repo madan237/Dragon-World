@@ -25,20 +25,20 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
+local Elements = require(Shared.Elements)
 local Net = require(Shared.Net)
 local Species = require(Shared.Species)
 local Sfx = require(script.Parent.Sfx)
 local Render = require(script.Parent.Render)
+local Vfx = require(script.Parent.Vfx)
 
 local VFX = Config.VFX
 
 local FIRE_TEX = "rbxasset://textures/particles/fire_main.dds"
 local SMOKE_TEX = "rbxasset://textures/particles/smoke_main.dds"
-local SPARK_TEX = "rbxasset://textures/particles/sparkles_main.dds"
 
 local FLAME = Color3.fromRGB(255, 150, 40)
 local EMBER = Color3.fromRGB(255, 220, 120)
-local ARC = Color3.fromRGB(190, 225, 255)
 
 local HatchVFX = {}
 
@@ -70,26 +70,6 @@ local function tempPart(size: Vector3, cf: CFrame, color: Color3, material: Enum
 	return p
 end
 
--- Expanding flat shockwave ring (same construction as Effects.ring).
-local function shockRing(position: Vector3, color: Color3, delaySeconds: number)
-	task.delay(delaySeconds, function()
-		local ring = tempPart(
-			Vector3.new(0.4, 2, 2),
-			CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90)),
-			color,
-			Enum.Material.Neon
-		)
-		ring.Transparency = 0.2
-		ring.Parent = workspace
-		TweenService:Create(
-			ring,
-			TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{ Size = Vector3.new(0.4, 44, 44), Transparency = 1 }
-		):Play()
-		Debris:AddItem(ring, 1.0)
-	end)
-end
-
 -- Rising neon energy pillar around the burst.
 local function energyPillar(position: Vector3, angle: number)
 	local p = position + Vector3.new(math.cos(angle) * 4.5, 1, math.sin(angle) * 4.5)
@@ -111,39 +91,6 @@ local function energyPillar(position: Vector3, angle: number)
 		}
 	):Play()
 	Debris:AddItem(pillar, 1.3)
-end
-
--- Short lightning beam from sky to ground using the built-in spark texture.
-local function lightningBeam(position: Vector3)
-	local a = math.random() * math.pi * 2
-	local r = 7 + math.random() * 7
-	local ground = position + Vector3.new(math.cos(a) * r, 0.5, math.sin(a) * r)
-	local sky = ground + Vector3.new(math.random(-5, 5), 46, math.random(-5, 5))
-
-	local top = tempPart(Vector3.new(1, 1, 1), CFrame.new(sky), FLAME, Enum.Material.Neon)
-	top.Transparency = 1
-	top.Parent = workspace
-	local bottom = tempPart(Vector3.new(1, 1, 1), CFrame.new(ground), FLAME, Enum.Material.Neon)
-	bottom.Transparency = 1
-	bottom.Parent = workspace
-
-	local att0 = Instance.new("Attachment", top)
-	local att1 = Instance.new("Attachment", bottom)
-	local beam = Instance.new("Beam")
-	beam.Attachment0 = att0
-	beam.Attachment1 = att1
-	beam.Texture = SPARK_TEX
-	beam.TextureSpeed = 3
-	beam.TextureLength = 6
-	beam.Width0 = 0.7
-	beam.Width1 = 0.25
-	beam.Color = ColorSequence.new(ARC, ARC:Lerp(Color3.new(1, 1, 1), 0.6))
-	beam.LightEmission = 1
-	beam.Transparency = NumberSequence.new(0.05)
-	beam.Parent = top
-
-	Debris:AddItem(top, 0.65)
-	Debris:AddItem(bottom, 0.65)
 end
 
 -- Temporary bloom + saturation boost, restored after HATCH_GLOW_SECONDS.
@@ -241,6 +188,9 @@ function HatchVFX.play(position: Vector3, speciesId: string)
 
 	local sp = Species.ById[speciesId]
 	local shellColor = sp and sp.colors.primary or Color3.fromRGB(90, 210, 190)
+	local el = sp and Elements.ById[sp.element]
+	local energy = el and el.primary or FLAME
+	local energy2 = el and el.secondary or EMBER
 
 	local baseCF = CFrame.new(position + Vector3.new(0, 2, 0))
 	local egg = tempPart(Vector3.new(4, 4.6, 4), baseCF, shellColor, Enum.Material.Granite)
@@ -271,7 +221,6 @@ function HatchVFX.play(position: Vector3, speciesId: string)
 	RunService:BindToRenderStep(run.connName, Enum.RenderPriority.Camera.Value + 1, function(dt: number)
 		if run.done then return end
 		local t = os.clock() - run.t0
-		local cam = Workspace.CurrentCamera
 
 		if t < VFX.HATCH_SHAKE_SECONDS then
 			-- Phase 1: rattle. A new step every 0.25s raises the intensity.
@@ -338,6 +287,19 @@ function HatchVFX.play(position: Vector3, speciesId: string)
 					end)
 				end)
 
+				-- Swirling elemental arcs gather into the egg while it charges.
+				for i = 0, 1 do
+					Vfx.slash(egg.CFrame.Position, Vector3.new(0, 0, i == 0 and -1 or 1), i == 0 and energy or energy2, {
+						radius = 7.5 - i * 1.5,
+						width = 1.8,
+						span = math.rad(150),
+						roll = i * math.pi,
+						sweep = 3.4,
+						drift = 0,
+						duration = VFX.HATCH_CHARGE_SECONDS,
+					})
+				end
+
 				-- Fire + smoke emitters at the egg (built-in textures).
 				local emitterAnchor = tempPart(Vector3.new(1, 1, 1), egg.CFrame, FLAME, Enum.Material.Neon)
 				emitterAnchor.Transparency = 1
@@ -385,36 +347,62 @@ function HatchVFX.play(position: Vector3, speciesId: string)
 			if run.sphere and run.sphere.Parent then run.sphere:Destroy() end
 			Sfx.play("reward", 0.6)
 
-			revealDragon(run.baseCFrame.Position, speciesId)
+			local pos = run.baseCFrame.Position
+			-- Anime-style shatter: elemental pillar, crossing slashes, core
+			-- flash, crystal shards, stacked shockwave rings and lightning.
+			Vfx.pillar(pos, energy, 62, 5.6, 1.0)
+			Vfx.coreFlash(pos + Vector3.new(0, 4, 0), energy, 10, 0.42)
+			Vfx.slash(pos + Vector3.new(0, 4, 0), Vector3.new(0, 0, -1), energy, {
+				radius = 14,
+				width = 5.5,
+				span = math.rad(200),
+				sweep = 2.4,
+				duration = 0.5,
+			})
+			Vfx.slash(pos + Vector3.new(0, 4, 0), Vector3.new(0, 0, 1), Color3.new(1, 1, 1), {
+				radius = 11,
+				width = 4.6,
+				span = math.rad(165),
+				roll = 0.8,
+				sweep = -2.2,
+				duration = 0.5,
+			})
+			Vfx.shards(pos + Vector3.new(0, 3, 0), energy, 16)
+			Vfx.burst(pos + Vector3.new(0, 4, 0), energy, { count = 64, speedMin = 12, speedMax = 38, size = 1.3 })
+			Vfx.burst(pos + Vector3.new(0, 1, 0), Color3.fromRGB(210, 195, 175), {
+				count = 18,
+				texture = SMOKE_TEX,
+				size = 3.4,
+				lifetime = 0.9,
+				emission = 0,
+				speedMin = 8,
+				speedMax = 18,
+			})
+
+			revealDragon(pos, speciesId)
 
 			for i = 1, VFX.HATCH_PILLARS do
-				energyPillar(run.baseCFrame.Position, (i - 1) / VFX.HATCH_PILLARS * math.pi * 2)
+				energyPillar(pos, (i - 1) / VFX.HATCH_PILLARS * math.pi * 2)
 			end
 			for i = 1, VFX.HATCH_RINGS do
-				shockRing(run.baseCFrame.Position + Vector3.new(0, 1, 0), EMBER, (i - 1) * 0.18)
+				Vfx.ring(pos + Vector3.new(0, 1 + (i - 1) * 0.5, 0), energy2, 8 + i * 2, {
+					duration = 1.0,
+					grow = 5,
+				})
 			end
 			for _ = 1, VFX.HATCH_BEAMS do
-				lightningBeam(run.baseCFrame.Position)
+				Vfx.lightning(pos, energy)
 			end
 			glowFlash()
-			-- Keep the driver alive through the camera shake, then tear down.
-			task.delay(math.max(VFX.HATCH_CAMERA_SHAKE, VFX.HATCH_CHARGE_SECONDS) + 0.1, function()
+			-- Screen effects are local-only: flash, speed lines and a camera
+			-- shake across the shatter window.
+			Vfx.flash(energy:Lerp(Color3.new(1, 1, 1), 0.6), 0.3, 0.45)
+			if Vfx.near(pos, 260) then Vfx.speedLines(energy, 0.8) end
+			Vfx.shake(VFX.HATCH_CAMERA_SHAKE * 0.55, VFX.HATCH_CAMERA_SHAKE)
+			-- Keep the driver alive briefly, then tear down the egg driver.
+			task.delay(0.4, function()
 				finish(run)
 			end)
-		end
-
-		-- Camera shake for 1.5s after the shatter (runs after the camera
-		-- script so the offset is not overwritten).
-		if run.shatterDone and cam then
-			local st = t - (VFX.HATCH_SHAKE_SECONDS + VFX.HATCH_LIFT_SECONDS + VFX.HATCH_CHARGE_SECONDS)
-			if st >= 0 and st < VFX.HATCH_CAMERA_SHAKE then
-				local decay = 1 - st / VFX.HATCH_CAMERA_SHAKE
-				cam.CFrame = cam.CFrame * CFrame.new(
-					(math.random() - 0.5) * 0.7 * decay,
-					(math.random() - 0.5) * 0.7 * decay,
-					0
-				)
-			end
 		end
 	end)
 end

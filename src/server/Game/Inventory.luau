@@ -164,6 +164,12 @@ function Inventory.finishHatch(player: Player, uid: string): boolean
 		-- Hatchery anchor for the client-side hatch cinematic.
 		position = profile.kingdom and Kingdoms.hatchPosition(profile.kingdom.plotId) or nil,
 	})
+	if profile.kingdom then
+		local hatchPos = Kingdoms.hatchPosition(profile.kingdom.plotId)
+		if hatchPos then
+			Net.broadcast(Net.EV.FX, { kind = "hatch_pulse", position = hatchPos, element = sp.element, rarity = sp.rarity })
+		end
+	end
 	Net.send(player, Net.EV.POWER, { unlocked = Powers.unlockedFor(profile.dragons) })
 	if profile.kingdom then
 		Kingdoms.rebuild(profile.kingdom.plotId)
@@ -235,14 +241,23 @@ function Inventory.displayDragon(player: Player, uid: string): boolean
 	if not d then return false end
 	local max = 22
 	local exists = table.find(profile.displayed, uid)
+	local added = false
 	if exists then
 		table.remove(profile.displayed, exists)
 	else
 		if #profile.displayed >= max then table.remove(profile.displayed, 1) end
 		table.insert(profile.displayed, uid)
+		added = true
 	end
 	Profiles.markDirty(player.UserId)
 	Kingdoms.rebuild(profile.kingdom.plotId)
+	if added then
+		local slot = table.find(profile.displayed, uid)
+		local pos = slot and Kingdoms.displayPosition(profile.kingdom.plotId, slot)
+		if pos then
+			Net.broadcast(Net.EV.FX, { kind = "dragon_display", position = pos, speciesId = d.speciesId })
+		end
+	end
 	return true
 end
 

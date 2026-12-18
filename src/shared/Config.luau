@@ -213,6 +213,12 @@ Config.VFX = {
 	HATCH_PILLARS = 6,           -- energy pillars at shatter
 	HATCH_RINGS = 3,             -- shockwave rings at shatter
 	HATCH_BEAMS = 3,             -- lightning beams at shatter
+	FX_CULL_DISTANCE = 420,      -- broadcast world FX beyond this distance are skipped
+	FX_SLASH_SEGMENTS = 10,      -- parts per crescent slash arc
+	FX_SPEEDLINE_COUNT = 20,     -- radial manga speed lines per burst
+	FX_SPEEDLINE_SECONDS = 0.5,  -- speed-line burst duration
+	FX_ARENA_BIG_EVERY = 4,      -- every Nth Colosseum exchange is a finisher beat
+	FX_ARENA_LUNGE_STUDS = 9,     -- how far the attacker dragon lunges
 	TREADMILL_LINES = 14,        -- speed-line frames on screen
 	TREADMILL_LINE_SPEED = 900,  -- px/sec at base treadmill speed
 }

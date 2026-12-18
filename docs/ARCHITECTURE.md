@@ -31,8 +31,12 @@ src/
   client/
     init.client.luau          entry: HUD, renderer, effects, network listener
     HUD.luau                  mobile-first HUD and all panels
-    Render.luau               procedural dragon rigs driven by the registry
-    Effects.luau              particle/ring effects
+    Render.luau               procedural dragon rigs driven by the registry (+ elemental aura)
+    Effects.luau              server FX event dispatcher (distance-culled)
+    Vfx.luau                  anime-style VFX kit: crescent slashes, shockwave rings,
+                              core flashes, pillars, lightning beams, shards, speed
+                              lines, screen flash, camera shake, dragon auras
+    HatchVFX.luau             egg-hatch cinematic built from the Vfx primitives
 ```
 
 ## Data-driven content

@@ -1,0 +1,865 @@
+--!strict
+-- Anime-style client VFX kit, built entirely from Roblox built-in parts,
+-- beams and particle textures (no uploads required). Provides the primitives
+-- used for egg hatching, dragon summoning/powers and Colosseum fights:
+--
+--   slash         camera-facing crescent blade that sweeps and fades
+--   ring          expanding neon shockwave ring
+--   burst         particle burst (sparks / fire / smoke)
+--   coreFlash     white-hot impact sphere + point light
+--   pillar        rising neon energy pillar
+--   lightning     jagged multi-segment bolt from sky to ground
+--   shards        flying crystal fragments
+--   speedLines    radial manga speed-line overlay (local player only)
+--   flash         full-screen colour flash (local player only)
+--   shake/shakeAt camera shake with distance falloff
+--   attachAura    looping elemental particles around a dragon rig
+--
+-- Every temporary instance is Debris-cleaned or explicitly destroyed, and
+-- broadcast world effects are skipped by the Effects dispatcher when far away
+-- from the local camera so phones never pay for off-screen effects.
+
+local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage.Shared
+local Config = require(Shared.Config)
+local Elements = require(Shared.Elements)
+local Powers = require(Shared.Powers)
+local Species = require(Shared.Species)
+
+local VFX = Config.VFX
+local localPlayer = Players.LocalPlayer
+
+local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
+local FIRE = "rbxasset://textures/particles/fire_main.dds"
+local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+
+local WHITE = Color3.fromRGB(255, 255, 255)
+
+local Vfx = {}
+
+-- Helpers --------------------------------------------------------------------
+
+local function effectFolder(name: string, ttl: number): Folder
+	local f = Instance.new("Folder")
+	f.Name = name
+	f.Parent = Workspace
+	Debris:AddItem(f, ttl)
+	return f
+end
+
+local function makePart(parent: Instance, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material, shape: Enum.PartType?): Part
+	local p = Instance.new("Part")
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = material
+	p.Shape = shape or Enum.PartType.Block
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Parent = parent
+	return p
+end
+
+-- Direction perpendicular to the camera view, projected to the horizontal
+-- plane. Gives camera-facing slashes a sensible default sweep direction.
+local function viewFacingDir(): Vector3
+	local cam = Workspace.CurrentCamera
+	if cam then
+		local flat = cam.CFrame.LookVector
+		flat = Vector3.new(flat.X, 0, flat.Z)
+		if flat.Magnitude > 0.05 then return -flat.Unit end
+	end
+	return Vector3.new(0, 0, -1)
+end
+
+function Vfx.near(position: Vector3, radius: number?): boolean
+	local cam = Workspace.CurrentCamera
+	if not cam then return true end
+	return (cam.CFrame.Position - position).Magnitude <= (radius or VFX.FX_CULL_DISTANCE)
+end
+
+function Vfx.elementColor(elementId: string?): Color3
+	local e = elementId and Elements.ById[elementId]
+	return e and e.primary or Color3.fromRGB(255, 196, 81)
+end
+
+-- Primitives -----------------------------------------------------------------
+
+function Vfx.ring(position: Vector3, color: Color3, radius: number, opts: { [string]: any }?): Part
+	local o = opts or {}
+	local dur = o.duration or 0.9
+	local grow = o.grow or 5
+	local thickness = o.thickness or 0.4
+	local diameter = radius * 2
+	local part = Instance.new("Part")
+	part.Shape = Enum.PartType.Cylinder
+	part.Size = Vector3.new(thickness, diameter, diameter)
+	part.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90))
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Material = Enum.Material.Neon
+	part.Color = color
+	part.Transparency = o.transparency or 0.15
+	part.Parent = Workspace
+	Debris:AddItem(part, dur + 0.1)
+	TweenService:Create(part, TweenInfo.new(dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(thickness, diameter * grow, diameter * grow),
+		Transparency = 1,
+	}):Play()
+	return part
+end
+
+function Vfx.burst(position: Vector3, color: Color3, opts: { [string]: any }?)
+	local o = opts or {}
+	local count = o.count or 24
+	local life = o.lifetime or 0.55
+	local size = o.size or 1.1
+	local anchor = makePart(Workspace, Vector3.new(1, 1, 1), CFrame.new(position), color, Enum.Material.SmoothPlastic)
+	anchor.Transparency = 1
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = o.texture or SPARK
+	emitter.Color = ColorSequence.new(color, color:Lerp(WHITE, 0.6))
+	emitter.Lifetime = NumberRange.new(life, life * 1.8)
+	emitter.Speed = NumberRange.new(o.speedMin or 8, o.speedMax or 24)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Rate = 0
+	emitter.Drag = o.drag or 2
+	emitter.LightEmission = o.emission == nil and 0.85 or o.emission
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, size),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	emitter.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.7, 0.2),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	emitter.Parent = anchor
+	emitter:Emit(count)
+	Debris:AddItem(anchor, life * 1.8 + 0.4)
+end
+
+function Vfx.coreFlash(position: Vector3, color: Color3, size: number?, duration: number?)
+	local s = size or 6
+	local dur = duration or 0.28
+	local ball = makePart(Workspace, Vector3.new(1, 1, 1), CFrame.new(position), WHITE:Lerp(color, 0.35), Enum.Material.Neon, Enum.PartType.Ball)
+	ball.Transparency = 0.05
+	local glow = makePart(Workspace, Vector3.new(1.3, 1.3, 1.3), CFrame.new(position), color, Enum.Material.Neon, Enum.PartType.Ball)
+	glow.Transparency = 0.45
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Brightness = 6
+	light.Range = s * 4
+	light.Parent = ball
+	Debris:AddItem(ball, dur + 0.1)
+	Debris:AddItem(glow, dur + 0.1)
+	TweenService:Create(ball, TweenInfo.new(dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(s * 2.2, s * 2.2, s * 2.2),
+		Transparency = 1,
+	}):Play()
+	TweenService:Create(glow, TweenInfo.new(dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(s * 3.0, s * 3.0, s * 3.0),
+		Transparency = 1,
+	}):Play()
+	TweenService:Create(light, TweenInfo.new(dur), { Brightness = 0 }):Play()
+end
+
+function Vfx.pillar(position: Vector3, color: Color3, height: number?, width: number?, duration: number?)
+	local h = height or 48
+	local w = width or 4.5
+	local dur = duration or 0.85
+	local folder = effectFolder("DK_VfxPillar", dur + 0.8)
+	local cy = position + Vector3.new(0, h * 0.5, 0)
+	local outer = makePart(folder, Vector3.new(w * 3.2, h * 0.2, w * 3.2), CFrame.new(cy), color, Enum.Material.Neon)
+	outer.Transparency = 0.55
+	local mid = makePart(folder, Vector3.new(w, h * 0.15, w), CFrame.new(cy), color, Enum.Material.Neon)
+	mid.Transparency = 0.12
+	local core = makePart(folder, Vector3.new(w * 0.35, h * 0.1, w * 0.35), CFrame.new(cy), WHITE, Enum.Material.Neon)
+	core.Transparency = 0
+	TweenService:Create(outer, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = Vector3.new(w * 3.2, h, w * 3.2) }):Play()
+	TweenService:Create(mid, TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(w, h, w) }):Play()
+	TweenService:Create(core, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(w * 0.35, h * 1.15, w * 0.35) }):Play()
+	task.delay(0.28, function()
+		for _, p in { outer, mid, core } do
+			if p.Parent then
+				TweenService:Create(p, TweenInfo.new(dur * 0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+					Size = Vector3.new(w * 1.3, h * 1.15, w * 1.3),
+					Transparency = 1,
+				}):Play()
+			end
+		end
+	end)
+end
+
+function Vfx.lightning(position: Vector3, color: Color3, opts: { [string]: any }?)
+	local o = opts or {}
+	local a = 0.4 + math.random() * math.pi * 2
+	local dist = o.dist or (5 + math.random() * 8)
+	local ground = position + Vector3.new(math.cos(a) * dist, 1, math.sin(a) * dist)
+	local height = o.height or 64
+	local folder = effectFolder("DK_VfxBolt", 0.8)
+	local points: { Vector3 } = {}
+	local top = ground + Vector3.new(math.random(-8, 8), height, math.random(-8, 8))
+	for i = 0, 4 do
+		local t = i / 4
+		local p = top:Lerp(ground, t)
+		if i > 0 and i < 4 then
+			local jitter = 6 - i
+			p += Vector3.new((math.random() - 0.5) * 2 * jitter, 0, (math.random() - 0.5) * 2 * jitter)
+		end
+		points[i + 1] = p
+	end
+	local anchors: { Part } = {}
+	local atts: { Attachment } = {}
+	for i, p in points do
+		local anchor = makePart(folder, Vector3.new(1, 1, 1), CFrame.new(p), color, Enum.Material.Neon)
+		anchor.Transparency = 1
+		local att = Instance.new("Attachment")
+		att.Parent = anchor
+		anchors[i] = anchor
+		atts[i] = att
+	end
+	for i = 1, #points - 1 do
+		for _, layer in { { w0 = 1.1, w1 = 0.35, t = 0.6, col = color }, { w0 = 0.4, w1 = 0.12, t = 0.05, col = WHITE } } do
+			local beam = Instance.new("Beam")
+			beam.Attachment0 = atts[i]
+			beam.Attachment1 = atts[i + 1]
+			beam.Texture = SPARK
+			beam.TextureSpeed = 4
+			beam.TextureLength = 5
+			beam.Width0 = layer.w0
+			beam.Width1 = layer.w1
+			beam.Color = ColorSequence.new(layer.col, layer.col:Lerp(WHITE, 0.4))
+			beam.LightEmission = 1
+			beam.LightInfluence = 0
+			beam.Transparency = NumberSequence.new(layer.t)
+			beam.FaceCamera = true
+			beam.Parent = anchors[i]
+		end
+	end
+	-- Beams cannot tween their number-sequence transparency; shrink the
+	-- stroke width to zero instead, then remove the bolt.
+	task.delay(0.22, function()
+		for _, anchor in anchors do
+			if anchor.Parent then
+				for _, b in anchor:GetChildren() do
+					if b:IsA("Beam") then
+						TweenService:Create(b, TweenInfo.new(0.2), { Width0 = 0, Width1 = 0 }):Play()
+					end
+				end
+			end
+		end
+		task.delay(0.22, function()
+			if folder.Parent then folder:Destroy() end
+		end)
+	end)
+	Vfx.coreFlash(ground + Vector3.new(0, 1, 0), color, 3.2, 0.22)
+	Vfx.burst(ground + Vector3.new(0, 1, 0), color, { count = 16, speedMin = 10, speedMax = 26, size = 0.9 })
+end
+
+function Vfx.shards(position: Vector3, color: Color3, count: number?)
+	local n = count or 12
+	local folder = effectFolder("DK_VfxShards", 1.2)
+	for i = 1, n do
+		local a = (i / n) * math.pi * 2 + math.random() * 0.5
+		local dir = Vector3.new(math.cos(a), 0.25 + math.random() * 0.7, math.sin(a)).Unit
+		local dist = 6 + math.random() * 9
+		local size = 0.4 + math.random() * 0.5
+		local from = CFrame.new(position + dir * 1.5) * CFrame.Angles(math.random() * 3, math.random() * 6, math.random() * 3)
+		local p = makePart(folder, Vector3.new(size * 0.5, size * 2.4, size * 0.5), from, color, Enum.Material.Neon)
+		p.Transparency = 0.1
+		TweenService:Create(p, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			CFrame = CFrame.new(position + dir * (1.5 + dist)) * CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6),
+			Transparency = 1,
+		}):Play()
+	end
+end
+
+-- Crescent slash: an arc of neon segments in the camera-facing plane, swept
+-- around its centre and faded out. `dir` is the attack direction (projected
+-- onto the screen plane), `roll` tilts the crescent, `sweep` is the arc's
+-- rotation over its life, `drift` slides it along the attack direction.
+function Vfx.slash(position: Vector3, dir: Vector3, color: Color3, opts: { [string]: any }?)
+	local o = opts or {}
+	local radius = o.radius or 9
+	local span = o.span or math.rad(150)
+	local thickness = o.width or 3.4
+	local n = o.segments or VFX.FX_SLASH_SEGMENTS
+	local dur = o.duration or 0.34
+	local roll0 = o.roll or ((math.random() - 0.5) * 0.5)
+	local sweep = o.sweep or 1.1
+	local drift = o.drift or 2.5
+
+	local attack = Vector3.new(dir.X, 0, dir.Z)
+	if attack.Magnitude < 0.01 then attack = Vector3.new(0, 0, -1) end
+	attack = attack.Unit
+
+	local cam = Workspace.CurrentCamera
+	local view = Vector3.new(0, 0, 1)
+	if cam then
+		local v = cam.CFrame.Position - position
+		if v.Magnitude > 0.01 then view = v.Unit end
+	end
+	local xAxis = attack - view * attack:Dot(view)
+	if xAxis.Magnitude < 0.05 then
+		if cam then
+			local r = cam.CFrame.RightVector
+			xAxis = r - view * r:Dot(view)
+		end
+		if xAxis.Magnitude < 0.05 then xAxis = Vector3.xAxis end
+	end
+	xAxis = xAxis.Unit
+	local yAxis = view:Cross(xAxis)
+
+	local model = Instance.new("Model")
+	model.Name = "DK_VfxSlash"
+	model.Parent = Workspace
+	Debris:AddItem(model, dur + 0.5)
+
+	local parts: { Part } = {}
+	local baseTrans: { number } = {}
+	local chord = 2 * radius * math.sin(span / (2 * n)) * 1.3
+	for i = 1, n do
+		local t = (i - 0.5) / n
+		local a = -span * 0.5 + span * t
+		local taper = math.sin(math.pi * t)
+		local w = thickness * (0.22 + 0.78 * taper)
+		local radial = xAxis * math.cos(a) + yAxis * math.sin(a)
+		local tangent = -xAxis * math.sin(a) + yAxis * math.cos(a)
+		local p = position + radial * radius
+		local cf = CFrame.fromMatrix(p, tangent, radial, tangent:Cross(radial))
+		local outer = makePart(model, Vector3.new(chord, w * 1.7, 0.3), cf, color, Enum.Material.Neon)
+		outer.Transparency = 0.25
+		local core = makePart(model, Vector3.new(chord * 0.94, w * 0.55, 0.55), cf, WHITE:Lerp(color, 0.15), Enum.Material.Neon)
+		core.Transparency = 0
+		parts[#parts + 1] = outer
+		baseTrans[#baseTrans + 1] = 0.25
+		parts[#parts + 1] = core
+		baseTrans[#baseTrans + 1] = 0
+	end
+	model.WorldPivot = CFrame.new(position)
+	local t0 = os.clock()
+	task.spawn(function()
+		while true do
+			local p = (os.clock() - t0) / dur
+			if p >= 1 then break end
+			local ease = 1 - (1 - p) * (1 - p)
+			local roll = roll0 + sweep * (ease - 0.5)
+			model:PivotTo(CFrame.new(position + attack * (drift * (ease - 0.5))) * CFrame.fromAxisAngle(view, roll))
+			local fade = math.clamp((p - 0.3) / 0.7, 0, 1)
+			for idx, part in parts do
+				part.Transparency = baseTrans[idx] + (1 - baseTrans[idx]) * fade
+			end
+			RunService.Heartbeat:Wait()
+		end
+		if model.Parent then model:Destroy() end
+	end)
+	return model
+end
+
+-- Screen overlays (local player only) ----------------------------------------
+
+local speedGui: ScreenGui? = nil
+local speedGen = 0
+
+local function playerGui(): PlayerGui?
+	if not localPlayer then return nil end
+	return localPlayer:FindFirstChildOfClass("PlayerGui") or localPlayer:WaitForChild("PlayerGui", 3) :: PlayerGui?
+end
+
+-- Short burst of radial manga speed lines flying outward from the centre of
+-- the screen. Replaces any burst already running.
+function Vfx.speedLines(color: Color3?, duration: number?)
+	local pg = playerGui()
+	if not pg then return end
+	local dur = duration or VFX.FX_SPEEDLINE_SECONDS
+	local col = color or WHITE
+	if speedGui then speedGui:Destroy() end
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "DK_VfxSpeedLines"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 40
+	gui.Parent = pg
+	speedGui = gui
+	speedGen += 1
+	local gen = speedGen
+	local cam = Workspace.CurrentCamera
+	local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+	local center = vp * 0.5
+	local maxR = math.max(vp.X, vp.Y)
+	local count = VFX.FX_SPEEDLINE_COUNT
+	local lines = {}
+	for i = 1, count do
+		local ang = (i - 1) / count * math.pi * 2 + (math.random() - 0.5) * 0.25
+		local len = maxR * (0.18 + math.random() * 0.3)
+		local thick = 2 + math.random() * 4
+		local f = Instance.new("Frame")
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.BorderSizePixel = 0
+		f.BackgroundColor3 = col
+		f.BackgroundTransparency = 0.1
+		f.Size = UDim2.fromOffset(len, thick)
+		f.Rotation = math.deg(ang)
+		f.Parent = gui
+		lines[i] = {
+			frame = f,
+			dir = Vector2.new(math.cos(ang), math.sin(ang)),
+			r0 = maxR * (0.2 + math.random() * 0.16),
+			len = len,
+		}
+	end
+	local t0 = os.clock()
+	task.spawn(function()
+		while gen == speedGen and gui.Parent do
+			local p = (os.clock() - t0) / dur
+			if p >= 1 then break end
+			local ease = p * p
+			for _, l in lines do
+				local r = l.r0 + maxR * 0.5 * ease + l.len * ease * 0.5
+				local px = center.X + l.dir.X * r
+				local py = center.Y + l.dir.Y * r
+				l.frame.Position = UDim2.fromOffset(px, py)
+				l.frame.BackgroundTransparency = 0.1 + 0.85 * p
+			end
+			RunService.Heartbeat:Wait()
+		end
+		if gen == speedGen and gui.Parent then
+			gui:Destroy()
+			if speedGui == gui then speedGui = nil end
+		end
+	end)
+end
+
+function Vfx.flash(color: Color3?, alpha: number?, duration: number?)
+	local pg = playerGui()
+	if not pg then return end
+	for _, old in pg:GetChildren() do
+		if old.Name == "DK_VfxFlash" then old:Destroy() end
+	end
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "DK_VfxFlash"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 45
+	gui.Parent = pg
+	local f = Instance.new("Frame")
+	f.Size = UDim2.fromScale(1, 1)
+	f.BackgroundColor3 = color or WHITE
+	f.BackgroundTransparency = alpha or 0.35
+	f.BorderSizePixel = 0
+	f.Parent = gui
+	local dur = duration or 0.35
+	TweenService:Create(f, TweenInfo.new(dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 1 }):Play()
+	Debris:AddItem(gui, dur + 0.1)
+end
+
+-- Camera shake ---------------------------------------------------------------
+
+local shakeAmp = 0
+local shakeT0 = 0
+local shakeDur = 0
+local shakeBound = false
+local lastShakeAt = 0
+
+local function shakeStep(_dt: number)
+	if shakeDur <= 0 then return end
+	local t = (os.clock() - shakeT0) / shakeDur
+	if t >= 1 then
+		shakeDur = 0
+		return
+	end
+	local cam = Workspace.CurrentCamera
+	if not cam then return end
+	local decay = (1 - t) * (1 - t)
+	cam.CFrame = cam.CFrame * CFrame.new(
+		(math.random() - 0.5) * 2 * shakeAmp * decay,
+		(math.random() - 0.5) * 2 * shakeAmp * decay,
+		0
+	)
+end
+
+function Vfx.shake(intensity: number, duration: number?)
+	if not localPlayer then return end
+	if RunService:IsServer() then return end
+	local dur = duration or 0.3
+	local now = os.clock()
+	-- Do not restart the shake for a second hit within the same few ms.
+	if now - lastShakeAt < 0.06 and shakeDur > 0 then
+		shakeAmp = math.max(shakeAmp, intensity)
+		return
+	end
+	lastShakeAt = now
+	if now < shakeT0 + shakeDur and shakeDur > 0 then
+		local remaining = 1 - (now - shakeT0) / shakeDur
+		shakeAmp = math.max(shakeAmp * remaining, intensity)
+	else
+		shakeAmp = intensity
+	end
+	shakeT0 = now
+	shakeDur = dur
+	if not shakeBound then
+		shakeBound = true
+		RunService:BindToRenderStep("DK_VfxShake", Enum.RenderPriority.Camera.Value + 2, shakeStep)
+	end
+end
+
+function Vfx.shakeAt(position: Vector3, intensity: number, radius: number?, duration: number?)
+	local cam = Workspace.CurrentCamera
+	if not cam then return end
+	local r = radius or 140
+	local dist = (cam.CFrame.Position - position).Magnitude
+	if dist > r then return end
+	Vfx.shake(intensity * (1 - dist / r), duration)
+end
+
+-- Dragon auras ----------------------------------------------------------------
+
+-- Attach looping elemental sparkles to a dragon rig's invisible root part.
+-- Everything is parented to the root, so it is destroyed with the rig.
+function Vfx.attachAura(root: BasePart, speciesId: string, opts: { [string]: any }?)
+	if root:FindFirstChild("DK_Aura") then return end
+	local sp = Species.ById[speciesId]
+	if not sp then return end
+	local e = Elements.ById[sp.element]
+	local color = e and e.primary or Color3.fromRGB(255, 196, 81)
+	local o = opts or {}
+	local att = Instance.new("Attachment")
+	att.Name = "DK_Aura"
+	att.Position = Vector3.new(0, o.height or 2, 0)
+	att.Parent = root
+	local em = Instance.new("ParticleEmitter")
+	em.Name = "DK_AuraEmitter"
+	em.Texture = SPARK
+	em.Color = ColorSequence.new(color, color:Lerp(WHITE, 0.55))
+	em.LightEmission = 0.9
+	em.Rate = o.rate or 7
+	em.Lifetime = NumberRange.new(0.7, 1.4)
+	em.Speed = NumberRange.new(1.2, 3.2)
+	em.SpreadAngle = Vector2.new(140, 140)
+	em.Acceleration = Vector3.new(0, 3.5, 0)
+	em.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, o.size or 0.9),
+		NumberSequenceKeypoint.new(0.4, (o.size or 0.9) * 0.65),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	em.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.35),
+		NumberSequenceKeypoint.new(0.7, 0.1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	em.ZOffset = 1
+	em.Parent = att
+end
+
+-- Simple world one-shots -----------------------------------------------------
+
+function Vfx.eggDrop(position: Vector3)
+	Vfx.ring(position + Vector3.new(0, 0.6, 0), Color3.fromRGB(245, 196, 81), 3, { duration = 0.5, grow = 4 })
+	Vfx.burst(position + Vector3.new(0, 2, 0), Color3.fromRGB(245, 196, 81), { count = 16, speedMin = 6, speedMax = 16 })
+	Vfx.burst(position + Vector3.new(0, 1, 0), Color3.fromRGB(200, 185, 165), { count = 10, texture = SMOKE, size = 2.4, lifetime = 0.6, emission = 0, speedMin = 4, speedMax = 9 })
+end
+
+function Vfx.secured(position: Vector3)
+	local gold = Color3.fromRGB(245, 196, 81)
+	Vfx.ring(position + Vector3.new(0, 1, 0), gold, 5, { duration = 0.7, grow = 5 })
+	Vfx.ring(position + Vector3.new(0, 2.5, 0), Color3.fromRGB(255, 240, 190), 3, { duration = 0.9, grow = 4 })
+	Vfx.burst(position + Vector3.new(0, 3, 0), gold, { count = 26, speedMin = 8, speedMax = 22 })
+	Vfx.coreFlash(position + Vector3.new(0, 3, 0), gold, 3.4, 0.26)
+end
+
+function Vfx.wake(position: Vector3)
+	local orange = Color3.fromRGB(255, 130, 56)
+	Vfx.ring(position + Vector3.new(0, 1.5, 0), orange, 6, { duration = 0.6, grow = 4 })
+	Vfx.burst(position + Vector3.new(0, 3, 0), orange, { count = 16, speedMin = 6, speedMax = 18, size = 0.9 })
+end
+
+function Vfx.dragonDisplay(position: Vector3, speciesId: string?)
+	local sp = speciesId and Species.ById[speciesId]
+	local color = sp and sp.colors.accent or Color3.fromRGB(245, 196, 81)
+	Vfx.ring(position + Vector3.new(0, 0.5, 0), color, 4, { duration = 0.7, grow = 5 })
+	Vfx.pillar(position, color, 22, 2.6, 0.6)
+	Vfx.coreFlash(position + Vector3.new(0, 2, 0), color, 3.2, 0.28)
+	Vfx.burst(position + Vector3.new(0, 2, 0), color, { count = 24, speedMin = 6, speedMax = 18 })
+	Vfx.shards(position + Vector3.new(0, 1.5, 0), color, 8)
+end
+
+function Vfx.hatchPulse(position: Vector3, element: string?, rarity: string?)
+	local color = Vfx.elementColor(element)
+	local ringColor = rarity == "Divine" and Color3.fromRGB(255, 242, 168) or color
+	Vfx.ring(position + Vector3.new(0, 1, 0), ringColor, 6, { duration = 0.9, grow = 5 })
+	Vfx.ring(position + Vector3.new(0, 2, 0), color, 4, { duration = 1.1, grow = 4 })
+	Vfx.pillar(position, color, 38, 3.6, 0.8)
+	Vfx.burst(position + Vector3.new(0, 4, 0), color, { count = 30, speedMin = 10, speedMax = 26 })
+	Vfx.coreFlash(position + Vector3.new(0, 3, 0), color, 5, 0.3)
+end
+
+-- Guardian attacks -----------------------------------------------------------
+
+function Vfx.roar(position: Vector3, color: Color3?)
+	local c = color or Color3.fromRGB(255, 113, 56)
+	Vfx.coreFlash(position + Vector3.new(0, 6, 0), c, 7, 0.3)
+	Vfx.ring(position + Vector3.new(0, 1.5, 0), c, 11, { duration = 0.85, grow = 5 })
+	Vfx.ring(position + Vector3.new(0, 2, 0), Color3.fromRGB(255, 196, 81), 8, { duration = 1.0, grow = 6 })
+	Vfx.ring(position + Vector3.new(0, 2.5, 0), Color3.fromRGB(255, 230, 190), 5, { duration = 0.7, grow = 4 })
+	Vfx.burst(position + Vector3.new(0, 8, 0), Color3.fromRGB(255, 180, 90), { count = 30, speedMin = 12, speedMax = 30 })
+	Vfx.burst(position + Vector3.new(0, 2, 0), Color3.fromRGB(210, 190, 170), { count = 14, texture = SMOKE, size = 3.0, lifetime = 0.8, speedMin = 5, speedMax = 11, emission = 0 })
+	Vfx.pillar(position, c, 34, 3.2, 0.8)
+	Vfx.shakeAt(position, 0.45, 130, 0.35)
+end
+
+function Vfx.clawImpact(position: Vector3)
+	local hot = Color3.fromRGB(255, 92, 48)
+	local dir = viewFacingDir()
+	for i = -1, 1 do
+		Vfx.slash(position + Vector3.new(0, 4 + i * 1.5, 0), dir, hot, {
+			radius = 8.5 + (i == 0 and 1.2 or 0),
+			width = 2.2,
+			span = math.rad(120),
+			roll = i * 0.35,
+			duration = 0.32,
+			sweep = 1.3,
+		})
+	end
+	Vfx.coreFlash(position + Vector3.new(0, 4, 0), hot, 6, 0.25)
+	Vfx.burst(position + Vector3.new(0, 4, 0), Color3.fromRGB(255, 170, 90), { count = 30, speedMin = 12, speedMax = 30 })
+	Vfx.ring(position + Vector3.new(0, 1, 0), hot, 7, { duration = 0.7, grow = 5 })
+	Vfx.burst(position + Vector3.new(0, 1, 0), Color3.fromRGB(200, 180, 160), { count = 16, texture = SMOKE, size = 3.2, lifetime = 0.8, emission = 0, speedMin = 6, speedMax = 12 })
+	Vfx.shakeAt(position, 0.8, 120, 0.4)
+	if Vfx.near(position, 90) then Vfx.speedLines(hot, 0.4) end
+end
+
+-- Dragon powers ---------------------------------------------------------------
+
+local function baseCast(position: Vector3, color: Color3)
+	Vfx.coreFlash(position + Vector3.new(0, 4, 0), color, 5, 0.3)
+	Vfx.ring(position + Vector3.new(0, 1, 0), color, 6, { duration = 0.85, grow = 5 })
+	Vfx.burst(position + Vector3.new(0, 3, 0), color, { count = 26, speedMin = 10, speedMax = 26 })
+end
+
+-- Element-flavoured ability cast, used by world escape powers and by
+-- Colosseum battle abilities. `opts.isLocal` adds the heavier screen effects
+-- (flash, shake, speed lines) only for the caster's own client.
+function Vfx.power(powerId: string, position: Vector3, opts: { isLocal: boolean? }?)
+	local power = Powers.ById[powerId]
+	local e = power and Elements.ById[power.element]
+	local color = e and e.primary or Color3.fromRGB(56, 239, 210)
+	local second = e and e.secondary or WHITE
+	local isLocal = opts ~= nil and opts.isLocal == true
+	local dir = viewFacingDir()
+	local top = position + Vector3.new(0, 4, 0)
+
+	if powerId == "ember_dash" then
+		Vfx.slash(top, dir, Color3.fromRGB(255, 113, 56), { radius = 11, width = 4, span = math.rad(170), sweep = 1.8, drift = 4 })
+		Vfx.slash(top, dir, Color3.fromRGB(255, 196, 81), { radius = 8, width = 3, span = math.rad(140), roll = 0.5, sweep = -1.6, drift = 4 })
+		Vfx.pillar(position, Color3.fromRGB(255, 120, 50), 34, 3.4, 0.7)
+		Vfx.burst(position + Vector3.new(0, 2, 0), Color3.fromRGB(255, 150, 40), { count = 36, texture = FIRE, speedMin = 8, speedMax = 24, size = 2.0, lifetime = 0.6, emission = 0.8 })
+		baseCast(position, color)
+		if isLocal then Vfx.speedLines(Color3.fromRGB(255, 170, 80), 0.45) end
+	elseif powerId == "frost_snap" then
+		for i = 1, 3 do
+			task.delay((i - 1) * 0.09, function()
+				Vfx.ring(position + Vector3.new(0, 1 + i * 0.4, 0), Color3.fromRGB(169, 231, 255), 7 + i * 2, { duration = 0.95, grow = 4 })
+			end)
+		end
+		Vfx.shards(position + Vector3.new(0, 2, 0), Color3.fromRGB(190, 235, 255), 16)
+		Vfx.burst(top, Color3.fromRGB(210, 245, 255), { count = 42, speedMin = 6, speedMax = 18, size = 0.9 })
+		Vfx.coreFlash(top, Color3.fromRGB(169, 231, 255), 6, 0.3)
+		Vfx.pillar(position, Color3.fromRGB(169, 231, 255), 26, 3.0, 0.7)
+	elseif powerId == "shadow_step" then
+		local violet = Color3.fromRGB(150, 100, 255)
+		Vfx.slash(top, dir, Color3.fromRGB(100, 60, 190), { radius = 10, width = 4.4, span = math.rad(180), sweep = 2.2 })
+		Vfx.pillar(position, Color3.fromRGB(70, 40, 130), 32, 5.0, 0.8)
+		Vfx.burst(position + Vector3.new(0, 2, 0), Color3.fromRGB(70, 50, 110), { count = 30, texture = SMOKE, size = 4.0, lifetime = 0.9, emission = 0, speedMin = 4, speedMax = 12 })
+		Vfx.burst(top, violet, { count = 26, speedMin = 8, speedMax = 22 })
+		Vfx.coreFlash(top, violet, 5, 0.3)
+		Vfx.ring(position + Vector3.new(0, 1, 0), violet, 6, { duration = 0.8, grow = 5 })
+	elseif powerId == "gale_leap" then
+		for i = 0, 2 do
+			Vfx.slash(top, dir, Color3.fromRGB(190, 235, 255), { radius = 8 + i * 2, width = 2.4, span = math.rad(170), roll = i * 0.9, sweep = 2.4, duration = 0.42, drift = 3 })
+		end
+		Vfx.pillar(position, Color3.fromRGB(200, 240, 255), 42, 3.6, 0.75)
+		Vfx.ring(position + Vector3.new(0, 1, 0), Color3.fromRGB(155, 216, 255), 7, { duration = 0.8, grow = 5 })
+		Vfx.ring(position + Vector3.new(0, 8, 0), Color3.fromRGB(230, 247, 255), 5, { duration = 0.9, grow = 4 })
+		Vfx.burst(top, Color3.fromRGB(220, 245, 255), { count = 30, speedMin = 10, speedMax = 28 })
+		Vfx.coreFlash(top, Color3.fromRGB(155, 216, 255), 5, 0.3)
+		if isLocal then Vfx.speedLines(Color3.fromRGB(220, 245, 255), 0.5) end
+	elseif powerId == "radiance_flash" then
+		local gold = Color3.fromRGB(255, 226, 130)
+		Vfx.pillar(position, gold, 50, 5.2, 0.9)
+		Vfx.ring(top, gold, 8, { duration = 0.9, grow = 6 })
+		Vfx.ring(top + Vector3.new(0, 3, 0), WHITE, 5, { duration = 1.0, grow = 5 })
+		Vfx.burst(top, gold, { count = 40, speedMin = 10, speedMax = 30 })
+		Vfx.coreFlash(top, gold, 8, 0.36)
+		if isLocal then
+			Vfx.flash(Color3.fromRGB(255, 244, 200), 0.25, 0.45)
+			Vfx.speedLines(gold, 0.45)
+		end
+	elseif powerId == "verdant_bloom" then
+		local green = Color3.fromRGB(120, 225, 120)
+		Vfx.pillar(position, green, 28, 3.2, 0.8)
+		Vfx.ring(position + Vector3.new(0, 1, 0), green, 7, { duration = 1.0, grow = 5 })
+		Vfx.ring(position + Vector3.new(0, 2, 0), Color3.fromRGB(200, 240, 110), 5, { duration = 1.1, grow = 4 })
+		Vfx.burst(top, Color3.fromRGB(170, 240, 120), { count = 34, speedMin = 5, speedMax = 16, size = 1.2 })
+		Vfx.coreFlash(top, green, 5, 0.3)
+	elseif powerId == "tide_shield" then
+		local aqua = Color3.fromRGB(80, 210, 230)
+		local dome = makePart(Workspace, Vector3.new(2, 2, 2), CFrame.new(position + Vector3.new(0, 4, 0)), aqua, Enum.Material.Neon, Enum.PartType.Ball)
+		dome.Transparency = 0.55
+		Debris:AddItem(dome, 1.0)
+		TweenService:Create(dome, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Size = Vector3.new(18, 18, 18),
+			Transparency = 1,
+		}):Play()
+		Vfx.ring(position + Vector3.new(0, 1, 0), aqua, 8, { duration = 0.9, grow = 5 })
+		Vfx.ring(position + Vector3.new(0, 2, 0), Color3.fromRGB(150, 240, 235), 6, { duration = 1.0, grow = 5 })
+		Vfx.burst(top, Color3.fromRGB(150, 240, 235), { count = 30, speedMin = 5, speedMax = 16 })
+		Vfx.coreFlash(top, aqua, 4, 0.28)
+	elseif powerId == "stone_skin" then
+		local amber = Color3.fromRGB(217, 162, 92)
+		Vfx.ring(position + Vector3.new(0, 0.8, 0), amber, 8, { duration = 0.9, grow = 5 })
+		Vfx.ring(position + Vector3.new(0, 1.2, 0), Color3.fromRGB(140, 103, 67), 5, { duration = 1.05, grow = 4 })
+		Vfx.shards(position + Vector3.new(0, 1.5, 0), Color3.fromRGB(160, 125, 90), 14)
+		Vfx.burst(position + Vector3.new(0, 1, 0), Color3.fromRGB(190, 165, 135), { count = 24, texture = SMOKE, size = 3.4, lifetime = 0.8, emission = 0, speedMin = 5, speedMax = 12 })
+		Vfx.pillar(position, amber, 24, 3.0, 0.7)
+		Vfx.coreFlash(top, amber, 4.4, 0.28)
+	elseif powerId == "storm_call" then
+		for i = 1, 5 do
+			local delay = (i - 1) * 0.06
+			local boltColor = i % 2 == 0 and Color3.fromRGB(244, 228, 85) or Color3.fromRGB(139, 123, 255)
+			local boltDist = 4 + i * 2.2
+			local boltHeight = 58 + i * 3
+			if delay == 0 then
+				Vfx.lightning(position, boltColor, { dist = boltDist, height = boltHeight })
+			else
+				task.delay(delay, function()
+					Vfx.lightning(position, boltColor, { dist = boltDist, height = boltHeight })
+				end)
+			end
+		end
+		Vfx.ring(position + Vector3.new(0, 1, 0), Color3.fromRGB(139, 123, 255), 9, { duration = 0.9, grow = 5 })
+		Vfx.ring(position + Vector3.new(0, 2, 0), Color3.fromRGB(244, 228, 85), 6, { duration = 1.0, grow = 4 })
+		Vfx.coreFlash(top, Color3.fromRGB(244, 228, 85), 6, 0.3)
+		if isLocal then Vfx.flash(Color3.fromRGB(230, 225, 255), 0.5, 0.3) end
+	elseif powerId == "crystal_ward" then
+		Vfx.slash(top, dir, Color3.fromRGB(255, 134, 216), { radius = 10, width = 3.6, span = math.rad(160), sweep = 2.0 })
+		Vfx.slash(top, dir, Color3.fromRGB(140, 244, 255), { radius = 10, width = 3.6, span = math.rad(160), roll = 1.2, sweep = -2.0 })
+		Vfx.shards(position + Vector3.new(0, 2, 0), Color3.fromRGB(255, 160, 230), 10)
+		Vfx.shards(position + Vector3.new(0, 2, 0), Color3.fromRGB(150, 240, 255), 10)
+		Vfx.ring(position + Vector3.new(0, 1, 0), Color3.fromRGB(255, 134, 216), 7, { duration = 0.9, grow = 5 })
+		Vfx.coreFlash(top, Color3.fromRGB(200, 190, 255), 5, 0.3)
+		Vfx.burst(top, Color3.fromRGB(255, 190, 240), { count = 30, speedMin = 8, speedMax = 22 })
+	elseif powerId == "venom_lash" then
+		local lime = Color3.fromRGB(182, 240, 74)
+		Vfx.slash(top, dir, lime, { radius = 11, width = 3.8, span = math.rad(170), sweep = 2.2, drift = 4 })
+		Vfx.slash(top + Vector3.new(0, -1.5, 0), dir, Color3.fromRGB(74, 124, 43), { radius = 8.5, width = 3.0, span = math.rad(140), roll = -0.6, sweep = 1.7 })
+		Vfx.pillar(position, lime, 26, 3.0, 0.7)
+		Vfx.burst(top, lime, { count = 34, speedMin = 6, speedMax = 18, size = 1.4 })
+		Vfx.ring(position + Vector3.new(0, 1, 0), lime, 6, { duration = 0.85, grow = 5 })
+		Vfx.coreFlash(top, lime, 4.6, 0.28)
+	elseif powerId == "cosmos_warp" then
+		local violet = Color3.fromRGB(169, 139, 255)
+		local pink = Color3.fromRGB(255, 158, 232)
+		Vfx.pillar(position, violet, 46, 4.4, 0.9)
+		for i = 1, 3 do
+			task.delay((i - 1) * 0.08, function()
+				Vfx.ring(position + Vector3.new(0, 1.5 + i * 0.5, 0), i % 2 == 0 and pink or violet, 6 + i * 2, { duration = 0.95, grow = 5 })
+			end)
+		end
+		Vfx.shards(position + Vector3.new(0, 3, 0), pink, 18)
+		Vfx.burst(top, violet, { count = 40, speedMin = 8, speedMax = 26, size = 1.3 })
+		Vfx.coreFlash(top, pink, 6, 0.32)
+		Vfx.lightning(position, violet, { dist = 5 })
+		if isLocal then Vfx.speedLines(violet, 0.5) end
+	else
+		Vfx.slash(top, dir, color, { radius = 9.5, width = 3.4, span = math.rad(150), sweep = 1.6 })
+		Vfx.ring(position + Vector3.new(0, 1, 0), second, 5, { duration = 0.8, grow = 4 })
+		baseCast(position, color)
+	end
+
+	if isLocal then
+		Vfx.shakeAt(position, 0.32, 60, 0.26)
+	end
+end
+
+-- Colosseum -------------------------------------------------------------------
+
+function Vfx.arenaClash(p: any)
+	local impact = p.position
+	if typeof(impact) ~= "Vector3" then return end
+	local from = typeof(p.from) == "Vector3" and p.from or impact
+	local dir = Vector3.new(impact.X - from.X, 0, impact.Z - from.Z)
+	if dir.Magnitude < 0.5 then dir = Vector3.new(0, 0, -1) end
+	dir = dir.Unit
+	local color = Vfx.elementColor(p.element)
+	local big = p.big == true
+	local top = impact + Vector3.new(0, 4.5, 0)
+	local sign = p.side == 2 and -1 or 1
+
+	Vfx.slash(top, dir, color, {
+		radius = big and 13 or 9.5,
+		width = big and 4.6 or 3.2,
+		span = math.rad(big and 180 or 140),
+		sweep = sign * (big and 2.2 or 1.5),
+		drift = 3,
+		duration = big and 0.42 or 0.3,
+	})
+	Vfx.coreFlash(top, color, big and 8 or 5, big and 0.34 or 0.24)
+	Vfx.burst(top, color, { count = big and 44 or 24, speedMin = 10, speedMax = big and 34 or 24 })
+	Vfx.ring(impact + Vector3.new(0, 1.0, 0), color, big and 10 or 6, { duration = big and 0.85 or 0.6, grow = big and 5 or 4 })
+	if big then
+		Vfx.slash(top, dir, WHITE, {
+			radius = 10.5,
+			width = 4.5,
+			span = math.rad(210),
+			roll = 0.7,
+			sweep = -sign * 2.4,
+			duration = 0.42,
+		})
+		Vfx.lightning(impact, color, { dist = 6 })
+		Vfx.burst(impact + Vector3.new(0, 1.5, 0), Color3.fromRGB(210, 195, 175), { count = 16, texture = SMOKE, size = 3, lifetime = 0.8, emission = 0, speedMin = 8, speedMax = 16 })
+		if Vfx.near(impact, 190) then
+			Vfx.speedLines(color, 0.45)
+			Vfx.flash(color, 0.8, 0.28)
+			Vfx.shakeAt(impact, 0.7, 190, 0.35)
+		end
+	else
+		Vfx.shakeAt(impact, 0.3, 140, 0.22)
+	end
+end
+
+function Vfx.arenaFinish(p: any)
+	local position = p.position
+	if typeof(position) ~= "Vector3" then return end
+	local color = Vfx.elementColor(p.element)
+	local dir = viewFacingDir()
+	Vfx.pillar(position, color, 56, 6, 1.0)
+	Vfx.coreFlash(position + Vector3.new(0, 5, 0), color, 11, 0.4)
+	Vfx.slash(position + Vector3.new(0, 5, 0), dir, color, { radius = 15, width = 5.5, span = math.rad(190), sweep = 2.6, duration = 0.5 })
+	Vfx.slash(position + Vector3.new(0, 5, 0), dir, WHITE, { radius = 12, width = 5, span = math.rad(160), roll = 0.8, sweep = -2.2, duration = 0.5 })
+	for i = 1, 3 do
+		Vfx.ring(position + Vector3.new(0, 1 + i * 0.5, 0), i == 2 and WHITE or color, 8 + i * 2, { duration = 0.95, grow = 5 })
+	end
+	Vfx.burst(position + Vector3.new(0, 5, 0), color, { count = 60, speedMin = 14, speedMax = 40, size = 1.5 })
+	Vfx.lightning(position, color)
+	Vfx.lightning(position, color)
+	if Vfx.near(position, 200) then
+		Vfx.speedLines(color, 0.7)
+		Vfx.flash(color, 0.65, 0.4)
+		Vfx.shakeAt(position, 0.9, 220, 0.5)
+	end
+end
+
+return Vfx

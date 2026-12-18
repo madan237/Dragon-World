@@ -5,6 +5,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
@@ -34,6 +35,7 @@ type Battle = {
 }
 
 Arena.battles = {} :: { [string]: Battle }
+Arena.stages = {} :: { [string]: any }
 Arena.playerBattle = {} :: { [number]: string }
 Arena.queue = {} :: { number }
 Arena.conquestChallenges = {} :: { [string]: any }
@@ -90,6 +92,79 @@ local function sendBattle(battle: Battle)
 		local player = Players:GetPlayerByUserId(side.owner)
 		if player then Net.send(player, Net.EV.BATTLE, payload) end
 	end
+end
+
+-- Send a client FX payload to every player participating in a battle.
+local function sendFx(battle: Battle, payload: any)
+	for _, side in battle.fighters do
+		if side.owner ~= 0 then
+			local viewer = Players:GetPlayerByUserId(side.owner)
+			if viewer then Net.send(viewer, Net.EV.FX, payload) end
+		end
+	end
+end
+
+-- Arena staging: an invisible root per side that Render.luau turns into a
+-- visible dragon rig. The battle loop lunges them at each other so the
+-- Colosseum bout is visible to the players in the stands.
+function Arena.homeFor(side: number): Vector3
+	return Config.ARENA_CENTER + Vector3.new(side == 1 and -24 or 24, 7, 4)
+end
+
+function Arena.spawnStage(battle: Battle)
+	local folder = Workspace:FindFirstChild("DK_Arena")
+	if not folder then return end
+	local roots: { BasePart } = {}
+	local homes: { CFrame } = {}
+	for i, side in battle.fighters do
+		local lead = side.team[1]
+		local speciesId = lead and lead.speciesId or Species.List[1].id
+		local pos = Arena.homeFor(i)
+		local enemy = Arena.homeFor(i == 1 and 2 or 1)
+		local root = Instance.new("Part")
+		root.Name = "ArenaFighter"
+		root.Size = Vector3.new(2, 2, 2)
+		root.Transparency = 1
+		root.Anchored = true
+		root.CanCollide = false
+		root.CanQuery = false
+		root.CanTouch = false
+		root.CastShadow = false
+		root:SetAttribute("SpeciesId", speciesId)
+		root.CFrame = CFrame.lookAt(pos, Vector3.new(enemy.X, pos.Y, enemy.Z))
+		root.Parent = folder
+		roots[i] = root
+		homes[i] = root.CFrame
+	end
+	Arena.stages[battle.id] = { roots = roots, homes = homes }
+end
+
+function Arena.cleanStage(battleId: string, delay: number)
+	local stage = Arena.stages[battleId]
+	Arena.stages[battleId] = nil
+	if not stage then return end
+	local function remove()
+		for _, root in stage.roots do
+			if root.Parent then root:Destroy() end
+		end
+	end
+	if delay > 0 then
+		task.delay(delay, remove)
+	else
+		remove()
+	end
+end
+
+-- Lunge the attacker's dragon rig toward its opponent, then settle back.
+local function lunge(root: BasePart, home: CFrame)
+	if not root or not root.Parent then return end
+	local strike = home * CFrame.new(0, 1.2, -Config.VFX.FX_ARENA_LUNGE_STUDS)
+	TweenService:Create(root, TweenInfo.new(0.11, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CFrame = strike }):Play()
+	task.delay(0.3, function()
+		if root.Parent then
+			TweenService:Create(root, TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), { CFrame = home }):Play()
+		end
+	end)
 end
 
 -- Arena world ----------------------------------------------------------------
@@ -223,8 +298,9 @@ function Arena.start(player: Player, kind: string, opponent: Player?)
 	Arena.battles[battle.id] = battle
 	Arena.playerBattle[player.UserId] = battle.id
 	if opponent then Arena.playerBattle[opponent.UserId] = battle.id end
-	-- Move players into the arena stands.
+	-- Move players into the arena stands and stage the fighting dragons.
 	Arena.build()
+	Arena.spawnStage(battle)
 	for i, side in battle.fighters do
 		local p = Players:GetPlayerByUserId(side.owner)
 		if p and p.Character then
@@ -274,6 +350,9 @@ function Arena.ability(player: Player, powerId: string): boolean
 		end
 	end
 	Net.send(player, Net.EV.POWER, { powerId = powerId, used = true })
+	local stage = Arena.stages[battle.id]
+	local sidePos = stage and stage.roots[sideIndex] and stage.roots[sideIndex].Parent and stage.roots[sideIndex].Position or Arena.homeFor(sideIndex)
+	sendFx(battle, { kind = "battle_power", powerId = powerId, position = sidePos, side = sideIndex })
 	sendBattle(battle)
 	return true
 end
@@ -305,21 +384,28 @@ function Arena.run(battle: Battle)
 					local damage = attacker.atk * (0.8 + math.random() * 0.4) * side.boost * (1 - math.min(0.6, other.shield))
 					target.hp -= damage
 					side.boost = math.max(1, side.boost - 0.05)
-					-- Colosseum clash VFX: alternating gold / violet rings and bursts
-					-- around the arena floor so the stands see every exchange.
-					local angle = (battle.round * 1.7) + i * math.pi
-					local fxPos = Config.ARENA_CENTER + Vector3.new(math.cos(angle) * 26, 6, math.sin(angle) * 26)
-					for _, viewSide in battle.fighters do
-						local viewer = viewSide.owner ~= 0 and Players:GetPlayerByUserId(viewSide.owner) or nil
-						if viewer then
-							Net.send(viewer, Net.EV.FX, {
-								kind = "arena_clash",
-								position = fxPos,
-								side = i,
-								round = battle.round,
-							})
-						end
+					-- Colosseum chase-cam beat: the attacker lunges across the
+					-- floor while both clients play an elemental slash + impact
+					-- at the defender's position (every Nth round is a big hit).
+					local stage = Arena.stages[battle.id]
+					local attackerRoot = stage and stage.roots[i]
+					local targetRoot = stage and stage.roots[otherIndex]
+					if attackerRoot and targetRoot and attackerRoot.Parent and targetRoot.Parent then
+						lunge(attackerRoot, stage.homes[i])
 					end
+					local fromPos = attackerRoot and attackerRoot.Parent and stage.homes[i].Position or Arena.homeFor(i)
+					local hitPos = targetRoot and targetRoot.Parent and (targetRoot.Position + Vector3.new(0, 3, 0)) or Arena.homeFor(otherIndex)
+					local species = Species.get(attacker.speciesId)
+					sendFx(battle, {
+						kind = "arena_clash",
+						position = hitPos,
+						from = fromPos,
+						side = i,
+						round = battle.round,
+						element = species.element,
+						speciesId = species.id,
+						big = (battle.round % Config.VFX.FX_ARENA_BIG_EVERY == 0),
+					})
 				end
 				if #targetAlive == 0 then
 					battle.finished = true
@@ -342,6 +428,24 @@ function Arena.run(battle: Battle)
 end
 
 function Arena.finish(battle: Battle)
+	-- Finishing blow: big elemental burst at the losing side's dragon.
+	local stage = Arena.stages[battle.id]
+	local loserSide = 2
+	local winSide: number? = nil
+	for i, side in battle.fighters do
+		if side.owner ~= 0 and battle.winner == side.owner then winSide = i end
+	end
+	if winSide then loserSide = winSide == 1 and 2 or 1 end
+	local loserRoot = stage and stage.roots[loserSide]
+	local winnerLead = winSide and battle.fighters[winSide].team[1] or nil
+	sendFx(battle, {
+		kind = "arena_finish",
+		position = loserRoot and loserRoot.Parent and loserRoot.Position or Arena.homeFor(loserSide),
+		element = winnerLead and Species.get(winnerLead.speciesId).element or nil,
+		winner = battle.winner,
+		loserSide = loserSide,
+	})
+	Arena.cleanStage(battle.id, 1.6)
 	for _, side in battle.fighters do
 		if side.owner ~= 0 then
 			local player = Players:GetPlayerByUserId(side.owner)
@@ -378,6 +482,8 @@ function Arena.leave(player: Player)
 			end
 			battle.leavers = battle.leavers or {}
 			battle.leavers[player.UserId] = true
+		else
+			Arena.cleanStage(battleId, 0)
 		end
 		Arena.playerBattle[player.UserId] = nil
 	end
