@@ -27,61 +27,66 @@ end
 
 function AtmosphereService.init()
 	Lighting.GlobalShadows = true
-	Lighting.ShadowSoftness = 0.35
-	Lighting.EnvironmentDiffuseScale = 0.42
-	Lighting.EnvironmentSpecularScale = 0.5
-	Lighting.ExposureCompensation = 0.12
-	Lighting.Brightness = 2.3
-	Lighting.Ambient = hex("#8B93A8")
-	Lighting.OutdoorAmbient = hex("#B9C6DA")
-	Lighting.ClockTime = 15.4
+	Lighting.ShadowSoftness = 0.25
+	Lighting.EnvironmentDiffuseScale = 0.55
+	Lighting.EnvironmentSpecularScale = 0.6
+	Lighting.ExposureCompensation = 0.2
+	Lighting.Brightness = 2.8
+	Lighting.Ambient = hex("#A8B8D0")
+	Lighting.OutdoorAmbient = hex("#D6E2F2")
+	Lighting.ClockTime = 14.2
 	Lighting.GeographicLatitude = 12
+	Lighting.FogStart = 1600
+	Lighting.FogEnd = 7000
+	Lighting.FogColor = hex("#D8ECFF")
 
+	-- Clear candy-blue sky: thin atmosphere, almost no haze so colours stay
+	-- saturated at distance the way the reference build does.
 	local atm = ensure("Atmosphere", "DK_Atmosphere") :: Atmosphere
-	atm.Density = 0.32
-	atm.Offset = 0.28
-	atm.Color = hex("#CBD8E8")
-	atm.Decay = hex("#8FA0C0")
-	atm.Glare = 0.12
-	atm.Haze = 1.7
+	atm.Density = 0.14
+	atm.Offset = 0.12
+	atm.Color = hex("#C9E4FF")
+	atm.Decay = hex("#9FC6F2")
+	atm.Glare = 0.25
+	atm.Haze = 0.45
 
 	local bloom = ensure("BloomEffect", "DK_Bloom") :: BloomEffect
-	bloom.Intensity = 0.55
-	bloom.Size = 28
-	bloom.Threshold = 1.05
+	bloom.Intensity = 0.7
+	bloom.Size = 26
+	bloom.Threshold = 1.1
 
 	local rays = ensure("SunRaysEffect", "DK_SunRays") :: SunRaysEffect
-	rays.Intensity = 0.035
-	rays.Spread = 0.85
+	rays.Intensity = 0.05
+	rays.Spread = 0.9
 
 	local cc = ensure("ColorCorrectionEffect", "DK_Grade") :: ColorCorrectionEffect
-	cc.Brightness = 0.015
-	cc.Contrast = 0.06
-	cc.Saturation = 0.14
-	cc.TintColor = hex("#FFF7EA")
+	cc.Brightness = 0.03
+	cc.Contrast = 0.1
+	cc.Saturation = 0.34
+	cc.TintColor = hex("#FFF9F0")
 
 	local blur = ensure("DepthOfFieldEffect", "DK_Depth") :: DepthOfFieldEffect
-	blur.FarIntensity = 0.06
-	blur.FocusDistance = 90
-	blur.InFocusRadius = 40
+	blur.FarIntensity = 0
+	blur.FocusDistance = 300
+	blur.InFocusRadius = 200
 	blur.NearIntensity = 0
 end
 
 function AtmosphereService.applyHub()
 	AtmosphereService.init()
-	Lighting.ClockTime = 15.4
-	Lighting.Brightness = 2.3
-	Lighting.Ambient = hex("#8B93A8")
-	Lighting.OutdoorAmbient = hex("#B9C6DA")
-	Lighting.FogColor = hex("#CFE3F2")
-	Lighting.FogStart = 420
-	Lighting.FogEnd = 2600
+	Lighting.ClockTime = 14.2
+	Lighting.Brightness = 2.8
+	Lighting.Ambient = hex("#A8B8D0")
+	Lighting.OutdoorAmbient = hex("#D6E2F2")
+	Lighting.FogColor = hex("#D8ECFF")
+	Lighting.FogStart = 1600
+	Lighting.FogEnd = 7000
 	local atm = Lighting:FindFirstChild("DK_Atmosphere") :: Atmosphere
 	if atm then
-		atm.Color = hex("#CBD8E8")
-		atm.Decay = hex("#8FA0C0")
-		atm.Haze = 1.7
-		atm.Density = 0.32
+		atm.Color = hex("#C9E4FF")
+		atm.Decay = hex("#9FC6F2")
+		atm.Haze = 0.45
+		atm.Density = 0.14
 	end
 end
 
@@ -110,6 +115,8 @@ function AtmosphereService.applyRegion(regionId: number)
 	local cc = Lighting:FindFirstChild("DK_Grade") :: ColorCorrectionEffect
 	if cc then
 		cc.TintColor = hex(l.tint)
+		cc.Saturation = 0.3
+		cc.Contrast = 0.09
 	end
 end
 

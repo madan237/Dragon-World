@@ -53,6 +53,47 @@ local function makeColumnArrays(sx: number, sy: number, sz: number)
 	return mats, occ, liquid
 end
 
+-- Candy-bright terrain palette. Roblox terrain materials default to muted
+-- real-world colours; the reference look is saturated toy-box green and warm
+-- sand, so every material used by the hub and regions is recoloured once.
+local TERRAIN_PALETTE: { [Enum.Material]: Color3 } = {
+	[Enum.Material.Grass] = Color3.fromRGB(104, 208, 76),
+	[Enum.Material.LeafyGrass] = Color3.fromRGB(84, 200, 70),
+	[Enum.Material.Ground] = Color3.fromRGB(228, 190, 122),
+	[Enum.Material.Cobblestone] = Color3.fromRGB(238, 218, 170),
+	[Enum.Material.Pavement] = Color3.fromRGB(244, 228, 186),
+	[Enum.Material.Sand] = Color3.fromRGB(252, 224, 150),
+	[Enum.Material.Sandstone] = Color3.fromRGB(244, 198, 122),
+	[Enum.Material.Rock] = Color3.fromRGB(166, 154, 140),
+	[Enum.Material.Slate] = Color3.fromRGB(126, 114, 128),
+	[Enum.Material.Mud] = Color3.fromRGB(158, 116, 78),
+	[Enum.Material.Snow] = Color3.fromRGB(246, 250, 255),
+	[Enum.Material.Glacier] = Color3.fromRGB(196, 228, 248),
+	[Enum.Material.Basalt] = Color3.fromRGB(92, 80, 92),
+	[Enum.Material.Granite] = Color3.fromRGB(172, 156, 146),
+	[Enum.Material.Limestone] = Color3.fromRGB(244, 228, 184),
+	[Enum.Material.Marble] = Color3.fromRGB(252, 246, 232),
+}
+
+local paletteApplied = false
+
+function TerrainService.applyPalette()
+	if paletteApplied then return end
+	paletteApplied = true
+	for mat, color in TERRAIN_PALETTE do
+		pcall(function()
+			Terrain:SetMaterialColor(mat, color)
+		end)
+	end
+	pcall(function()
+		Terrain.WaterColor = Color3.fromRGB(62, 196, 232)
+		Terrain.WaterTransparency = 0.12
+		Terrain.WaterWaveSize = 0.1
+		Terrain.WaterWaveSpeed = 6
+		Terrain.WaterReflectance = 0.12
+	end)
+end
+
 function TerrainService.hubHeight(x: number, z: number): number
 	local edgeX = math.clamp((math.abs(x) - 300) / 160, 0, 1)
 	local edgeZ = math.clamp((-z - 1060) / 180, 0, 1)
@@ -124,6 +165,7 @@ end
 
 function TerrainService.generateRegion(regionId: number): boolean
 	if TerrainService.generated[regionId] then return true end
+	TerrainService.applyPalette()
 	local region = Regions.get(regionId)
 	local sx = Config.REGION_WIDTH / 4
 	local sz = Config.REGION_LENGTH / 4
@@ -190,6 +232,7 @@ function TerrainService.generateRegion(regionId: number): boolean
 end
 
 function TerrainService.ensureHub()
+	TerrainService.applyPalette()
 	TerrainService.generateHub()
 end
 

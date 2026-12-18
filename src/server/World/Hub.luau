@@ -16,14 +16,26 @@ local Hub = {}
 Hub.promptHook = nil :: any
 
 local GROUND = 12.0
-local STONE = Color3.fromRGB(216, 208, 190)
-local STONE_DARK = Color3.fromRGB(150, 143, 130)
-local STONE_WARM = Color3.fromRGB(190, 176, 150)
-local GOLD = Color3.fromRGB(245, 196, 81)
-local CORAL = Color3.fromRGB(255, 113, 56)
-local TEAL = Color3.fromRGB(56, 239, 210)
-local INK = Color3.fromRGB(38, 34, 42)
-local WOOD = Color3.fromRGB(96, 68, 46)
+-- Candy-toy palette: warm cream stone, golden trim, saturated orange fences and
+-- lush leaves, matched to the reference steal-an-egg build instead of the old
+-- washed-out beige/grey scheme.
+local STONE = Color3.fromRGB(255, 233, 176)
+local STONE_DARK = Color3.fromRGB(184, 116, 60)
+local STONE_WARM = Color3.fromRGB(250, 196, 96)
+local GOLD = Color3.fromRGB(255, 209, 74)
+local CORAL = Color3.fromRGB(255, 106, 61)
+local TEAL = Color3.fromRGB(46, 232, 214)
+local INK = Color3.fromRGB(44, 30, 26)
+local WOOD = Color3.fromRGB(232, 134, 44)
+local LEAF = Color3.fromRGB(88, 206, 72)
+local LEAF_DARK = Color3.fromRGB(52, 158, 62)
+local FLOWER_COLORS = {
+	Color3.fromRGB(255, 122, 170),
+	Color3.fromRGB(255, 214, 74),
+	Color3.fromRGB(126, 200, 255),
+	Color3.fromRGB(196, 140, 255),
+	Color3.fromRGB(255, 150, 80),
+}
 
 local PLOTS = {
 	{ id = 1, name = "Emberfall", a = CORAL, b = GOLD, banner = "E" },
@@ -103,12 +115,12 @@ local function planter(parent: Instance, pos: Vector3, color: Color3)
 end
 
 local function lampPost(parent: Instance, pos: Vector3, color: Color3)
-	box(parent, CFrame.new(pos + Vector3.new(0, 0.4, 0)), Vector3.new(1.6, 0.8, 1.6), STONE_DARK, Enum.Material.Slate)
-	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 4.6, 0)), 8.4, 0.55, Color3.fromRGB(56, 50, 52), Enum.Material.Metal)
-	box(parent, CFrame.new(pos + Vector3.new(0, 9, 0)), Vector3.new(2.2, 2.2, 2.2), Color3.fromRGB(48, 42, 44), Enum.Material.Metal)
-	Build.glow(parent, CFrame.new(pos + Vector3.new(0, 9, 0)), Vector3.new(1.5, 1.5, 1.5), color)
-	for i = 1, 4 do
-		box(parent, CFrame.new(pos + Vector3.new(0, 7.6 + i * 0.5, 0)), Vector3.new(2.8, 0.16, 0.16), color, Enum.Material.Metal)
+	box(parent, CFrame.new(pos + Vector3.new(0, 0.5, 0)), Vector3.new(2.0, 1.0, 2.0), STONE_DARK, Enum.Material.WoodPlanks)
+	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 4.8, 0)), 8.8, 0.75, STONE_DARK, Enum.Material.Wood)
+	box(parent, CFrame.new(pos + Vector3.new(0, 9.4, 0)), Vector3.new(2.6, 2.6, 2.6), GOLD, Enum.Material.Metal)
+	Build.glow(parent, CFrame.new(pos + Vector3.new(0, 9.4, 0)), Vector3.new(2.1, 2.1, 2.1), color)
+	for i = 1, 3 do
+		box(parent, CFrame.new(pos + Vector3.new(0, 5.6 + i * 0.6, 0)), Vector3.new(3.0, 0.2, 0.2), color, Enum.Material.Neon)
 	end
 end
 
@@ -119,6 +131,99 @@ local function bench(parent: Instance, pos: Vector3, facing: number)
 	for _, sx in { -2.8, 2.8 } do
 		box(parent, cf * CFrame.new(sx, 1, 0), Vector3.new(0.5, 2.2, 1.8), STONE_DARK, Enum.Material.Metal)
 	end
+end
+
+local function fenceLine(parent: Instance, from: Vector3, to: Vector3, color: Color3?): number
+	local c = color or WOOD
+	local flatFrom = Vector3.new(from.X, 0, from.Z)
+	local flatTo = Vector3.new(to.X, 0, to.Z)
+	local len = (flatTo - flatFrom).Magnitude
+	if len < 1 then return 0 end
+	local dir = (flatTo - flatFrom) / len
+	local posts = math.max(1, math.floor(len / 12 + 0.5))
+	for i = 0, posts do
+		local p = flatFrom + dir * (len * i / posts)
+		box(parent, CFrame.new(p + Vector3.new(0, 3.1, 0)), Vector3.new(1.7, 6.2, 1.7), c, Enum.Material.WoodPlanks)
+		box(parent, CFrame.new(p + Vector3.new(0, 6.45, 0)), Vector3.new(2.1, 0.7, 2.1), GOLD, Enum.Material.Metal)
+	end
+	local mid = (flatFrom + flatTo) * 0.5
+	local cf = CFrame.lookAt(mid, flatTo)
+	for _, y in { 2.3, 4.6 } do
+		box(parent, cf * CFrame.new(0, y, 0), Vector3.new(0.7, 1.1, len), c, Enum.Material.WoodPlanks)
+	end
+	return posts
+end
+
+local function paddock(parent: Instance, center: Vector3, halfX: number, halfZ: number, color: Color3?)
+	local a = Vector3.new(center.X - halfX, center.Y, center.Z - halfZ)
+	local b = Vector3.new(center.X + halfX, center.Y, center.Z - halfZ)
+	local d = Vector3.new(center.X + halfX, center.Y, center.Z + halfZ)
+	local e = Vector3.new(center.X - halfX, center.Y, center.Z + halfZ)
+	fenceLine(parent, a, b, color)
+	fenceLine(parent, b, d, color)
+	fenceLine(parent, d, e, color)
+	fenceLine(parent, e, a, color)
+end
+
+local function candyTree(parent: Instance, pos: Vector3, scale: number?)
+	local s = scale or 1
+	local trunkH = 5.5 * s
+	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, trunkH * 0.5, 0)), trunkH, 1.5 * s, Color3.fromRGB(150, 92, 48), Enum.Material.Wood)
+	local crown = pos + Vector3.new(0, trunkH + 3.2 * s, 0)
+	Build.ball(parent, CFrame.new(crown), Vector3.new(8.4, 6.6, 8.4) * s, LEAF, Enum.Material.LeafyGrass)
+	Build.ball(parent, CFrame.new(crown + Vector3.new(-3.4 * s, -1.4 * s, 1.6 * s)), Vector3.new(5.6, 4.6, 5.6) * s, LEAF_DARK, Enum.Material.LeafyGrass)
+	Build.ball(parent, CFrame.new(crown + Vector3.new(3.2 * s, -0.8 * s, -1.8 * s)), Vector3.new(6.0, 5.0, 6.0) * s, LEAF, Enum.Material.LeafyGrass)
+	for i = 1, 4 do
+		local a = i * 1.7
+		Build.ball(parent, CFrame.new(crown + Vector3.new(math.cos(a) * 3.0 * s, 1.4 * s + (i % 2) * 0.8 * s, math.sin(a) * 3.0 * s)), Vector3.new(1.1, 1.1, 1.1) * s, FLOWER_COLORS[(i % #FLOWER_COLORS) + 1], Enum.Material.Neon)
+	end
+end
+
+local function flowerBed(parent: Instance, pos: Vector3, radius: number?)
+	local r = radius or 5
+	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 0.3, 0)), 0.6, r * 2.2, STONE_WARM, Enum.Material.Limestone)
+	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 0.62, 0)), 0.2, r * 2.0, Color3.fromRGB(92, 170, 70), Enum.Material.Grass)
+	local n = math.max(8, math.floor(r * 2.2))
+	for i = 1, n do
+		local a = (i / n) * math.pi * 2
+		local rr = r * (0.25 + (i % 3) * 0.28)
+		local p = pos + Vector3.new(math.cos(a) * rr, 0.75, math.sin(a) * rr)
+		Build.cyl(parent, CFrame.new(p + Vector3.new(0, 0.6, 0)), 1.2, 0.16, Color3.fromRGB(60, 150, 60), Enum.Material.Grass)
+		Build.ball(parent, CFrame.new(p + Vector3.new(0, 1.35, 0)), Vector3.new(1.0, 0.7, 1.0), FLOWER_COLORS[(i % #FLOWER_COLORS) + 1], Enum.Material.Neon)
+	end
+end
+
+local function bunting(parent: Instance, from: Vector3, to: Vector3, topY: number, colors: { Color3 })
+	local span = to - from
+	local len = span.Magnitude
+	if len < 8 then return end
+	local dir = span / len
+	local count = math.floor(len / 5)
+	for i = 0, count do
+		local t = i / count
+		local p = from + dir * (len * t)
+		local y = topY - math.sin(t * math.pi) * 2.4
+		if i == 0 or i == count then
+			Build.cyl(parent, CFrame.new(p.X, topY - 2.5, p.Z), 13, 0.6, STONE_DARK, Enum.Material.Metal)
+		end
+		if i > 0 and i < count then
+			local c = colors[(i % #colors) + 1]
+			box(parent, CFrame.new(p + Vector3.new(0, y, 0)) * CFrame.Angles(0, math.atan2(-dir.Z, dir.X), math.rad(45)), Vector3.new(2.4, 2.4, 0.16), c, Enum.Material.Fabric)
+		end
+	end
+end
+
+local function bigEgg(parent: Instance, pos: Vector3, color: Color3, scale: number?)
+	local s = scale or 1
+	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 0.6, 0)), 1.2, 13 * s, STONE_DARK, Enum.Material.Limestone)
+	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 1.5, 0)), 0.6, 10 * s, STONE, Enum.Material.Marble)
+	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 1.95, 0)), 0.3, 12 * s, GOLD, Enum.Material.Metal)
+	Build.ball(parent, CFrame.new(pos + Vector3.new(0, 7.4 * s, 0)), Vector3.new(6.4, 8.8, 6.4) * s, color, Enum.Material.Marble)
+	for i = 1, 5 do
+		local a = i * 1.3
+		Build.ball(parent, CFrame.new(pos + Vector3.new(math.cos(a) * 2.6 * s, 5.2 * s + i * 0.9 * s, math.sin(a) * 2.6 * s)), Vector3.new(1.6, 1.3, 1.6) * s, Color3.fromRGB(255, 250, 236), Enum.Material.SmoothPlastic)
+	end
+	Build.glow(parent, CFrame.new(pos + Vector3.new(0, 17 * s, 0)), Vector3.new(1.2, 1.2, 1.2), color)
 end
 
 local function dragonStatue(parent: Instance, pos: Vector3, facing: number, stone: Color3, accent: Color3)
@@ -164,11 +269,11 @@ end
 local Banner
 
 local function buildSeaAndRim(root: Instance)
-	local sea = box(root, CFrame.new(0, 2.2, -300), Vector3.new(3400, 5, 3200), Color3.fromRGB(64, 178, 186), Enum.Material.Water)
+	local sea = box(root, CFrame.new(0, 2.2, -300), Vector3.new(3400, 5, 3200), Color3.fromRGB(64, 200, 232), Enum.Material.Water)
 	sea.Transparency = 0.28
 	sea.Reflectance = 0.12
 	sea.CastShadow = false
-	local deep = box(root, CFrame.new(0, -8, -300), Vector3.new(3400, 16, 3200), Color3.fromRGB(30, 96, 112), Enum.Material.Slate)
+	local deep = box(root, CFrame.new(0, -8, -300), Vector3.new(3400, 16, 3200), Color3.fromRGB(38, 132, 176), Enum.Material.Slate)
 	deep.CastShadow = false
 	-- Distant island silhouettes.
 	local rng = Util.rng("hub_horizon")
@@ -180,11 +285,11 @@ local function buildSeaAndRim(root: Instance)
 		if math.abs(x) > 620 or z < -1300 or z > 240 then
 			local h = 26 + rng() * 64
 			local w = 90 + rng() * 130
-			local far = Color3.fromRGB(86, 118, 122):Lerp(Color3.fromRGB(126, 152, 150), rng())
+			local far = Color3.fromRGB(104, 176, 190):Lerp(Color3.fromRGB(150, 196, 190), rng())
 			local island = Build.ball(root, CFrame.new(x, 6 + h * 0.18, z) * CFrame.Angles(rng() * 3, rng() * 3, rng() * 3), Vector3.new(w, h, w * 0.8), far, Enum.Material.Rock)
 			island.CastShadow = false
 			if rng() > 0.4 then
-				Build.ball(root, CFrame.new(x, 10 + h * 0.52, z), Vector3.new(w * 0.72, h * 0.3, w * 0.55), Color3.fromRGB(74, 122, 84):Lerp(Color3.fromRGB(96, 140, 100), rng()), Enum.Material.LeafyGrass).CastShadow = false
+				Build.ball(root, CFrame.new(x, 10 + h * 0.52, z), Vector3.new(w * 0.72, h * 0.3, w * 0.55), Color3.fromRGB(88, 190, 96):Lerp(Color3.fromRGB(130, 210, 110), rng()), Enum.Material.LeafyGrass).CastShadow = false
 			end
 		end
 	end
@@ -194,16 +299,16 @@ local function buildSeaAndRim(root: Instance)
 			local z = 40 - i * 96
 			local x = side * (452 + (i % 3) * 18)
 			local h = 14 + (i % 4) * 7
-			local rock = Build.ball(root, CFrame.new(x, GROUND - 12 + h * 0.3, z) * CFrame.Angles(0.2, i * 0.7, 0.15), Vector3.new(48 + (i % 3) * 14, h, 82), Color3.fromRGB(118, 120, 108), Enum.Material.Rock)
+			local rock = Build.ball(root, CFrame.new(x, GROUND - 12 + h * 0.3, z) * CFrame.Angles(0.2, i * 0.7, 0.15), Vector3.new(48 + (i % 3) * 14, h, 82), Color3.fromRGB(226, 182, 122), Enum.Material.Rock)
 			rock.CastShadow = false
-			Build.ball(root, CFrame.new(x, GROUND + h * 0.3, z), Vector3.new(42, 7, 72), Color3.fromRGB(84, 132, 72), Enum.Material.LeafyGrass).CastShadow = false
+			Build.ball(root, CFrame.new(x, GROUND + h * 0.3, z), Vector3.new(42, 7, 72), LEAF, Enum.Material.LeafyGrass).CastShadow = false
 		end
 	end
 	-- Back range.
 	for i = 0, 9 do
 		local x = -620 + i * 138
 		local h = 44 + (i % 3) * 26
-		local ridge = Build.ball(root, CFrame.new(x, GROUND - 12, -1480 - (i % 2) * 70) * CFrame.Angles(0.1, i, 0.1), Vector3.new(160, h, 150), Color3.fromRGB(104, 126, 120), Enum.Material.Rock)
+		local ridge = Build.ball(root, CFrame.new(x, GROUND - 12, -1480 - (i % 2) * 70) * CFrame.Angles(0.1, i, 0.1), Vector3.new(160, h, 150), Color3.fromRGB(168, 190, 190), Enum.Material.Rock)
 		ridge.CastShadow = false
 	end
 end
@@ -285,8 +390,13 @@ local function buildPlaza(root: Instance)
 		local pos = c + Vector3.new(math.cos(a) * 86, 0, math.sin(a) * 86)
 		bench(p, pos, -a + math.pi / 2)
 	end
-	-- Entrance marker from spawn, south side.
-	signBoard(p, CFrame.new(c + Vector3.new(0, 5, 110)), 44, 4.5, "DRAGON KINGDOM", INK, GOLD, Enum.Font.GothamBlack)
+	-- Entrance arch sign facing the spawn point, framing the statue vista.
+	signBoard(p, CFrame.new(c + Vector3.new(0, 13.5, 110)) * CFrame.Angles(0, math.pi, 0), 46, 5, "DRAGON KINGDOM", INK, GOLD, Enum.Font.GothamBlack)
+	for _, sx in { -22, 22 } do
+		box(p, CFrame.new(c + Vector3.new(sx, 6.5, 110)), Vector3.new(2.4, 15, 2.4), WOOD, Enum.Material.WoodPlanks)
+		box(p, CFrame.new(c + Vector3.new(sx, 14.4, 110)), Vector3.new(3.0, 1.2, 3.0), GOLD, Enum.Material.Metal)
+		Build.glow(p, CFrame.new(c + Vector3.new(sx, 16.2, 110)), Vector3.new(1.6, 1.6, 1.6), CORAL)
+	end
 	-- Compass rose inlay.
 	for i = 0, 3 do
 		local a = i * math.pi / 2
@@ -304,8 +414,14 @@ local function stall(root: Instance, pos: Vector3, facing: number, title: string
 	for _, s in { -1, 1 } do
 		box(f, cf * CFrame.new(s * 8.6, 6, -5.4), Vector3.new(0.8, 10, 0.8), WOOD, Enum.Material.Wood)
 	end
-	box(f, cf * CFrame.new(0, 11, -5.4), Vector3.new(19, 1, 4.4), color, Enum.Material.Fabric)
-	box(f, cf * CFrame.new(0, 11.8, -3.6), Vector3.new(19.5, 1.6, 3), color, Enum.Material.Fabric)
+	-- Candy-striped awning: alternating colour / cream bands on a tilted canopy.
+	for i = 0, 5 do
+		local x = -7.6 + i * 3.04
+		local c = (i % 2 == 0) and color or Color3.fromRGB(255, 250, 240)
+		box(f, cf * CFrame.new(x, 10.6, -4.8) * CFrame.Angles(math.rad(-14), 0, 0), Vector3.new(3.04, 0.6, 8.4), c, Enum.Material.Fabric)
+	end
+	box(f, cf * CFrame.new(0, 12.4, -8.9), Vector3.new(19.2, 1.5, 1.1), color, Enum.Material.Fabric)
+	box(f, cf * CFrame.new(0, 11.9, -0.8), Vector3.new(19.2, 1.3, 1.1), color, Enum.Material.Fabric)
 	local counter = box(f, cf * CFrame.new(0, 4.6, -2.4), Vector3.new(18, 1, 9), WOOD, Enum.Material.WoodPlanks)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Browse"
@@ -416,9 +532,9 @@ local function buildPlotBase(root: Instance, plot: any, index: number)
 	local towardRoad = plot.side == "West" and 1 or -1
 
 	-- Terrace and retaining walls.
-	box(f, CFrame.new(center + Vector3.new(0, 0.4, 0)), Vector3.new(240, 1.6, 264), Color3.fromRGB(198, 190, 172), Enum.Material.Pavement)
-	box(f, CFrame.new(center + Vector3.new(0, 0.9, 0)), Vector3.new(222, 0.6, 246), Color3.fromRGB(176, 168, 150), Enum.Material.Pavement)
-	box(f, CFrame.new(center + Vector3.new(0, 0.4, 0)), Vector3.new(196, 0.8, 222), Color3.fromRGB(126, 152, 92), Enum.Material.Grass)
+	box(f, CFrame.new(center + Vector3.new(0, 0.4, 0)), Vector3.new(240, 1.6, 264), STONE_WARM, Enum.Material.Pavement)
+	box(f, CFrame.new(center + Vector3.new(0, 0.9, 0)), Vector3.new(222, 0.6, 246), Color3.fromRGB(255, 218, 140), Enum.Material.Pavement)
+	box(f, CFrame.new(center + Vector3.new(0, 0.4, 0)), Vector3.new(196, 0.8, 222), Color3.fromRGB(104, 200, 78), Enum.Material.Grass)
 	-- Steps from the road.
 	local stepX = center.X + towardRoad * 122
 	for i = 0, 5 do
@@ -429,7 +545,7 @@ local function buildPlotBase(root: Instance, plot: any, index: number)
 	for _, dz in { -124, 124 } do
 		for i = -4, 4 do
 			local x = center.X + i * 24
-			Build.ball(f, CFrame.new(x, GROUND + 2.4, center.Z + dz), Vector3.new(16, 6, 8), Color3.fromRGB(74, 108, 62), Enum.Material.LeafyGrass)
+			Build.ball(f, CFrame.new(x, GROUND + 2.4, center.Z + dz), Vector3.new(16, 6, 8), LEAF_DARK, Enum.Material.LeafyGrass)
 		end
 	end
 	railing(f, center + Vector3.new(towardRoad * 118, 2.4, -126), center + Vector3.new(towardRoad * 118, 2.4, 126), STONE_WARM)
@@ -507,11 +623,84 @@ local function buildLampsAlongRoad(root: Instance)
 	end
 end
 
+local function decorate(root: Instance)
+	local f = Instance.new("Folder")
+	f.Name = "TownDecor"
+	f.Parent = root
+	local c = Vector3.new(0, GROUND, -220)
+
+	-- Ring of candy trees around the plaza, skipping the road mouth.
+	for i = 0, 23 do
+		local a = (i / 24) * math.pi * 2
+		local x = math.cos(a) * 214
+		local z = c.Z + math.sin(a) * 214
+		if math.abs(x) > 72 then
+			candyTree(f, Vector3.new(x, GROUND, z), 1 + (i % 3) * 0.14)
+		end
+	end
+	-- Big display eggs on marble pedestals around the plaza.
+	local eggAngles = { 0, 36, 144, 180, 216 }
+	for i, deg in eggAngles do
+		local a = math.rad(deg)
+		local pos = Vector3.new(math.cos(a) * 150, GROUND, c.Z + math.sin(a) * 150)
+		bigEgg(f, pos, (i % 2 == 0) and CORAL or TEAL, 1.15)
+	end
+	-- Flower beds between the benches and the egg ring.
+	for i = 0, 11 do
+		local a = math.rad(i * 30 + 15)
+		local pos = Vector3.new(math.cos(a) * 150, GROUND, c.Z + math.sin(a) * 150)
+		if math.abs(pos.X) > 46 then
+			flowerBed(f, pos, 5)
+		end
+		local b = math.rad(i * 30 + 30)
+		local p2 = Vector3.new(math.cos(b) * 108, GROUND, c.Z + math.sin(b) * 108)
+		if math.abs(p2.X) > 44 then
+			flowerBed(f, p2, 4.2)
+		end
+	end
+	-- Two fenced egg paddocks flanking the road between gate and plaza.
+	for _, sx in { -1, 1 } do
+		local center = Vector3.new(sx * 152, GROUND, -62)
+		paddock(f, center, 36, 24)
+		bigEgg(f, center + Vector3.new(-18, 0, 2), (sx > 0) and GOLD or Color3.fromRGB(255, 140, 200), 0.95)
+		bigEgg(f, center + Vector3.new(14, 0, -6), (sx > 0) and Color3.fromRGB(196, 140, 255) or TEAL, 0.95)
+		candyTree(f, center + Vector3.new(sx * 26, 0, 12), 1.15)
+		flowerBed(f, center + Vector3.new(0, 0, 14), 4)
+	end
+	-- Fences lining both sides of the road through the kingdom plots, with
+	-- candy trees and bunting strung across the road every 220 studs.
+	for _, sx in { -1, 1 } do
+		fenceLine(f, Vector3.new(sx * 46, GROUND, -414), Vector3.new(sx * 46, GROUND, -1080))
+		for z = -470, -1060, -150 do
+			candyTree(f, Vector3.new(sx * 78, GROUND, z + (sx > 0 and 30 or 0)), 1.05)
+		end
+	end
+	for z = -340, -1010, -220 do
+		bunting(f, Vector3.new(-46, GROUND, z), Vector3.new(46, GROUND, z), GROUND + 16, { CORAL, GOLD, TEAL, Color3.fromRGB(255, 140, 200) })
+		flowerBed(f, Vector3.new(-56, GROUND, z - 40), 3.6)
+		flowerBed(f, Vector3.new(56, GROUND, z - 40), 3.6)
+	end
+	-- Spawn-side welcome greenery.
+	for _, pos in { Vector3.new(-40, GROUND, -186), Vector3.new(40, GROUND, -186), Vector3.new(-70, GROUND, -250), Vector3.new(70, GROUND, -250) } do
+		candyTree(f, pos, 1.1)
+	end
+	for _, pos in { Vector3.new(-34, GROUND, -262), Vector3.new(34, GROUND, -262) } do
+		flowerBed(f, pos, 4.6)
+	end
+	-- Colosseum approach: flower beds and trees framing the portal plaza.
+	for _, pos in { Vector3.new(88, GROUND, -338), Vector3.new(168, GROUND, -338), Vector3.new(88, GROUND, -262), Vector3.new(168, GROUND, -262) } do
+		flowerBed(f, pos, 4.4)
+	end
+	for _, pos in { Vector3.new(188, GROUND, -300), Vector3.new(72, GROUND, -300) } do
+		candyTree(f, pos, 1.2)
+	end
+end
+
 local function buildSpawn(root: Instance)
 	local f = Instance.new("Folder")
 	f.Name = "Spawn"
 	f.Parent = root
-	local pos = Vector3.new(0, GROUND, -235)
+	local pos = Vector3.new(Config.SPAWN.X, GROUND, Config.SPAWN.Z)
 	Build.cyl(f, CFrame.new(pos + Vector3.new(0, 0.3, 0)), 0.6, 40, STONE_WARM, Enum.Material.Pavement)
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "DragonKingdomSpawn"
@@ -523,13 +712,21 @@ local function buildSpawn(root: Instance)
 	spawn.Neutral = true
 	spawn.Duration = 0
 	spawn.Parent = f
-	Build.cyl(f, CFrame.new(pos + Vector3.new(0, 0.7, 0)), 0.3, 32, Color3.fromRGB(168, 148, 112), Enum.Material.Pavement)
+	Build.cyl(f, CFrame.new(pos + Vector3.new(0, 0.7, 0)), 0.3, 32, STONE, Enum.Material.Pavement)
+	Build.cyl(f, CFrame.new(pos + Vector3.new(0, 0.9, 0)), 0.2, 26, GOLD, Enum.Material.Metal)
 	for i = 0, 5 do
 		local a = (i / 6) * math.pi * 2
 		Build.ball(f, CFrame.new(pos + Vector3.new(math.cos(a) * 15, 1.2, math.sin(a) * 15)), Vector3.new(2.4, 1.2, 2.4), GOLD, Enum.Material.Neon)
 	end
-	signBoard(f, CFrame.new(pos + Vector3.new(0, 6, -24)) * CFrame.Angles(0, math.pi, 0), 26, 3.6, "WELCOME, DRAGON THIEF", INK, GOLD, Enum.Font.GothamBlack)
-	local guide = box(f, CFrame.new(pos + Vector3.new(18, 4.2, 6)) * CFrame.Angles(0, math.rad(-24), 0), Vector3.new(18, 8, 0.5), INK, Enum.Material.WoodPlanks)
+	-- Welcome board ahead of the spawn, high enough to sit above the camera line.
+	signBoard(f, CFrame.new(pos + Vector3.new(0, 11.5, -26)) * CFrame.Angles(0, math.pi, 0), 30, 4, "WELCOME, DRAGON THIEF", INK, GOLD, Enum.Font.GothamBlack)
+	for _, sx in { -13.5, 13.5 } do
+		box(f, CFrame.new(pos + Vector3.new(sx, 6, -26)), Vector3.new(1.6, 12, 1.6), WOOD, Enum.Material.WoodPlanks)
+		Build.glow(f, CFrame.new(pos + Vector3.new(sx, 12.8, -26)), Vector3.new(1.4, 1.4, 1.4), GOLD)
+	end
+	-- Guide board (right of the player, facing them) and quest board (left).
+	local guideCf = CFrame.new(pos + Vector3.new(27, 4.4, 0)) * CFrame.Angles(0, math.pi - 1.05, 0)
+	local guide = box(f, guideCf, Vector3.new(13, 7, 0.5), INK, Enum.Material.WoodPlanks)
 	local sg = Instance.new("SurfaceGui")
 	sg.Face = Enum.NormalId.Front
 	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
@@ -538,11 +735,11 @@ local function buildSpawn(root: Instance)
 	local t = Instance.new("TextLabel")
 	t.Size = UDim2.fromScale(1, 1)
 	t.BackgroundTransparency = 1
-	t.Font = Enum.Font.GothamMedium
-	t.TextColor3 = Color3.fromRGB(242, 232, 208)
+	t.Font = Enum.Font.GothamBold
+	t.TextColor3 = Color3.fromRGB(255, 240, 194)
 	t.TextWrapped = true
 	t.TextScaled = true
-	t.Text = "STEAL  →  HATCH  →  COLLECT\n\nFollow the road north to the Wilderness Gate.\nThe Colosseum portal waits east of the plaza."
+	t.Text = "STEAL  →  HATCH  →  COLLECT\n\nFollow the road behind you to the Wilderness Gate.\nThe Colosseum portal waits across the plaza."
 	t.Parent = sg
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0.08, 0)
@@ -550,8 +747,14 @@ local function buildSpawn(root: Instance)
 	pad.PaddingTop = UDim.new(0.08, 0)
 	pad.PaddingBottom = UDim.new(0.08, 0)
 	pad.Parent = t
-	-- Quest board.
-	signBoard(f, CFrame.new(pos + Vector3.new(-22, 3.4, 10)) * CFrame.Angles(0, math.rad(26), 0), 16, 6.4, "FIRST STEPS\n\n1  Steal an egg\n2  Carry it home\n3  Hatch it\n4  Claim a kingdom", INK, TEAL, Enum.Font.GothamMedium)
+	for _, sx in { -5.6, 5.6 } do
+		box(f, guideCf * CFrame.new(sx, -5.6, 0), Vector3.new(1, 5, 1), WOOD, Enum.Material.WoodPlanks)
+	end
+	local questCf = CFrame.new(pos + Vector3.new(-25, 4.2, 1)) * CFrame.Angles(0, math.pi + 0.95, 0)
+	signBoard(f, questCf, 13, 6.4, "FIRST STEPS\n\n1  Steal an egg\n2  Carry it home\n3  Hatch it\n4  Claim a kingdom", INK, TEAL, Enum.Font.GothamBold)
+	for _, sx in { -5.6, 5.6 } do
+		box(f, questCf * CFrame.new(sx, -5.4, 0), Vector3.new(1, 5.2, 1), WOOD, Enum.Material.WoodPlanks)
+	end
 end
 
 function Hub.build(): Folder
@@ -575,6 +778,7 @@ function Hub.build(): Folder
 	step("ColosseumPortal", function() buildColosseumPortal(decor) end)
 	step("RoadFurniture", function() buildLampsAlongRoad(decor) end)
 	step("Spawn", function() buildSpawn(decor) end)
+	step("TownDecor", function() decorate(decor) end)
 
 	local plots = Instance.new("Folder")
 	plots.Name = "Kingdoms"

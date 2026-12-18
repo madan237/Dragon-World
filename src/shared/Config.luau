@@ -19,8 +19,8 @@ Config.HUB_Z = 0                 -- wilderness gate
 Config.HUB_LENGTH = 1200          -- hub extends from z=0 to z=-1200
 Config.HUB_WIDTH = 760
 Config.SAFE_LINE_OFFSET = 42      -- safe veil sits this far inside each region
-Config.SPAWN = Vector3.new(0, 6, -235)
-Config.SPAWN_LOOK = Vector3.new(0, 6, 60)
+Config.SPAWN = Vector3.new(0, 6, -62)      -- south plaza mouth, facing the dragon statue
+Config.SPAWN_LOOK = Vector3.new(0, 6, -300)
 Config.WILDERNESS_GATE = Vector3.new(0, 8, 4)
 
 -- Movement -----------------------------------------------------------------

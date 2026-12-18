@@ -1,0 +1,34 @@
+=== DragonKingdom — Studio playtest after world art overhaul (single client, DKAutoTest) ===
+
+Server console (transcribed from the Studio MCP get_console_output response of the run on the build with the moved spawn):
+[profilestore]: Roblox API services unavailable - data will not be saved
+[Profiles] ProfileStore in mock mode (NoAccess): saves are in-memory only
+[DragonKingdom] world online: Dragon Kingdom v1.0.0
+[DragonKingdom] client ready (touch=false) with 0 rigs
+ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type
+ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type
+ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type
+[ACCEPT] nest-exists            PASS  n1_1 family=mossmaw
+[ACCEPT] steal                  PASS  guardian=wake
+[ACCEPT] guardian-wakes         PASS  state=wake
+[ACCEPT] guardian-pursues       PASS  state=pursue
+[ACCEPT] capture-drops-egg      PASS  catches=1 guardian=sleep
+[ACCEPT] pickup-dropped         PASS  guardianTarget=true
+[ACCEPT] escape-secures         PASS  eggs=1
+[ACCEPT] hatch                  PASS  dragons=1 collection=1
+[ACCEPT] kingdom-claim          PASS  tier=2
+[ACCEPT] kingdom-upgrade        PASS  tier=2
+[ACCEPT] treadmill              PASS  points 0.0 -> 24.0 level=0
+[ACCEPT] income                 PASS  57400 -> 57401
+[ACCEPT] divine-realm           PASS  entered=true carried=true secured=true rejoinBlocked=true
+[ACCEPT] colosseum              PASS  round=5 reward=72
+[ACCEPT] sell-dragon            PASS  coins=57816
+[ACCEPT] multiplayer            FAIL  only 1 client(s) in this playtest
+[ACCEPT] done                   PASS  all stages executed
+
+Client console tail matched the same [ACCEPT] results (pickup-dropped .. done); no Lua errors in either console.
+Applicable stages: 16 PASS, 1 expected FAIL (multiplayer needs a second client; covered by evidence/acceptance_2p.txt).
+
+Visual evidence:
+- evidence/world_before_haze.jpg  — hub before the overhaul (hazy, beige, sparse)
+- evidence/world_after_spawn.jpg — spawn view after the overhaul (sunny sky, bright cobble, fenced egg paddock, bunting, candy trees)

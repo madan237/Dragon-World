@@ -120,7 +120,11 @@ local function pill(parent: Instance, accent: Color3, iconId: string?): Frame
 		BackgroundTransparency = 0.12,
 	}, parent)
 	corner(21, f)
-	stroke(accent, 1.5, 0.3, f)
+	new("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new(Color3.fromRGB(52, 44, 86), Color3.fromRGB(22, 18, 40)),
+	}, f)
+	stroke(accent, 2, 0.1, f)
 	if iconId then
 		new("ImageLabel", {
 			Size = UDim2.fromOffset(22, 22),
@@ -256,29 +260,34 @@ function HUD.build()
 	for i, entry in railButtons do
 		local b = new("TextButton", {
 			Size = UDim2.fromOffset(62, 54),
-			BackgroundColor3 = CARD,
-			BackgroundTransparency = 0.1,
+			BackgroundColor3 = Color3.fromRGB(46, 38, 78),
+			BackgroundTransparency = 0,
 			Text = "",
 			AutoButtonColor = true,
 			LayoutOrder = i,
 		}, rail)
 		corner(12, b)
-		stroke(entry[2], 1.5, 0.35, b)
+		new("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new(entry[2]:Lerp(Color3.new(1, 1, 1), 0.35), entry[2]:Lerp(INK, 0.55)),
+		}, b)
+		stroke(Color3.fromRGB(255, 250, 240), 2, 0, b)
 		new("ImageLabel", {
-			Size = UDim2.fromOffset(24, 24),
-			Position = UDim2.new(0.5, 0, 0, 5),
+			Size = UDim2.fromOffset(26, 26),
+			Position = UDim2.new(0.5, 0, 0, 2),
 			AnchorPoint = Vector2.new(0.5, 0),
 			BackgroundTransparency = 1,
 			Image = entry[4],
 		}, b)
-		textLabel(b, {
+		local lbl = textLabel(b, {
 			Text = entry[1],
-			Size = UDim2.new(1, -6, 0, 16),
-			Position = UDim2.new(0, 3, 1, -19),
-			TextColor3 = entry[2],
-			Font = Enum.Font.GothamBold,
+			Size = UDim2.new(1, -4, 0, 18),
+			Position = UDim2.new(0, 2, 1, -19),
+			TextColor3 = Color3.fromRGB(255, 252, 244),
+			Font = Enum.Font.GothamBlack,
 			TextScaled = true,
 		})
+		stroke(INK, 2, 0.15, lbl)
 		local action = entry[3]
 		b.MouseButton1Click:Connect(function() Sfx.play("click") action() end)
 	end
@@ -515,7 +524,11 @@ function HUD.build()
 			size = cam and cam.ViewportSize or Vector2.new(800, 600)
 		end
 		local w = size.X
-		local narrow = w < 600 and size.Y >= size.X
+		local h = size.Y
+		local narrow = w < 600 and h >= w
+		-- Short landscape windows (small Studio viewports, split-screen) use a
+		-- compact arrangement so the rail, stats and action buttons never overlap.
+		local compact = (not narrow) and h < 340
 		local topH = narrow and 90 or 42
 		topBar.Size = UDim2.new(1, -24, 0, topH)
 		topGrid.CellSize = narrow and UDim2.new(0.5, -4, 0, 42) or UDim2.new(0.25, -6, 0, 42)
@@ -532,6 +545,21 @@ function HUD.build()
 			rail.Position = UDim2.fromOffset(12, topBottom + (divine and 74 or 34))
 			sprintButton.Position = UDim2.new(1, -144, 1, -186)
 			actionButton.Position = UDim2.new(1, -144, 1, -244)
+			stats.Position = UDim2.new(0.5, 0, 1, -70)
+			stats.AnchorPoint = Vector2.new(0.5, 1)
+		elseif compact then
+			railGrid.FillDirectionMaxCells = 3
+			rail.Size = UDim2.fromOffset(194, 112)
+			divineBanner.Position = UDim2.new(0.5, 0, 0, topBottom + 2)
+			divineBanner.Size = UDim2.fromOffset(260, 30)
+			hintLabel.Position = UDim2.fromOffset(214, topBottom + 2)
+			hintLabel.Size = UDim2.new(1, -372, 0, 22)
+			hintLabel.Visible = false
+			rail.Position = UDim2.fromOffset(12, topBottom + 4)
+			sprintButton.Position = UDim2.new(1, -144, 1, -52)
+			actionButton.Position = UDim2.new(1, -144, 1, -108)
+			stats.Position = UDim2.new(0, 12, 1, -6)
+			stats.AnchorPoint = Vector2.new(0, 1)
 		else
 			railGrid.FillDirectionMaxCells = 3
 			rail.Size = UDim2.fromOffset(194, 112)
@@ -539,17 +567,21 @@ function HUD.build()
 			divineBanner.Size = UDim2.fromOffset(300, 34)
 			-- Keep the hint clear of the left rail and, while the Divine banner
 			-- is up, below it and short of the right-hand action button.
+			hintLabel.Visible = true
 			hintLabel.Position = UDim2.fromOffset(216, topBottom + 4 + (divine and 38 or 0))
 			hintLabel.Size = divine and UDim2.new(1, -382, 0, 24) or UDim2.new(1, -232, 0, 24)
 			rail.Position = UDim2.fromOffset(12, topBottom + 8)
 			sprintButton.Position = UDim2.new(1, -144, 1, -170)
 			actionButton.Position = UDim2.new(1, -144, 1, -226)
+			stats.Position = UDim2.new(0.5, 0, 1, -70)
+			stats.AnchorPoint = Vector2.new(0.5, 1)
 		end
 		panelCard.Size = narrow and UDim2.new(0.94, 0, 0.9, 0) or UDim2.new(0.92, 0, 0.88, 0)
 		-- Toast / cargo / stats stack upward from the bottom edge, clear of
 		-- the rail on the left and the action buttons on the right.
-		toastFrame.Position = UDim2.new(0.5, 0, 1, -182)
-		toastFrame.Size = UDim2.new(1, -32, 0, 120)
+		toastFrame.Position = UDim2.new(0.5, 0, 1, compact and -110 or -182)
+		toastFrame.Size = UDim2.new(1, -32, 0, compact and 72 or 120)
+		cargoFrame.Position = UDim2.new(0.5, 0, 1, compact and -104 or -140)
 	end
 	HUD.layout = layout
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)

@@ -17,6 +17,14 @@ Roblox API services are unavailable, so ProfileStore automatically runs in
 mock mode (in-memory saves for the server session); in a published place with
 API access enabled it saves to DataStores with session locking.
 
+## World art direction
+
+The hub and wilderness use a saturated "candy-toy" palette (bright grass,
+cream cobble, orange fences, golden trim, clear sky) built entirely from Roblox
+parts and recoloured terrain materials: fenced egg paddocks, display eggs on
+pedestals, candy trees, flower beds and bunting frame the plaza and the kingdom
+road. See `docs/REFERENCE_ANALYSIS.md` for the reference breakdown.
+
 ## Visual effects
 
 All effects are procedural, built from Roblox parts, Beams and built-in particle
