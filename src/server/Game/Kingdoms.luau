@@ -18,6 +18,7 @@ local Net = require(Shared.Net)
 
 local Build = require(script.Parent.Parent.World.Build)
 local Runtime = require(script.Parent.Runtime)
+local Profiles = require(script.Parent.Parent.Data.Profiles)
 
 local Kingdoms = {}
 
@@ -42,6 +43,8 @@ Kingdoms.profileProvider = nil :: any
 Kingdoms.onHatch = nil :: any
 
 local GROUND = 12.4 -- center terrace top
+-- Per-player timestamp of the last treadmill stats broadcast (throttled).
+local statsSentAt: { [number]: number } = {}
 
 local function plotCenter(id: number): Vector3
 	local cfg = Config.KINGDOM_PLOTS[id]
@@ -322,6 +325,27 @@ function Kingdoms.init()
 	end
 end
 
+-- Re-attach a returning owner's persisted kingdom to its plot on this server.
+-- Without this a rejoining ruler's plot shows as unclaimed and could be taken
+-- by another player.
+function Kingdoms.restore(player: Player)
+	local profile = Runtime.profile(player.UserId)
+	if not profile or not profile.kingdom then return end
+	local plot = Kingdoms.plots[profile.kingdom.plotId]
+	if not plot then return end
+	if plot.ownerUserId and plot.ownerUserId ~= player.UserId then
+		warn("[Kingdoms] plot " .. plot.id .. " is held by " .. tostring(plot.ownerUserId) .. "; cannot restore for " .. player.UserId)
+		return
+	end
+	plot.ownerUserId = player.UserId
+	plot.name = profile.kingdom.name
+	plot.tier = profile.kingdom.tier
+	plot.treadmillTier = profile.kingdom.treadmillTier
+	local ok, err = pcall(Kingdoms.rebuild, plot.id)
+	if not ok then warn("[Kingdoms] restore rebuild failed: " .. tostring(err)) end
+	Kingdoms.broadcastPlot(plot.id)
+end
+
 function Kingdoms.claim(player: Player, plotId: number): boolean
 	local profile = Runtime.profile(player.UserId)
 	if not profile then return false end
@@ -348,6 +372,7 @@ function Kingdoms.claim(player: Player, plotId: number): boolean
 		treadmillTier = 1,
 		purchased = {},
 	}
+	Profiles.markDirty(player.UserId)
 	Kingdoms.rebuild(plotId)
 	Kingdoms.broadcastPlot(plotId)
 	Net.send(player, Net.EV.TOAST, { text = "Kingdom claimed! Your court rises.", kind = "good" })
@@ -376,6 +401,7 @@ function Kingdoms.upgrade(player: Player): boolean
 	local profile = Runtime.profile(player.UserId)
 	if not profile or not profile.kingdom then return false end
 	local plot = Kingdoms.plots[profile.kingdom.plotId]
+	if not plot or plot.ownerUserId ~= player.UserId then return false end
 	local nextTier = Upgrades.kingdomNext(plot.tier)
 	if not nextTier then
 		Net.send(player, Net.EV.TOAST, { text = "Your kingdom is already eternal.", kind = "bad" })
@@ -388,6 +414,7 @@ function Kingdoms.upgrade(player: Player): boolean
 	plot.tier += 1
 	plot.name = profile.kingdom.name
 	profile.kingdom.tier = plot.tier
+	Profiles.markDirty(player.UserId)
 	Kingdoms.rebuild(plot.id)
 	Kingdoms.broadcastPlot(plot.id)
 	Net.send(player, Net.EV.KINGDOM, { kingdom = profile.kingdom, tier = plot.tier })
@@ -399,6 +426,7 @@ function Kingdoms.buyTreadmill(player: Player): boolean
 	local profile = Runtime.profile(player.UserId)
 	if not profile or not profile.kingdom then return false end
 	local plot = Kingdoms.plots[profile.kingdom.plotId]
+	if not plot or plot.ownerUserId ~= player.UserId then return false end
 	local next = Upgrades.treadmill(plot.treadmillTier + 1)
 	if not next then return false end
 	if not Runtime.spend(player.UserId, next.cost - (Upgrades.treadmill(plot.treadmillTier).cost or 0)) then
@@ -407,6 +435,7 @@ function Kingdoms.buyTreadmill(player: Player): boolean
 	end
 	plot.treadmillTier += 1
 	profile.kingdom.treadmillTier = plot.treadmillTier
+	Profiles.markDirty(player.UserId)
 	Kingdoms.rebuild(plot.id)
 	Net.send(player, Net.EV.KINGDOM, { kingdom = profile.kingdom, tier = plot.tier })
 	Net.send(player, Net.EV.TOAST, { text = "Treadmill upgraded: " .. next.name, kind = "good" })
@@ -420,9 +449,11 @@ function Kingdoms.toggleTraining(player: Player)
 		return
 	end
 	local plot = Kingdoms.plots[profile.kingdom.plotId]
+	if not plot or plot.ownerUserId ~= player.UserId then return end
 	if plot.trainers[player.UserId] then
 		plot.trainers[player.UserId] = nil
 		player:SetAttribute("TreadmillSpeed", 0)
+		Profiles.markDirty(player.UserId)
 		Net.send(player, Net.EV.TOAST, { text = "Training paused.", kind = "info" })
 	else
 		plot.trainers[player.UserId] = os.clock()
@@ -435,6 +466,7 @@ function Kingdoms.startTraining(player: Player): boolean
 	local profile = Runtime.profile(player.UserId)
 	if not profile or not profile.kingdom then return false end
 	local plot = Kingdoms.plots[profile.kingdom.plotId]
+	if not plot or plot.ownerUserId ~= player.UserId then return false end
 	if plot.trainers[player.UserId] then return true end
 	plot.trainers[player.UserId] = os.clock()
 	player:SetAttribute("TreadmillSpeed", 6)
@@ -442,9 +474,11 @@ function Kingdoms.startTraining(player: Player): boolean
 end
 
 function Kingdoms.stopTraining(player: Player)
+	statsSentAt[player.UserId] = nil
 	local profile = Runtime.profile(player.UserId)
 	if not profile or not profile.kingdom then return end
 	local plot = Kingdoms.plots[profile.kingdom.plotId]
+	if not plot then return end
 	plot.trainers[player.UserId] = nil
 	player:SetAttribute("TreadmillSpeed", 0)
 end
@@ -489,25 +523,34 @@ function Kingdoms.trainTick(dt: number)
 				profile.speedPoints += gain
 				profile.strengthPoints += gain * 0.7
 				local need = Config.TRAIN_POINTS_PER_LEVEL
+				local leveled = false
 				while profile.speedPoints >= need and profile.speedLevel < Config.MAX_STAT_LEVEL do
 					profile.speedPoints -= need
 					profile.speedLevel += 1
+					leveled = true
 				end
 				while profile.strengthPoints >= need and profile.strengthLevel < Config.MAX_STAT_LEVEL do
 					profile.strengthPoints -= need
 					profile.strengthLevel += 1
+					leveled = true
 				end
+				if leveled then Profiles.markDirty(userId) end
 				local humanoid = char and char:FindFirstChildOfClass("Humanoid")
 				if humanoid then
 					humanoid.WalkSpeed = Config.WALK_SPEED + profile.speedLevel * Config.SPEED_PER_LEVEL
 				end
-				Net.send(player, Net.EV.STATS, {
-					speedLevel = profile.speedLevel,
-					strengthLevel = profile.strengthLevel,
-					speedPoints = math.floor(profile.speedPoints),
-					strengthPoints = math.floor(profile.strengthPoints),
-					need = need,
-				})
+				-- Progress is broadcast at 5 Hz instead of every Heartbeat.
+				local clock = os.clock()
+				if clock - (statsSentAt[userId] or 0) >= 0.2 then
+					statsSentAt[userId] = clock
+					Net.send(player, Net.EV.STATS, {
+						speedLevel = profile.speedLevel,
+						strengthLevel = profile.strengthLevel,
+						speedPoints = math.floor(profile.speedPoints),
+						strengthPoints = math.floor(profile.strengthPoints),
+						need = need,
+					})
+				end
 			end
 		end
 	end

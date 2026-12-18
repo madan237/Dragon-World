@@ -52,11 +52,14 @@ local function startLines()
 		local f = Instance.new("Frame")
 		f.AnchorPoint = Vector2.new(0, 0.5)
 		f.Size = UDim2.fromOffset(60 + math.random() * 90, 2)
-		f.Position = UDim2.fromScale(math.random(), 0.18 + math.random() * 0.64)
+		-- Seed the offset X (the driver moves Position.X.Offset); a scale-based
+		-- seed reads back as Offset 0 and collapses every line to the left edge.
+		local yScale = 0.18 + math.random() * 0.64
+		f.Position = UDim2.new(0, math.random() * w, yScale, 0)
 		f.BackgroundColor3 = Color3.fromRGB(210, 245, 255)
 		f.BackgroundTransparency = 0.35 + math.random() * 0.3
 		f.BorderSizePixel = 0
-		f:SetAttribute("yScale", f.Position.Y.Scale)
+		f:SetAttribute("yScale", yScale)
 		f.Parent = gui
 		table.insert(lines, f)
 	end
@@ -151,6 +154,20 @@ end
 
 -- Attribute wiring ---------------------------------------------------------
 
+local function resetPace()
+	local char = localPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not hum then return end
+	-- paceConn is disconnected when the treadmill stops, so undo its SpeedScale
+	-- boost here or the run/walk tracks stay sped up forever.
+	for _, track in hum:GetPlayingAnimationTracks() do
+		local n = string.lower(track.Animation.Name)
+		if string.find(n, "run") or string.find(n, "walk") or string.find(n, "sprint") then
+			track.SpeedScale = 1
+		end
+	end
+end
+
 local function update()
 	local on = speed > 0
 	if on then
@@ -162,10 +179,15 @@ local function update()
 	if not on and paceConn then
 		paceConn:Disconnect()
 		paceConn = nil
+		resetPace()
 	end
 end
 
+local started = false
+
 function TreadmillVFX.start()
+	if started then return end
+	started = true
 	local function read()
 		local v = localPlayer:GetAttribute("TreadmillSpeed")
 		local nextSpeed = (typeof(v) == "number") and v or 0

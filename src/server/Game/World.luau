@@ -65,6 +65,7 @@ World.divineEggs = {} :: { any }
 World.divineOpen = false
 World.divineWindow = { opensAt = 0, closesAt = 0, index = 0 }
 World.playerEntries = {} :: { [number]: number }
+World.cooldowns = {} :: { [number]: { [string]: number } }
 
 local NESTS_PER_REGION = 4
 local TICK = Config.GUARDIAN_TICK
@@ -336,8 +337,6 @@ function World.nestPosition(regionId: number, slot: number): Vector3
 	return Vector3.new(x, y, z)
 end
 
-local eggVisual = {}
-
 local function buildEggVisual(parent: Instance, speciesId: string): Model
 	local design = Eggs.design(speciesId)
 	local model = Instance.new("Model")
@@ -347,7 +346,6 @@ local function buildEggVisual(parent: Instance, speciesId: string): Model
 	local w = h * 0.72
 	local body = Build.ball(model, CFrame.new(0, h * 0.5, 0), Vector3.new(w, h, w), design.shellColor, Enum.Material.SmoothPlastic)
 	body.Name = "Shell"
-	eggVisual[design.speciesId] = body
 	for i = 1, design.bandCount do
 		local y = h * (i / (design.bandCount + 1))
 		local band = Build.part({
@@ -805,7 +803,9 @@ function World.updateCarriers(dt: number)
 			local region = Regions.atZ(root.Position.Z)
 			if root.Position.Z < region.safeZ and root.Position.Z > region.zStart - 2 then
 				World.secureEgg(player)
-			elseif root.Position.Z < 0 then
+			elseif root.Position.Z < 0 and root.Position.Z > -40 then
+				-- Only the wilderness gate counts as an escape; teleports deep
+				-- into the hub (spawn, arena return) must not secure an egg.
 				World.secureEgg(player)
 			end
 		end
@@ -828,6 +828,12 @@ function World.start()
 			World.tick()
 		end
 	end)
+end
+
+-- Clear per-player state when a player leaves the server.
+function World.releasePlayer(userId: number)
+	World.cooldowns[userId] = nil
+	World.playerEntries[userId] = nil
 end
 
 return World

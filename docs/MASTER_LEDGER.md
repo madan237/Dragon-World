@@ -112,6 +112,8 @@ Legend of evidence
 | 10.2 | Registry, eggs, guardian FSM, ownership, training, economy, kingdoms, hatchery, inventory, combat, conquest, Divine, persistence, networking, UI | DONE | Modules listed in docs/ARCHITECTURE.md |
 | 10.3 | Server authority, validation, versioned saves, transaction safety, disconnect handling | DONE | Net validation/rate limit; Profiles sanitize/version/session lock; drop on leave |
 | 10.10 | Optimized streaming/AI/physics | DONE | StreamingEnabled; guardian tick at 10 Hz; terrain write <1s/region |
+| 10.11 | Server-authority audit | DONE | Closed two critical egg-smuggling exploits (RETURN_HUB while carrying; respawn/teleport auto-secure), arena leave-forfeit gold farm, conquest self-challenge/duplicate battle, kingdom re-attach on rejoin, markDirty coverage, Divine egg deletion on respawn, 5 Hz STATS throttle, pcall-guarded server loops, per-player heavy-request throttle, leave cleanup, uid dedupe in sanitize |
+| 10.12 | Client audit | DONE | Panel rebuild decoupled from COINS/STATS ticks (scroll/rename no longer reset), readable onboarding hints, toast cap 3, battle bar sizing guards, nil-guards on partial egg payloads, rig posed at build time (no origin clump), stale hatch bloom cleanup, speed-line X seeding + pace reset, double-start guard |
 
 Omitted numbering rows are intentionally skipped.
 

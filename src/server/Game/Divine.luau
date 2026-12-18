@@ -27,6 +27,7 @@ Divine.closesAt = 0
 Divine.opensAt = 0
 Divine.eggs = {} :: { any }
 Divine.entries = {} :: { [number]: number }
+Divine.inside = {} :: { [number]: boolean }
 Divine.carried = {} :: { [number]: any }
 Divine.guardian = nil :: any
 Divine.folder = nil :: Folder?
@@ -255,9 +256,18 @@ function Divine.tick()
 		local player = Players:GetPlayerByUserId(userId)
 		local char = player and player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if not player or not root then
+		if not player then
+			-- Carrier disconnected: put the egg back on its pedestal.
 			Divine.carried[userId] = nil
-		else
+			egg.taken = false
+			egg.carrier = nil
+			if egg.model then
+				egg.model:PivotTo(CFrame.new(egg.spot + Vector3.new(0, 5, 0)))
+				for _, d in egg.model:GetDescendants() do
+					if d:IsA("ProximityPrompt") then d.Enabled = true end
+				end
+			end
+		elseif root then
 			egg.model:PivotTo(root.CFrame * CFrame.new(0, 4, -3))
 			if g.target == userId then
 				local delta = root.Position - g.root.Position

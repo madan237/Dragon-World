@@ -148,6 +148,12 @@ end
 
 -- Temporary bloom + saturation boost, restored after HATCH_GLOW_SECONDS.
 local function glowFlash()
+	-- A second hatch inside the glow window must not stack a second bloom /
+	-- colour-correction pair on Lighting; the old fade-out chains tolerate the
+	-- early destroy because every step checks .Parent first.
+	for _, old in Lighting:GetChildren() do
+		if old.Name == "DK_HatchBloom" or old.Name == "DK_HatchColor" then old:Destroy() end
+	end
 	local bloom = Instance.new("BloomEffect")
 	bloom.Name = "DK_HatchBloom"
 	bloom.Intensity = 0

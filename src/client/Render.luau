@@ -67,6 +67,8 @@ local function hasExtra(plan, name: string): boolean
 	return table.find(plan.extras, name) ~= nil
 end
 
+local poseRig: (Rig, number, number) -> ()
+
 function Render.buildRig(root: BasePart, speciesId: string, scale: number, pursuing: boolean?): Rig?
 	local sp = Species.ById[speciesId]
 	if not sp then return nil end
@@ -187,6 +189,9 @@ function Render.buildRig(root: BasePart, speciesId: string, scale: number, pursu
 	end
 	rig.phase = (sp.globalIndex % 17) / 17 * math.pi * 2
 	Render.rigs[root] = rig
+	-- Parts are created at CFrame.identity (world origin); place the rig once
+	-- right now so it never flashes as a clump at (0,0,0) for a frame.
+	if root.Parent then poseRig(rig, os.clock(), 0) end
 	return rig
 end
 
@@ -198,7 +203,7 @@ function Render.remove(root: BasePart)
 	end
 end
 
-local function poseRig(rig: Rig, t: number, dt: number)
+poseRig = function(rig: Rig, t: number, dt: number)
 	local root = rig.root
 	if not root or not root.Parent then
 		Render.remove(root)

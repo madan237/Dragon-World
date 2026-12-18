@@ -58,7 +58,7 @@ local function burst(position: Vector3, color: Color3, count: number)
 end
 
 function Effects.onEvent(kind: string, payload: any)
-	if kind ~= Net.EV.FX then return end
+	if kind ~= Net.EV.FX or not payload then return end
 	local position = payload.position
 	if typeof(position) ~= "Vector3" then return end
 	if payload.kind == "egg_drop" then

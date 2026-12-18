@@ -85,6 +85,8 @@ local actionButtonLabel: TextLabel
 local guardianVignette: Frame
 
 local TOAST_COLORS = { good = GREEN, bad = RED, info = TEAL }
+local toastSeq = 0
+local hintToken = 0
 
 local function new(className: string, props: any, parent: Instance?): any
 	local inst = Instance.new(className)
@@ -427,9 +429,10 @@ function HUD.build()
 	challengeLabel = textLabel(challengeFrame, { Text = "", Size = UDim2.new(1, 0, 0, 40), TextWrapped = true, Font = Enum.Font.GothamBold, TextScaled = true })
 	local acceptRow = new("Frame", { Size = UDim2.new(1, 0, 0, 46), Position = UDim2.fromOffset(0, 54), BackgroundTransparency = 1 }, challengeFrame)
 	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), HorizontalAlignment = Enum.HorizontalAlignment.Center }, acceptRow)
-	local accept = new("TextButton", { Size = UDim2.fromOffset(140, 46), BackgroundColor3 = GREEN, Text = "ACCEPT", Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, acceptRow)
+	-- Half-width buttons so the pair always fits the 280px minimum card width.
+	local accept = new("TextButton", { Size = UDim2.new(0.5, -4, 0, 46), BackgroundColor3 = GREEN, Text = "ACCEPT", Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, acceptRow)
 	corner(10, accept)
-	local decline = new("TextButton", { Size = UDim2.fromOffset(140, 46), BackgroundColor3 = CARD2, Text = "DECLINE", Font = Enum.Font.GothamBlack, TextColor3 = TEXT, TextScaled = true }, acceptRow)
+	local decline = new("TextButton", { Size = UDim2.new(0.5, -4, 0, 46), BackgroundColor3 = CARD2, Text = "DECLINE", Font = Enum.Font.GothamBlack, TextColor3 = TEXT, TextScaled = true }, acceptRow)
 	corner(10, decline)
 	accept.MouseButton1Click:Connect(function()
 		if state.challenge then
@@ -534,7 +537,10 @@ function HUD.build()
 			rail.Size = UDim2.fromOffset(194, 112)
 			divineBanner.Position = UDim2.new(0.5, 0, 0, topBottom + 4)
 			divineBanner.Size = UDim2.fromOffset(300, 34)
-			hintLabel.Position = UDim2.fromOffset(16, topBottom + 4)
+			-- Keep the hint clear of the left rail and, while the Divine banner
+			-- is up, below it and short of the right-hand action button.
+			hintLabel.Position = UDim2.fromOffset(216, topBottom + 4 + (divine and 38 or 0))
+			hintLabel.Size = divine and UDim2.new(1, -382, 0, 24) or UDim2.new(1, -232, 0, 24)
 			rail.Position = UDim2.fromOffset(12, topBottom + 8)
 			sprintButton.Position = UDim2.new(1, -144, 1, -170)
 			actionButton.Position = UDim2.new(1, -144, 1, -226)
@@ -620,7 +626,7 @@ local function renderEggs()
 		textLabel(r, { Text = (egg.mutation and (egg.mutation .. " ") or "") .. sp.name, Size = tw, Position = UDim2.fromOffset(64, compact and 12 or 10), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
 		textLabel(r, { Text = sp.rarity .. "  ·  " .. egg.sizeClass .. "  ·  " .. egg.rarity, Size = UDim2.new(tw.X.Scale, tw.X.Offset, 0, 18), Position = UDim2.fromOffset(64, compact and 36 or 32), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rarityColor(egg.rarity), Font = Enum.Font.GothamMedium })
 		local status = egg.incubating and ("READY" ) or "HATCH"
-		if egg.incubating and egg.readyAt > os.time() then
+		if egg.incubating and egg.readyAt and egg.readyAt > os.time() then
 			status = Util.formatTime(egg.readyAt - os.time())
 		end
 		local btnRow = buttonStrip(r, rowH, totalW)
@@ -734,8 +740,8 @@ local function renderKingdom()
 		up.MouseButton1Click:Connect(function() request(Net.REQ.UPGRADE_KINGDOM, {}) end)
 	end
 	local compact = isCompact()
-	local treadmill = Upgrades.treadmill(k.treadmillTier)
-	local nextTread = Upgrades.treadmill(k.treadmillTier + 1)
+	local treadmill = Upgrades.treadmill(k.treadmillTier or 1)
+	local nextTread = Upgrades.treadmill((k.treadmillTier or 1) + 1)
 	local r2 = row(panelBody, compact and 78 or 108)
 	local tw = compact and UDim2.new(1, -180, 0, 22) or UDim2.new(1, -20, 0, 22)
 	textLabel(r2, { Text = "TREADMILL  ·  " .. treadmill.name, Size = tw, Position = UDim2.fromOffset(10, 8), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
@@ -774,7 +780,7 @@ local function renderPowers()
 		local r = row(panelBody, isCompact() and 84 or 96)
 		r.LayoutOrder = i
 		textLabel(r, { Text = power.name .. "  ·  " .. power.element, Size = UDim2.new(1, -110, 0, 22), Position = UDim2.fromOffset(10, 8), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold, TextColor3 = have and TEXT or MUTED })
-		textLabel(r, { Text = have and power.description or ("Collect a " .. power.element .. " dragon to awaken this power."), Size = UDim2.new(1, -110, 0, 46), Position = UDim2.fromOffset(10, 30), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = have and MUTED or CARD2, Font = Enum.Font.GothamMedium, TextWrapped = true, TextScaled = false, TextSize = 13 })
+		textLabel(r, { Text = have and power.description or ("Collect a " .. power.element .. " dragon to awaken this power."), Size = UDim2.new(1, -110, 0, 46), Position = UDim2.fromOffset(10, 30), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = have and MUTED or Color3.fromRGB(126, 120, 144), Font = Enum.Font.GothamMedium, TextWrapped = true, TextScaled = false, TextSize = 13 })
 		if have then
 			local readyAt = state.powerReady[power.id] or 0
 			local use = new("TextButton", { Size = UDim2.fromOffset(84, 44), Position = UDim2.new(1, -10, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = GREEN, Text = "USE", Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, r)
@@ -826,6 +832,7 @@ function HUD.open(kind: string)
 	state.panel = kind
 	overlay.Visible = true
 	panelTitle.Text = string.upper(kind)
+	panelBody.CanvasPosition = Vector2.zero
 	renderPanel()
 end
 
@@ -852,7 +859,10 @@ function HUD.refreshAll()
 	local st = (p.strengthPoints or 0) / need
 	speedBar.Size = UDim2.fromScale(math.clamp(sp, 0, 1), 1)
 	strengthBar.Size = UDim2.fromScale(math.clamp(st, 0, 1), 1)
-	if state.panel then renderPanel() end
+	-- Panels are NOT rebuilt here: coins/stat events arrive every second while
+	-- training, and a rebuild would reset scroll, drop an in-progress tap and
+	-- steal focus from the kingdom rename box. Panels refresh from the events
+	-- that actually change their data (see HUD.onEvent / HUD.snapshot).
 end
 
 function HUD.toast(message: string, kind: string?)
@@ -864,7 +874,19 @@ function HUD.toast(message: string, kind: string?)
 	-- Landscape: keep toasts in the clear centre column between the left rail
 	-- and the right-hand action buttons.
 	local holderW = (w > h) and math.clamp(w - 420, 180, 420) or math.clamp(w - 32, 180, 420)
-	local holder = new("Frame", { Size = UDim2.fromOffset(holderW, 34), BackgroundColor3 = CARD, BackgroundTransparency = 0.15 }, toastFrame)
+	-- Keep the feed short: at most three toasts, oldest first out, so a burst of
+	-- events cannot grow the stack up over the rail on short landscape screens.
+	local shown = 0
+	local oldest: GuiObject? = nil
+	for _, child in toastFrame:GetChildren() do
+		if child:IsA("GuiObject") then
+			shown += 1
+			if not oldest or child.LayoutOrder < oldest.LayoutOrder then oldest = child end
+		end
+	end
+	if shown >= 3 and oldest then oldest:Destroy() end
+	toastSeq += 1
+	local holder = new("Frame", { Size = UDim2.fromOffset(holderW, 34), BackgroundColor3 = CARD, BackgroundTransparency = 0.15, LayoutOrder = toastSeq }, toastFrame)
 	corner(17, holder)
 	stroke(TOAST_COLORS[kind or "info"] or TEAL, 1.5, 0.2, holder)
 	local label = textLabel(holder, { Text = message, Size = UDim2.new(1, -20, 1, 0), Position = UDim2.fromOffset(10, 0), Font = Enum.Font.GothamMedium, TextScaled = true })
@@ -880,9 +902,16 @@ function HUD.toast(message: string, kind: string?)
 end
 
 function HUD.hint(message: string)
+	hintToken += 1
+	local token = hintToken
 	hintLabel.Text = message
 	hintLabel.TextTransparency = 0
-	TweenService:Create(hintLabel, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()
+	-- Hold long enough to read, then fade. Only the newest hint fades itself.
+	task.delay(5, function()
+		if token == hintToken then
+			TweenService:Create(hintLabel, TweenInfo.new(0.6), { TextTransparency = 1 }):Play()
+		end
+	end)
 end
 
 function HUD.reward(coins: number, message: string)
@@ -921,12 +950,16 @@ function HUD.battle(payload: any)
 	if not payload then return end
 	local sides = payload.sides or {}
 	local names = {}
+	-- AbsoluteSize can still be 0 on the first battle frame; fall back to the
+	-- frame's own size rule (1,-32 inside root, clamped by its UISizeConstraint).
+	local frameW = battleFrame.AbsoluteSize.X
+	if frameW <= 0 then frameW = math.clamp(root.AbsoluteSize.X - 32, 280, 560) end
 	for i, side in sides do
 		local team = side.team or {}
 		local totalHp, maxHp = 0, 0
-		for _, f in team do totalHp += math.max(0, f.hp); maxHp += f.maxHp end
+		for _, f in team do totalHp += math.max(0, f.hp or 0); maxHp += f.maxHp or 0 end
 		local frac = maxHp > 0 and totalHp / maxHp or 0
-		local barW = (battleFrame.AbsoluteSize.X - 30) / math.max(1, #sides)
+		local barW = (frameW - 30) / math.max(1, #sides)
 		local x = 10 + (i - 1) * (barW + 10)
 		local label = textLabel(battleFrame, { Text = (i == 1 and "YOU" or "FOE") .. "  " .. math.floor(totalHp) .. "/" .. math.floor(maxHp), Size = UDim2.fromOffset(barW, 18), Position = UDim2.fromOffset(x, 4), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
 		label.TextScaled = true
@@ -983,6 +1016,8 @@ function HUD.snapshot(payload: any)
 	if payload.inventory then state.inventory = payload.inventory end
 	if payload.powers then state.powers = payload.powers end
 	HUD.refreshAll()
+	-- Snapshots carry team/displayed/powers, so an open panel must re-read them.
+	if state.panel then renderPanel() end
 end
 
 function HUD.onEvent(kind: string, payload: any)
@@ -1007,7 +1042,9 @@ function HUD.onEvent(kind: string, payload: any)
 			Sfx.play("wobble")
 			HUD.setCargo(nil)
 			HUD.hint("Egg secured. Hatch it in your kingdom.")
-			request(Net.REQ.HATCH, { uid = payload.egg.uid })
+			if payload.egg and payload.egg.uid then
+				request(Net.REQ.HATCH, { uid = payload.egg.uid })
+			end
 		elseif payload.action == "added" then
 			table.insert(state.inventory.eggs, payload.egg)
 		elseif payload.action == "incubating" then
@@ -1019,7 +1056,10 @@ function HUD.onEvent(kind: string, payload: any)
 		elseif payload.action == "removed" then
 			for i, egg in state.inventory.eggs do if egg.uid == payload.uid then table.remove(state.inventory.eggs, i) break end end
 		end
-		if payload.egg and payload.egg.uid then
+		-- Only merge an event egg into the inventory when it is a whole egg
+		-- record; "incubating"/"ready" payloads are partial patches (uid only or
+		-- uid+readyAt) and would crash renderEggs via Species.get(nil).
+		if payload.egg and payload.egg.uid and payload.egg.speciesId then
 			local found = false
 			for _, egg in state.inventory.eggs do if egg.uid == payload.egg.uid then found = true end end
 			if not found and payload.action ~= "secured" then table.insert(state.inventory.eggs, payload.egg) end
@@ -1083,7 +1123,7 @@ function HUD.onEvent(kind: string, payload: any)
 			HUD.toast("Challenge expired.", "info")
 		end
 	elseif kind == Net.EV.HINT then
-		if payload.panel then HUD.open(payload.panel) end
+		if payload and payload.panel then HUD.open(payload.panel) end
 	elseif kind == Net.EV.FX then
 		-- Effects are handled by the Effects module.
 	end

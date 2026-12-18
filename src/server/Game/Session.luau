@@ -26,8 +26,19 @@ Session.lastRequest = {} :: { [number]: number }
 Session.hubHook = nil
 Session.sprint = {} :: { [number]: boolean }
 Session.stamina = {} :: { [number]: number }
+-- Per-player timestamp for requests that rebuild a whole kingdom model.
+Session.heavyAt = {} :: { [number]: number }
+
+local HEAVY_REQUESTS: { [string]: boolean } = {
+	[Net.REQ.RENAME_KINGDOM] = true,
+	[Net.REQ.DISPLAY_DRAGON] = true,
+	[Net.REQ.DISPLAY_TOGGLE] = true,
+}
 
 local function setCharacter(player: Player, char: Model)
+	-- A fresh character means a respawn: any egg in hand is lost, otherwise a
+	-- reset would teleport the carrier into the hub and secure the egg for free.
+	World.dropEgg(player, "respawn")
 	local profile = Runtime.profile(player.UserId)
 	local humanoid = char:WaitForChild("Humanoid", 10) :: Humanoid?
 	if humanoid then
@@ -47,6 +58,9 @@ local function route(player: Player, kind: string, data: any)
 	local userId = player.UserId
 	local profile = Runtime.profile(userId)
 	if not profile then return end
+	-- Requests may arrive with no payload or a non-table payload; normalise so
+	-- the per-kind field reads below never index nil.
+	if type(data) ~= "table" then data = {} end
 	if kind == Net.REQ.STEAL then
 		World.steal(player, data and data.nestId or "")
 	elseif kind == Net.REQ.HATCH then
@@ -80,8 +94,11 @@ local function route(player: Player, kind: string, data: any)
 	elseif kind == Net.REQ.UPGRADE_KINGDOM then
 		Kingdoms.upgrade(player)
 	elseif kind == Net.REQ.ENTER_ARENA then
+		-- Teleporting into the Colosseum must not smuggle a wilderness egg.
+		if World.carried[userId] then World.dropEgg(player, "left") end
 		Arena.modesign(player)
 	elseif kind == Net.REQ.LEAVE_ARENA then
+		if World.carried[userId] then World.dropEgg(player, "left") end
 		Arena.leave(player)
 	elseif kind == Net.REQ.BATTLE_ABILITY then
 		Arena.ability(player, data.powerId)
@@ -92,17 +109,29 @@ local function route(player: Player, kind: string, data: any)
 	elseif kind == Net.REQ.POWER_USE then
 		World.usePower(player, data.powerId)
 	elseif kind == Net.REQ.ENTER_DIVINE then
+		if World.carried[userId] then World.dropEgg(player, "left") end
 		Divine.enter(player)
 	elseif kind == Net.REQ.RETURN_HUB then
-		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if root then root.CFrame = CFrame.new(Config.SPAWN + Vector3.new(0, 4, 0)) end
+		-- Returning to the hub is a teleport; while carrying an egg it would
+		-- hand the carrier a free escape from the guardian chase.
+		if World.carried[userId] or Arena.playerBattle[userId] then
+			Runtime.toast(player, "Finish your escape first.", "bad")
+		else
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root then root.CFrame = CFrame.new(Config.SPAWN + Vector3.new(0, 4, 0)) end
+		end
 	elseif kind == Net.REQ.SHOP_BUY then
 		Session.shopBuy(player, data.itemId)
 	elseif kind == Net.REQ.RENAME_KINGDOM then
 		if profile.kingdom and type(data.name) == "string" and #data.name > 0 and #data.name <= 24 then
 			profile.kingdom.name = data.name
+			Profiles.markDirty(userId)
 			local plot = Kingdoms.plots[profile.kingdom.plotId]
-			if plot then plot.name = data.name; Kingdoms.rebuild(plot.id); Kingdoms.broadcastPlot(plot.id) end
+			if plot and plot.ownerUserId == userId then
+				plot.name = data.name
+				Kingdoms.rebuild(plot.id)
+				Kingdoms.broadcastPlot(plot.id)
+			end
 			Net.send(player, Net.EV.KINGDOM, { kingdom = profile.kingdom, tier = profile.kingdom.tier })
 		end
 	elseif kind == Net.REQ.DISPLAY_TOGGLE then
@@ -117,7 +146,16 @@ function Session.shopBuy(player: Player, itemId: string)
 	local Upgrades = require(Shared.Upgrades)
 	local item = Upgrades.ShopById[itemId]
 	if not profile or not item then return end
-	if itemId == "egg_basket" and #profile.eggs < Config.EGG_MAX_INVENTORY + 4 then
+	-- Kingdom decorations need a plot to be placed on.
+	if item.category == "Kingdom" and not profile.kingdom then
+		Runtime.toast(player, "Claim a kingdom first.", "bad")
+		return
+	end
+	if itemId == "egg_basket" then
+		if #profile.eggs >= Config.EGG_MAX_INVENTORY + 4 then
+			Runtime.toast(player, "Egg storage is already at its limit.", "bad")
+			return
+		end
 		if Runtime.spend(player.UserId, item.cost) then
 			Runtime.toast(player, "Woven basket purchased (+4 egg slots).", "good")
 		end
@@ -150,6 +188,8 @@ function Session.start()
 			task.defer(setCharacter, player, player.Character)
 		end
 		player.CharacterAdded:Connect(function(char) setCharacter(player, char) end)
+		player.CharacterRemoving:Connect(function() World.dropEgg(player, "respawn") end)
+		Kingdoms.restore(player)
 		Net.send(player, Net.EV.SNAPSHOT, {
 			profile = Profiles.summary(profile),
 			inventory = Inventory.summary(profile),
@@ -164,6 +204,8 @@ function Session.start()
 			Profiles.load(player)
 			local profile = Profiles.get(player) :: any
 			player.CharacterAdded:Connect(function(char) setCharacter(player, char) end)
+			player.CharacterRemoving:Connect(function() World.dropEgg(player, "respawn") end)
+			Kingdoms.restore(player)
 			if player.Character then setCharacter(player, player.Character) end
 			Net.send(player, Net.EV.SNAPSHOT, {
 				profile = Profiles.summary(profile),
@@ -176,31 +218,40 @@ function Session.start()
 	Players.PlayerRemoving:Connect(function(player)
 		World.dropEgg(player, "left")
 		Kingdoms.stopTraining(player)
+		Session.lastRequest[player.UserId] = nil
+		Session.heavyAt[player.UserId] = nil
+		Session.sprint[player.UserId] = nil
+		Session.stamina[player.UserId] = nil
+		World.releasePlayer(player.UserId)
+		Arena.releasePlayer(player.UserId)
 		Profiles.release(player)
 	end)
 	task.spawn(function()
 		while true do
 			local dt = task.wait(0.1)
-			for _, player in Players:GetPlayers() do
-				local profile = Runtime.profile(player.UserId)
-				local char = player.Character
-				local humanoid = char and char:FindFirstChildOfClass("Humanoid")
-				if profile and humanoid then
-					local carrying = World.carried[player.UserId]
-					local mult = carrying and carrying.carryMultiplier or 1
-					local base = Runtime.speed(profile) * mult
-					local stamina = Session.stamina[player.UserId] or Config.STAMINA_MAX
-					local sprinting = Session.sprint[player.UserId] == true and stamina > 1
-					if sprinting then
-						stamina = math.max(0, stamina - Config.SPRINT_STAMINA_DRAIN * dt)
-					else
-						stamina = math.min(Config.STAMINA_MAX, stamina + Config.SPRINT_STAMINA_REGEN * dt)
+			local ok, err = pcall(function()
+				for _, player in Players:GetPlayers() do
+					local profile = Runtime.profile(player.UserId)
+					local char = player.Character
+					local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+					if profile and humanoid then
+						local carrying = World.carried[player.UserId]
+						local mult = carrying and carrying.carryMultiplier or 1
+						local base = Runtime.speed(profile) * mult
+						local stamina = Session.stamina[player.UserId] or Config.STAMINA_MAX
+						local sprinting = Session.sprint[player.UserId] == true and stamina > 1
+						if sprinting then
+							stamina = math.max(0, stamina - Config.SPRINT_STAMINA_DRAIN * dt)
+						else
+							stamina = math.min(Config.STAMINA_MAX, stamina + Config.SPRINT_STAMINA_REGEN * dt)
+						end
+						Session.stamina[player.UserId] = stamina
+						local speed = sprinting and math.max(base, Config.SPRINT_SPEED * mult) or base
+						humanoid.WalkSpeed = speed
 					end
-					Session.stamina[player.UserId] = stamina
-					local speed = sprinting and math.max(base, Config.SPRINT_SPEED * mult) or base
-					humanoid.WalkSpeed = speed
 				end
-			end
+			end)
+			if not ok then warn("[Speed] " .. tostring(err)) end
 		end
 	end)
 	local event = Net.event()
@@ -210,8 +261,16 @@ function Session.start()
 		local last = Session.lastRequest[player.UserId] or 0
 		if t - last < 0.06 then return end
 		Session.lastRequest[player.UserId] = t
-		local ok, err = pcall(route, player, tostring(payload.kind), payload.data)
-		if not ok then warn("[Request] " .. tostring(payload.kind) .. ": " .. tostring(err)) end
+		local requestKind = tostring(payload.kind)
+		-- Rebuild-heavy requests are throttled harder: each one destroys and
+		-- rebuilds an entire kingdom model.
+		if HEAVY_REQUESTS[requestKind] then
+			local heavy = Session.heavyAt[player.UserId] or 0
+			if t - heavy < 0.5 then return end
+			Session.heavyAt[player.UserId] = t
+		end
+		local ok, err = pcall(route, player, requestKind, payload.data)
+		if not ok then warn("[Request] " .. requestKind .. ": " .. tostring(err)) end
 	end)
 end
 

@@ -43,6 +43,7 @@ export type Profile = {
 	lastSeen: number,
 	createdAt: number,
 	playtime: number,
+	incomeCarry: number?,
 }
 
 local store: DataStore? = nil
@@ -86,6 +87,7 @@ function Profiles.new(userId: number, name: string): Profile
 		lastSeen = os.time(),
 		createdAt = os.time(),
 		playtime = 0,
+		incomeCarry = 0,
 	}
 end
 
@@ -113,18 +115,27 @@ local function sanitize(raw: any, userId: number, name: string): Profile
 		end
 	end
 	-- Eggs and dragons are validated structurally; species ids are checked by
-	-- the inventory module at load time.
+	-- the inventory module at load time. Duplicate uids are dropped so a uid
+	-- always identifies exactly one item.
 	if type(raw.eggs) == "table" then
+		local seen = {}
 		for _, egg in raw.eggs do
-			if type(egg) == "table" and type(egg.uid) == "string" and type(egg.speciesId) == "string" then
-				if #p.eggs < Config.EGG_MAX_INVENTORY * 3 then p.eggs[#p.eggs + 1] = egg end
+			if type(egg) == "table" and type(egg.uid) == "string" and type(egg.speciesId) == "string" and not seen[egg.uid] then
+				if #p.eggs < Config.EGG_MAX_INVENTORY * 3 then
+					seen[egg.uid] = true
+					p.eggs[#p.eggs + 1] = egg
+				end
 			end
 		end
 	end
 	if type(raw.dragons) == "table" then
+		local seen = {}
 		for _, d in raw.dragons do
-			if type(d) == "table" and type(d.uid) == "string" and type(d.speciesId) == "string" then
-				if #p.dragons < Config.MAX_DRAGONS then p.dragons[#p.dragons + 1] = d end
+			if type(d) == "table" and type(d.uid) == "string" and type(d.speciesId) == "string" and not seen[d.uid] then
+				if #p.dragons < Config.MAX_DRAGONS then
+					seen[d.uid] = true
+					p.dragons[#p.dragons + 1] = d
+				end
 			end
 		end
 	end

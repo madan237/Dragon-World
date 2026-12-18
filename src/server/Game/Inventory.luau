@@ -214,10 +214,12 @@ end
 function Inventory.equipTeam(player: Player, uids: { string }): boolean
 	local profile = Runtime.profile(player.UserId)
 	if not profile then return false end
+	if type(uids) ~= "table" then return false end
 	local team = {}
-	for _, uid in uids do
+	for i = 1, math.min(#uids, 32) do
+		local uid = uids[i]
 		if #team >= Config.TEAM_SIZE then break end
-		local d = findDragon(profile, uid)
+		local d = type(uid) == "string" and findDragon(profile, uid) or nil
 		if d and not table.find(team, uid) then table.insert(team, uid) end
 	end
 	profile.team = team

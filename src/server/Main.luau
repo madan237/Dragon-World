@@ -53,46 +53,54 @@ function Main.start()
 		Kingdoms.trainTick(dt)
 	end)
 
-	-- Periodic systems.
+	-- Periodic systems. Each tick is guarded so one bad profile cannot kill
+	-- the loop for every player.
 	task.spawn(function()
 		while true do
 			task.wait(Config.INCOME_TICK)
-			Kingdoms.incomeTick()
+			local ok, err = pcall(Kingdoms.incomeTick)
+			if not ok then warn("[Income] " .. tostring(err)) end
 		end
 	end)
 	task.spawn(function()
 		while true do
 			task.wait(2)
-			Inventory.tick()
-			Arena.tick()
+			local ok, err = pcall(function()
+				Inventory.tick()
+				Arena.tick()
+			end)
+			if not ok then warn("[Tick] " .. tostring(err)) end
 		end
 	end)
 	task.spawn(function()
 		while true do
 			task.wait(1)
-			Divine.tick()
-			-- Lazy region streaming + atmosphere every second.
-			local atmosphereRegion = nil
-			local inWilderness = false
-			for _, player in Players:GetPlayers() do
-				local char = player.Character
-				local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-				if root then
-					World.ensureAround(root.Position)
-					if root.Position.Z > 0 then
-						inWilderness = true
-						local region = Regions.atZ(root.Position.Z)
-						if not atmosphereRegion or region.id > atmosphereRegion then
-							atmosphereRegion = region.id
+			local ok, err = pcall(function()
+				Divine.tick()
+				-- Lazy region streaming + atmosphere every second.
+				local atmosphereRegion = nil
+				local inWilderness = false
+				for _, player in Players:GetPlayers() do
+					local char = player.Character
+					local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+					if root then
+						World.ensureAround(root.Position)
+						if root.Position.Z > 0 then
+							inWilderness = true
+							local region = Regions.atZ(root.Position.Z)
+							if not atmosphereRegion or region.id > atmosphereRegion then
+								atmosphereRegion = region.id
+							end
 						end
 					end
 				end
-			end
-			if inWilderness and atmosphereRegion then
-				AtmosphereService.applyRegion(atmosphereRegion)
-			else
-				AtmosphereService.applyHub()
-			end
+				if inWilderness and atmosphereRegion then
+					AtmosphereService.applyRegion(atmosphereRegion)
+				else
+					AtmosphereService.applyHub()
+				end
+			end)
+			if not ok then warn("[WorldTick] " .. tostring(err)) end
 		end
 	end)
 	print("[DragonKingdom] world online: " .. Config.PROJECT .. " v" .. Config.VERSION)

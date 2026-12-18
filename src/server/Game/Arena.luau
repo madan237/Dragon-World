@@ -30,6 +30,7 @@ type Battle = {
 	finished: boolean,
 	winner: number?,
 	conquest: any?,
+	leavers: { [number]: boolean }?,
 }
 
 Arena.battles = {} :: { [string]: Battle }
@@ -345,7 +346,9 @@ function Arena.finish(battle: Battle)
 		if side.owner ~= 0 then
 			local player = Players:GetPlayerByUserId(side.owner)
 			Arena.playerBattle[side.owner] = nil
-			if player then
+			-- A player who walked out forfeits the bout reward.
+			local left = battle.leavers ~= nil and battle.leavers[side.owner] == true
+			if player and not left then
 				local won = battle.winner == side.owner
 				local reward = battle.kind == "practice" and Config.PRACTICE_REWARD or Config.PVP_REWARD
 				if not won then reward = math.floor(reward * 0.4) end
@@ -366,7 +369,15 @@ function Arena.leave(player: Player)
 		local battle = Arena.battles[battleId]
 		if battle then
 			battle.finished = true
-			battle.winner = 0
+			if battle.conquest then
+				-- Forfeit: the ruler who stays wins the conquest.
+				local c = battle.conquest
+				battle.winner = (player.UserId == c.challenger) and c.defender or c.challenger
+			else
+				battle.winner = 0
+			end
+			battle.leavers = battle.leavers or {}
+			battle.leavers[player.UserId] = true
 		end
 		Arena.playerBattle[player.UserId] = nil
 	end
@@ -384,6 +395,10 @@ function Arena.challenge(player: Player, targetUserId: number): boolean
 	local profile = Runtime.profile(player.UserId)
 	if not profile or not profile.kingdom then
 		Runtime.toast(player, "You need a kingdom to wage conquest.", "bad")
+		return false
+	end
+	if type(targetUserId) ~= "number" or targetUserId == player.UserId then
+		Runtime.toast(player, "Choose another ruler to challenge.", "bad")
 		return false
 	end
 	if os.clock() < (Arena.conquestCooldown[player.UserId] or 0) then
@@ -430,6 +445,10 @@ function Arena.respond(player: Player, id: string, accept: boolean): boolean
 	if not accept then
 		Net.send(challenger, Net.EV.CONQUEST, { action = "declined", id = id })
 		return true
+	end
+	if Arena.playerBattle[player.UserId] or Arena.playerBattle[challenger.UserId] then
+		Runtime.toast(player, "One of the rulers is already in a battle.", "bad")
+		return false
 	end
 	local profile = Runtime.profile(player.UserId)
 	local challengerProfile = Runtime.profile(challenger.UserId)
@@ -504,6 +523,14 @@ function Arena.tick()
 			if challenger then Net.send(challenger, Net.EV.CONQUEST, { action = "expired", id = id }) end
 		end
 	end
+end
+
+-- Clear per-player state when a player leaves the server.
+function Arena.releasePlayer(userId: number)
+	Arena.playerBattle[userId] = nil
+	Arena.conquestCooldown[userId] = nil
+	local queued = table.find(Arena.queue, userId)
+	if queued then table.remove(Arena.queue, queued) end
 end
 
 return Arena
