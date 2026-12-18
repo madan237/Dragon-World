@@ -114,6 +114,7 @@ Legend of evidence
 | 10.10 | Optimized streaming/AI/physics | DONE | StreamingEnabled; guardian tick at 10 Hz; terrain write <1s/region |
 | 10.11 | Server-authority audit | DONE | Closed two critical egg-smuggling exploits (RETURN_HUB while carrying; respawn/teleport auto-secure), arena leave-forfeit gold farm, conquest self-challenge/duplicate battle, kingdom re-attach on rejoin, markDirty coverage, Divine egg deletion on respawn, 5 Hz STATS throttle, pcall-guarded server loops, per-player heavy-request throttle, leave cleanup, uid dedupe in sanitize |
 | 10.12 | Client audit | DONE | Panel rebuild decoupled from COINS/STATS ticks (scroll/rename no longer reset), readable onboarding hints, toast cap 3, battle bar sizing guards, nil-guards on partial egg payloads, rig posed at build time (no origin clump), stale hatch bloom cleanup, speed-line X seeding + pace reset, double-start guard |
+| 10.13 | Open-source library survey | DONE | docs/research/OPEN_SOURCE_LIBRARIES.md — 30+ GitHub repos checked via API for stars/licence/activity (18 Dec 2026). Recommends ProfileStore (Apache-2.0) for session-locked saves before publishing, existing StyLua/selene + optional luau-lsp/lune for offline checks, optional Blink/ByteNet spike for networking, optional Ripple/Iris polish; skips ECS/reactive-UI/admin frameworks with reasons. Nothing added to the build; zero spend |
 
 Omitted numbering rows are intentionally skipped.
 
