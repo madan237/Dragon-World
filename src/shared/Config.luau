@@ -86,7 +86,7 @@ Config.START_COINS = 250
 Config.MAX_DRAGONS = 140
 Config.INCOME_TICK = 10
 Config.OFFLINE_INCOME_CAP = 8 * 3600
-Config.KINGDOM_CLAIM_COST = 1000
+Config.KINGDOM_CLAIM_COST = 0 -- starter compound is free; expansions cost gold
 Config.SELL_EGG_MULTIPLIER = 8
 Config.SELL_DRAGON_MULTIPLIER = 30
 

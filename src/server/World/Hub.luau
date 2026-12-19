@@ -922,7 +922,7 @@ local function buildSpawn(root: Instance)
 	local questPos = pos + Vector3.new(-12.5, 4.0, -34)
 	local questCf = CFrame.lookAt(questPos, Vector3.new(pos.X - 2, questPos.Y, pos.Z - 10))
 	box(f, questCf * CFrame.new(0, 0, 0.25), Vector3.new(12.6, 6.8, 0.5), CORAL, Enum.Material.WoodPlanks)
-	signBoard(f, questCf, 11.9, 6.2, "FIRST STEPS\n\n1  Steal an egg in the wilderness\n2  Carry it to your kingdom pen\n3  Place it inside the pen\n4  Hatch it & grow your roost", Color3.fromRGB(255, 226, 154), INK, Enum.Font.GothamBold)
+	signBoard(f, questCf, 11.9, 6.2, "FIRST STEPS\n\n1  Steal an egg in the wilderness\n2  Cross the safe line to bank it\n3  Take it to YOUR compound pen\n4  Place it, hatch it, grow your roost\n\nYour compound has your name on the gate.", Color3.fromRGB(255, 226, 154), INK, Enum.Font.GothamBold)
 	for _, sx in { -4.6, 4.6 } do
 		box(f, questCf * CFrame.new(sx, -1.9, 0.5), Vector3.new(1.1, 5.4, 1.1), WOOD, Enum.Material.WoodPlanks)
 	end

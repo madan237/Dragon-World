@@ -58,7 +58,6 @@ local railGrid: UIGridLayout
 local stats: Frame
 local coinLabel: TextLabel
 local eggLabel: TextLabel
-local collectionLabel: TextLabel
 local trophyLabel: TextLabel
 local hintLabel: TextLabel
 local speedBar: Frame
@@ -239,11 +238,11 @@ function HUD.build()
 		BackgroundTransparency = 1,
 	}, root)
 	topGrid = new("UIGridLayout", {
-		CellSize = UDim2.new(0.25, -6, 0, PILL_H),
+		CellSize = UDim2.new(1 / 3, -6, 0, PILL_H),
 		CellPadding = UDim2.fromOffset(8, 8),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		FillDirection = Enum.FillDirection.Horizontal,
-		FillDirectionMaxCells = 4,
+		FillDirectionMaxCells = 3,
 	}, topBar)
 	local coinPill = pill(topBar, GOLD, Config.ICONS.coin)
 	coinPill.LayoutOrder = 1
@@ -255,11 +254,6 @@ function HUD.build()
 	local eggCap
 	eggLabel, eggCap = pillTexts(eggPill, TEAL)
 	eggCap.Text = "EGGS"
-	local colPill = pill(topBar, PURPLE, Config.ICONS.dragon)
-	colPill.LayoutOrder = 3
-	local colCap
-	collectionLabel, colCap = pillTexts(colPill, Color3.fromRGB(206, 176, 255))
-	colCap.Text = "SPECIES"
 	local trophyPill = pill(topBar, CORAL, Config.ICONS.trophy)
 	trophyPill.LayoutOrder = 4
 	local trophyCap
@@ -701,9 +695,9 @@ function HUD.build()
 		compactUi = compact or narrow
 		local topH = narrow and (PILL_H * 2 + 8) or PILL_H
 		topBar.Size = UDim2.new(1, -20, 0, topH)
-		topGrid.CellSize = narrow and UDim2.new(0.5, -4, 0, PILL_H) or UDim2.new(0.25, -6, 0, PILL_H)
+		topGrid.CellSize = narrow and UDim2.new(0.5, -4, 0, PILL_H) or UDim2.new(1 / 3, -6, 0, PILL_H)
 		topGrid.CellPadding = UDim2.fromOffset(8, 8)
-		topGrid.FillDirectionMaxCells = narrow and 2 or 4
+		topGrid.FillDirectionMaxCells = narrow and 2 or 3
 		local topBottom = 8 + topH
 		local divine = divineBanner.Visible
 		hintLabel.Size = UDim2.new(1, -32, 0, 24)
@@ -962,7 +956,7 @@ local function renderKingdom()
 	local k = profile.kingdom
 	if not k then
 		textLabel(panelBody, { Text = "You hold no kingdom yet.", Size = UDim2.new(1, 0, 0, 24), Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Left })
-		emptyNote(panelBody, "Walk to a kingdom plot beside the central road and use the Claim pedestal. The first charter costs " .. Util.formatNumber(Config.KINGDOM_CLAIM_COST) .. " gold.")
+		emptyNote(panelBody, "Your starter compound is free: walk to a plot beside the central road and use the Claim pedestal - the gate will carry your name. The pen holds 4 eggs at first and grows with every upgrade.")
 		return
 	end
 	local tier = Upgrades.kingdom(k.tier)
@@ -1105,7 +1099,6 @@ function HUD.refreshAll()
 	if not p then return end
 	coinLabel.Text = Util.formatNumber(p.coins or 0)
 	eggLabel.Text = tostring(p.eggCount or 0)
-	collectionLabel.Text = tostring(p.collection or 0) .. "/300"
 	trophyLabel.Text = tostring(p.trophies or 0)
 	speedLabel.Text = "SPEED  Lv " .. (p.speedLevel or 0)
 	strengthLabel.Text = "STRENGTH  Lv " .. (p.strengthLevel or 0)

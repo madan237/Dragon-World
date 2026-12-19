@@ -7,14 +7,15 @@
 [ACCEPT] steal-stack            PASS  count=2 mult=0.77
 [ACCEPT] bear-trap              PASS  placed=true trapped=true traps=2
 [ACCEPT] safe-line-banks        PASS  carried=false eggs=2 guardian=sleep
-[ACCEPT] kingdom-claim          PASS  tier=1
-[ACCEPT] place-in-pen           PASS  outsideRejected=true placed=true egg=mossmaw_1
+[ACCEPT] kingdom-claim          PASS  tier=1 spent=0 name=Battlefield0666's Compound
+[ACCEPT] starter-compound       PASS  5 eggs -> 4 nests, gateNamed=true
+[ACCEPT] place-in-pen           PASS  outsideRejected=true placed=true egg=mossmaw_2
 [ACCEPT] hatch-at-pen           PASS  dragons=1 collection=1
 [ACCEPT] kingdom-upgrade        PASS  tier=2
 [ACCEPT] treadmill              PASS  points 0.0 -> 24.0 level=0
-[ACCEPT] income                 PASS  57400 -> 57400
+[ACCEPT] income                 PASS  58400 -> 58400
 [ACCEPT] divine-realm           PASS  entered=true carried=true secured=true rejoinBlocked=true
-[ACCEPT] colosseum              PASS  round=3 reward=72
-[ACCEPT] sell-dragon            PASS  coins=57531
+[ACCEPT] colosseum              PASS  round=4 reward=72
+[ACCEPT] sell-dragon            PASS  coins=58612
 [ACCEPT] multiplayer            FAIL  only 1 client(s) in this playtest
 [ACCEPT] done                   PASS  all stages executed

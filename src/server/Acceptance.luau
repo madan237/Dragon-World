@@ -118,10 +118,43 @@ function Acceptance.run()
 		log("pickup-dropped", false, "no grounded egg")
 	end
 
-	-- Kingdom claim
+	-- Kingdom claim: the starter compound is free, so a brand-new player with
+	-- 250 gold can claim immediately.
+	local coinsBeforeClaim = profile.coins
 	local claimed = Kingdoms.claim(player, 1)
 	local plot = Kingdoms.plots[1]
-	log("kingdom-claim", claimed and plot.ownerUserId == player.UserId, "tier=" .. tostring(plot.tier))
+	log("kingdom-claim", claimed and plot.ownerUserId == player.UserId and profile.coins == coinsBeforeClaim,
+		"tier=" .. tostring(plot.tier) .. " spent=" .. tostring(coinsBeforeClaim - profile.coins) .. " name=" .. tostring(plot.name))
+
+	-- Starter compound: the tier-1 pen holds 4 eggs (5 placed eggs share 4
+	-- nests) and the gate board carries the owner's username.
+	local savedEggs = profile.eggs
+	local capSpecies = (profile.eggs[1] and profile.eggs[1].speciesId) or (profile.dragons[1] and profile.dragons[1].speciesId)
+	if capSpecies and plot then
+		local fake = {}
+		for i = 1, 5 do
+			table.insert(fake, { uid = "accept_cap_" .. i, speciesId = capSpecies, rarity = "Common", sizeClass = "Small", placed = true, hatched = false })
+		end
+		profile.eggs = fake
+		Kingdoms.rebuild(plot.id)
+		task.wait(0.2)
+		local seen = {}
+		local gateNamed = false
+		local uname = string.upper(player.Name)
+		for _, d in plot.court:GetDescendants() do
+			if d:IsA("BasePart") and d.Name == "PlacedEgg" then
+				local p = d.Position
+				seen[string.format("%.0f,%.0f,%.0f", p.X, p.Y, p.Z)] = true
+			elseif d:IsA("TextLabel") and string.find(d.Text, uname, 1, true) then
+				gateNamed = true
+			end
+		end
+		local distinct = 0
+		for _ in seen do distinct += 1 end
+		profile.eggs = savedEggs
+		Kingdoms.rebuild(plot.id)
+		log("starter-compound", distinct == 4 and gateNamed, "5 eggs -> " .. distinct .. " nests, gateNamed=" .. tostring(gateNamed))
+	end
 
 	-- Banked eggs live in the profile; placing one is rejected unless the
 	-- player stands inside their own kingdom's fenced egg pen. Then hatch it.

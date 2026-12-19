@@ -65,6 +65,12 @@ local function penCenter(plot: PlotState): Vector3
 	return plot.center + Vector3.new(toward * EGG_PEN.x, 0, EGG_PEN.z)
 end
 
+-- Pen capacity grows with the kingdom tier: a starter compound holds 4 eggs,
+-- then 6, then the full ring of 8.
+local function penSlots(plot: PlotState): number
+	return math.clamp(2 + (plot.tier or 1) * 2, 4, EGG_PEN.slots)
+end
+
 -- Ground position of the fenced egg pen for a plot.
 function Kingdoms.penPosition(plotId: number): Vector3?
 	local plot = Kingdoms.plots[plotId]
@@ -88,7 +94,7 @@ function Kingdoms.penSlotPosition(plotId: number, slot: number): Vector3?
 	local plot = Kingdoms.plots[plotId]
 	if not plot then return nil end
 	local c = penCenter(plot)
-	local count = math.max(1, EGG_PEN.slots)
+	local count = math.max(1, penSlots(plot))
 	local a = ((slot - 1) / count) * math.pi * 2 + math.pi * 0.5
 	return Vector3.new(c.X + math.cos(a) * (EGG_PEN.halfX * 0.62), GROUND + 1.05, c.Z + math.sin(a) * (EGG_PEN.halfZ * 0.56))
 end
@@ -107,9 +113,11 @@ end
 
 function Kingdoms.placedEggPosition(plotId: number, uid: string): Vector3?
 	local list = placedEggList(plotId)
+	local plot = Kingdoms.plots[plotId]
+	local slots = plot and math.max(1, penSlots(plot)) or 1
 	for i, egg in list do
 		if egg.uid == uid then
-			return Kingdoms.penSlotPosition(plotId, ((i - 1) % math.max(1, EGG_PEN.slots)) + 1)
+			return Kingdoms.penSlotPosition(plotId, ((i - 1) % slots) + 1)
 		end
 	end
 	return nil
@@ -487,7 +495,7 @@ function Kingdoms.rebuild(plotId: number)
 	-- "Place Egg Here" prompt are static plot furniture built by Hub.
 	local placed = placedEggList(plotId)
 	for i, egg in placed do
-		local slot = ((i - 1) % math.max(1, EGG_PEN.slots)) + 1
+		local slot = ((i - 1) % math.max(1, penSlots(plot))) + 1
 		local pos = Kingdoms.penSlotPosition(plotId, slot)
 		if pos then
 			Build.cyl(folder, CFrame.new(pos + Vector3.new(0, 0.2, 0)), 0.5, 8.4, Color3.fromRGB(255, 214, 104), Enum.Material.WoodPlanks)
@@ -516,7 +524,8 @@ function Kingdoms.rebuild(plotId: number)
 	-- Gate lintel name board and tier plaque (bright, readable from the road:
 	-- the board's Front face is its local -Z, so it must look toward the road).
 	local rot = -side * math.pi / 2
-	Build.sign(folder, CFrame.new(center + Vector3.new(side * 116, 15.8, 0)) * CFrame.Angles(0, rot, 0), Vector2.new(42, 3.6), "PLOT " .. plot.id .. "  ·  " .. string.upper(plot.name), GOLD, INK)
+	local boardName = plot.ownerUserId and string.upper(plot.name) or "UNCLAIMED COMPOUND"
+	Build.sign(folder, CFrame.new(center + Vector3.new(side * 116, 15.8, 0)) * CFrame.Angles(0, rot, 0), Vector2.new(42, 3.6), "PLOT " .. plot.id .. "  ·  " .. boardName, GOLD, INK)
 	Build.sign(folder, CFrame.new(center + Vector3.new(side * 119.6, 7.2, 32)) * CFrame.Angles(0, rot, 0), Vector2.new(12, 2.4), "TIER " .. Util.roman(tier), Color3.fromRGB(255, 246, 222), INK)
 end
 
@@ -557,7 +566,9 @@ function Kingdoms.init()
 			Build.glow(plot, CFrame.new(pedPos + Vector3.new(0, 4, 0)), Vector3.new(1.4, 1.4, 1.4), Color3.fromRGB(245, 196, 81))
 			local prompt = Instance.new("ProximityPrompt")
 			prompt.ActionText = "Claim Kingdom"
-			prompt.ObjectText = "Kingdom Charter  ·  1,000 gold"
+			prompt.ObjectText = Config.KINGDOM_CLAIM_COST > 0
+				and ("Kingdom Charter  ·  " .. Util.formatNumber(Config.KINGDOM_CLAIM_COST) .. " gold")
+				or "Starter Compound  ·  Free"
 			prompt.HoldDuration = 0.8
 			prompt.MaxActivationDistance = 16
 			prompt.RequiresLineOfSight = false
@@ -613,12 +624,12 @@ function Kingdoms.claim(player: Player, plotId: number): boolean
 		Net.send(player, Net.EV.TOAST, { text = "This plot is already claimed.", kind = "bad" })
 		return false
 	end
-	if not Runtime.spend(player.UserId, Config.KINGDOM_CLAIM_COST) then
+	if Config.KINGDOM_CLAIM_COST > 0 and not Runtime.spend(player.UserId, Config.KINGDOM_CLAIM_COST) then
 		Net.send(player, Net.EV.TOAST, { text = "You need " .. Config.KINGDOM_CLAIM_COST .. " gold to claim a kingdom.", kind = "bad" })
 		return false
 	end
 	plot.ownerUserId = player.UserId
-	plot.name = player.DisplayName .. "'s Hold"
+	plot.name = player.Name .. "'s Compound"
 	plot.tier = 1
 	profile.kingdom = {
 		plotId = plotId,
@@ -630,7 +641,7 @@ function Kingdoms.claim(player: Player, plotId: number): boolean
 	Profiles.markDirty(player.UserId)
 	Kingdoms.rebuild(plotId)
 	Kingdoms.broadcastPlot(plotId)
-	Net.send(player, Net.EV.TOAST, { text = "Kingdom claimed! Your court rises.", kind = "good" })
+	Net.send(player, Net.EV.TOAST, { text = "Starter compound claimed! " .. plot.name .. " is yours - the gate carries your name.", kind = "good" })
 	Net.send(player, Net.EV.KINGDOM, { kingdom = profile.kingdom, tier = 1 })
 	return true
 end

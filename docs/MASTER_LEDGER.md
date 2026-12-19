@@ -168,6 +168,8 @@ Omitted numbering rows are intentionally skipped.
 
 | 11.37 | Reality-tear glitch layer | DONE | `Vfx.realityTear` in `src/client/Vfx.luau`: eight angular neon slabs flicker around the subject and jump sideways before vanishing, then a white core flash and ring snap reality back - the glitch reference reduced to its essence and kept cheap (no full-screen noise). Fired by the Cosmos warp power. Live: 12 thin neon tear parts created on cast, 0 console errors. Evidence: evidence/vfx_reality_tear_audit.txt, evidence/vfx_reality_tear.jpg |
 
+| 11.38 | Free starter compound, growable pen, named gate | DONE | New players no longer need 1,000 gold to start: `Config.KINGDOM_CLAIM_COST = 0` (expansions still cost gold), so a fresh player with 250 gold claims immediately. The pen ring grows with tier (`penSlots`: tier 1 = 4 nests, tier 2 = 6, tier 3+ = 8) instead of handing out all 8 at once, the claim pedestal reads "Starter Compound · Free", the gate board shows the owner's username (`<name>'s Compound`, "UNCLAIMED COMPOUND" before), and the hub FIRST STEPS sign teaches the real loop (steal → cross the safe line → take it to YOUR compound pen → place/hatch). The top-bar SPECIES 0/300 pill is removed - the HUD is now GOLD / EGGS / TROPHY, so the only collection count lives in the Dragons panel and stealing stays the focus. Acceptance 20/21 PASS (only `multiplayer`, which needs two clients): `kingdom-claim PASS spent=0 name=Battlefield0666's Compound`, `starter-compound PASS 5 eggs -> 4 nests, gateNamed=true`, `place-in-pen`/`hatch-at-pen` still pass. |
+
 
 ## 12. Final delivery
 | # | Deliverable | Status | Location |
