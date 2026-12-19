@@ -1,0 +1,26 @@
+# Live HUD toast fade audit — triggered by a real server request (Studio live client)
+toast text="Claim a kingdom first."
+t=0.00 bg=0.15 stroke=0.20 text=0.00
+t=0.20 bg=0.15 stroke=0.20 text=0.00
+t=0.40 bg=0.15 stroke=0.20 text=0.00
+t=0.60 bg=0.15 stroke=0.20 text=0.00
+t=0.80 bg=0.15 stroke=0.20 text=0.00
+t=1.00 bg=0.15 stroke=0.20 text=0.00
+t=1.20 bg=0.15 stroke=0.20 text=0.00
+t=1.40 bg=0.15 stroke=0.20 text=0.00
+t=1.60 bg=0.15 stroke=0.20 text=0.00
+t=1.80 bg=0.15 stroke=0.20 text=0.00
+t=2.00 bg=0.15 stroke=0.20 text=0.00
+t=2.20 bg=0.15 stroke=0.20 text=0.00
+t=2.40 bg=0.15 stroke=0.20 text=0.00
+t=2.60 bg=0.15 stroke=0.20 text=0.00
+t=2.80 bg=0.15 stroke=0.20 text=0.00
+t=3.00 bg=0.15 stroke=0.20 text=0.00
+t=3.20 bg=0.15 stroke=0.20 text=0.00
+t=3.40 bg=0.15 stroke=0.20 text=0.00
+t=3.60 bg=0.15 stroke=0.20 text=0.00
+t=3.80 bg=0.15 stroke=0.20 text=0.00
+t=4.00 bg=0.75 stroke=0.77 text=0.71
+t=4.20 bg=1.00 stroke=1.00 text=1.00
+t=4.40 destroyed
+fade_synced=true maxStroke=1.00 maxText=1.00 destroyed=true

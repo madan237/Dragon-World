@@ -1,0 +1,11 @@
+# Optional Robux direct treadmill speed-up — server module audit (Studio Server context)
+# Shipped Config.ROBUX_PRODUCTS.treadmill = 0 hides the offer; tests below simulate a configured id 777 in-memory only.
+passed=8/8
+PASS  shipped product id is 0 (offer hidden)
+PASS  unconfigured rejects receipts
+PASS  wrong product rejected
+PASS  no kingdom rejected
+PASS  empty purchase id rejected
+PASS  valid receipt grants one treadmill tier
+PASS  duplicate receipt is idempotent
+PASS  maxed treadmill rejected without consuming receipt

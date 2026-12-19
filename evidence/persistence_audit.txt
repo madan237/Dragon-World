@@ -1,0 +1,18 @@
+# Profile sanitize + ProfileStore mock save/release/reload audit (Studio Server context)
+passed=16/16
+PASS  coins clamped >= 0
+PASS  speedLevel clamped
+PASS  strengthLevel bad type -> 0
+PASS  points clamped >= 0
+PASS  stats sanitized
+PASS  egg uid dedupe
+PASS  dragon uid dedupe
+PASS  collection sanitized
+PASS  team capped and strings only
+PASS  displayed strings only
+PASS  kingdom clamped
+PASS  kingdom long name reset
+PASS  purchased booleans only
+PASS  receipts preserved/validated
+PASS  non-table raw -> new profile
+PASS  mock save/release/reload roundtrip

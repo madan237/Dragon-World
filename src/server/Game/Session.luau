@@ -3,6 +3,7 @@
 -- rate limits, hub stall interactions and respawn checkpoints.
 
 local Players = game:GetService("Players")
+local MarketplaceService = game:GetService("MarketplaceService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -19,6 +20,7 @@ local Kingdoms = require(script.Parent.Kingdoms)
 local Inventory = require(script.Parent.Inventory)
 local Arena = require(script.Parent.Arena)
 local Divine = require(script.Parent.Divine)
+local Products = require(script.Parent.Products)
 
 local Session = {}
 
@@ -201,9 +203,43 @@ function Session.shopBuy(player: Player, itemId: string)
 	Runtime.toast(player, item.name .. " purchased!", "good")
 end
 
+-- Optional Robux direct treadmill speed-up receipt. Grants only through
+-- Products.applyReceipt (validated product id, idempotent PurchaseId) and
+-- returns the status so Studio audits can exercise the path without a live
+-- product; ProcessReceipt maps "granted"/"duplicate" to PurchaseGranted.
+function Session.applyProductReceipt(player: Player, productId: number, purchaseId: string): string
+	local profile = Runtime.profile(player.UserId)
+	if not profile then return "no_profile" end
+	local result = Products.applyReceipt(profile, productId, purchaseId)
+	if result.status == "granted" then
+		Profiles.markDirty(player.UserId)
+		Profiles.save(player.UserId)
+		if profile.kingdom then
+			local plot = Kingdoms.plots[profile.kingdom.plotId]
+			if plot and plot.ownerUserId == player.UserId then
+				plot.treadmillTier = profile.kingdom.treadmillTier
+				Kingdoms.rebuild(plot.id)
+			end
+			Net.send(player, Net.EV.KINGDOM, { kingdom = profile.kingdom, tier = profile.kingdom.tier or 1 })
+		end
+		Runtime.toast(player, "Treadmill upgraded: " .. tostring(result.name) .. "!", "good")
+	end
+	return result.status
+end
+
 function Session.start()
 	Kingdoms.hatchHook = handleHatch
 	Kingdoms.penHook = handlePlace
+	MarketplaceService.ProcessReceipt = function(receipt)
+		local player = Players:GetPlayerByUserId(receipt.PlayerId)
+		if not player then return Enum.ProductPurchaseDecision.NotProcessedYet end
+		local ok, status = pcall(Session.applyProductReceipt, player, receipt.ProductId, receipt.PurchaseId)
+		if ok and (status == "granted" or status == "duplicate") then
+			return Enum.ProductPurchaseDecision.PurchaseGranted
+		end
+		if not ok then warn("[Products] receipt failed: " .. tostring(status)) end
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
 	Players.PlayerAdded:Connect(function(player)
 		local profile = Profiles.load(player)
 		if player.Parent == nil then return end

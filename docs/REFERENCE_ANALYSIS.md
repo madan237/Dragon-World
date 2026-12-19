@@ -88,6 +88,12 @@ colourful device-emulated phone screenshot once a larger viewport is available.
 - **Audio** — real in-game SFX now use Roblox client-bundled `rbxasset://`
   sounds (zero uploads); the original WAVs in `assets/audio` remain ready for
   an uploaded bank once audio uploads are available.
+- **Polish pass** — toast outlines now fade in sync with the pill and text (no
+  ghost frames); the plaza dragon statue was rebuilt as a front-facing seated
+  dragon (uniform spheres, fanned wings, gold-tipped horns/claws, glowing eyes
+  and pearl) after the previous overlapping Ball/Wedge build read as a beige
+  blob from the spawn vista; optional transparent Robux treadmill receipt
+  plumbing audited while `Config.ROBUX_PRODUCTS.treadmill = 0` hides the offer.
 
 ## 5. How xQc used agents and models (Dec 8–14, 2026) — facts and method
 

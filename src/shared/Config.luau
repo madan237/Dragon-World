@@ -76,6 +76,13 @@ Config.OFFLINE_INCOME_CAP = 8 * 3600
 Config.KINGDOM_CLAIM_COST = 1000
 Config.SELL_EGG_MULTIPLIER = 8
 Config.SELL_DRAGON_MULTIPLIER = 30
+
+-- Optional Robux direct upgrade (transparent, never required for ordinary
+-- progression). 0 = no product created (zero spend until published), so the
+-- client hides the offer; the receipt handler validates and grants by id.
+Config.ROBUX_PRODUCTS = {
+	treadmill = 0,
+}
 Config.COLLECTION_INCOME_BONUS = 0.006 -- per unique species, capped at 60%
 Config.COLLECTION_INCOME_CAP = 0.6
 Config.KINGDOM_INCOME_BONUS = 0.09   -- per kingdom tier

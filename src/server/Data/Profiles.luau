@@ -51,6 +51,7 @@ export type Profile = {
 	createdAt: number,
 	playtime: number,
 	incomeCarry: number?,
+	processedReceipts: { [string]: boolean },
 }
 
 local cache: { [number]: Profile } = {}
@@ -87,12 +88,14 @@ function Profiles.new(userId: number, name: string): Profile
 		createdAt = os.time(),
 		playtime = 0,
 		incomeCarry = 0,
+		processedReceipts = {},
 	}
 end
 
 -- Coerce anything loaded from the store into a valid profile. Unknown fields
--- are dropped; malformed containers are rebuilt rather than trusted.
-local function sanitize(raw: any, userId: number, name: string): Profile
+-- are dropped; malformed containers are rebuilt rather than trusted. Exported
+-- so Studio audits can exercise migration/hardening without real DataStores.
+function Profiles.sanitize(raw: any, userId: number, name: string): Profile
 	local p = Profiles.new(userId, name)
 	if type(raw) ~= "table" then return p end
 	p.version = Config.SAVE_VERSION
@@ -155,13 +158,28 @@ local function sanitize(raw: any, userId: number, name: string): Profile
 	end
 	if type(raw.kingdom) == "table" and type(raw.kingdom.plotId) == "number" then
 		local k = raw.kingdom
+		local bought = {}
+		if type(k.purchased) == "table" then
+			for itemId, owned in k.purchased do
+				if type(itemId) == "string" and owned == true then bought[itemId] = true end
+			end
+		end
 		p.kingdom = {
 			plotId = math.clamp(math.floor(k.plotId), 1, 6),
-			name = (type(k.name) == "string" and #k.name <= 24) and k.name or (name .. "'s Hold"),
+			name = (type(k.name) == "string" and #k.name <= 24 and #k.name > 0) and k.name or (name .. "'s Hold"),
 			tier = math.clamp(math.floor(tonumber(k.tier) or 1), 1, Config.KINGDOM_TIERS),
 			treadmillTier = math.clamp(math.floor(tonumber(k.treadmillTier) or 1), 1, Config.TREADMILL_TIERS),
-			purchased = type(k.purchased) == "table" and k.purchased or {},
+			purchased = bought,
 		}
+	end
+	if type(raw.processedReceipts) == "table" then
+		local n = 0
+		for id, done in raw.processedReceipts do
+			if type(id) == "string" and #id > 0 and #id <= 128 and done == true and n < 500 then
+				p.processedReceipts[id] = true
+				n += 1
+			end
+		end
 	end
 	return p
 end
@@ -219,7 +237,7 @@ function Profiles.load(player: Player): Profile
 			-- Normalise what came back from the store and make that cleaned
 			-- table the live Profile.Data reference so every mutation made by
 			-- gameplay code is what ProfileStore auto-saves.
-			local cleaned = sanitize(session.Data, userId, player.Name)
+			local cleaned = Profiles.sanitize(session.Data, userId, player.Name)
 			session.Data = cleaned
 			sessions[userId] = session
 			cache[userId] = cleaned

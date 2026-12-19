@@ -237,40 +237,79 @@ end
 
 local function dragonStatue(parent: Instance, pos: Vector3, facing: number, stone: Color3, accent: Color3)
 	local cf = CFrame.new(pos) * CFrame.Angles(0, facing, 0)
-	-- plinth
+	-- Stepped plinth with a gold trim ring.
 	box(parent, cf * CFrame.new(0, 1, 0), Vector3.new(16, 2, 16), STONE_DARK, Enum.Material.Slate)
 	box(parent, cf * CFrame.new(0, 2.6, 0), Vector3.new(12, 1.4, 12), stone, Enum.Material.Marble)
-	-- coiled body
-	for i = 1, 9 do
-		local t = i / 9
-		local a = t * math.pi * 2.1
-		local r = 4.4 * (1 - t * 0.55)
-		local y = 4.4 + t * 7.4
-		Build.ball(parent, cf * CFrame.new(math.cos(a) * r, y, math.sin(a) * r), Vector3.new(3.1, 2.6, 3.1) * (1 - t * 0.28), stone, Enum.Material.Marble)
+	box(parent, cf * CFrame.new(0, 3.55, 0), Vector3.new(9.6, 0.7, 9.6), GOLD, Enum.Material.Metal)
+
+	-- Uniform-diameter spheres only: Roblox renders non-uniform Ball parts as
+	-- a sphere sized on the smallest axis, so every body form uses one size.
+	local function ball(x: number, y: number, z: number, d: number, color: Color3?, material: Enum.Material?): BasePart
+		return Build.ball(parent, cf * CFrame.new(x, y, z), Vector3.new(d, d, d), color or stone, material or Enum.Material.Marble)
 	end
-	-- neck and head
-	Build.ball(parent, cf * CFrame.new(2.2, 13.4, 0.6) * CFrame.Angles(0, 0, math.rad(-22)), Vector3.new(2.6, 5.2, 2.8), stone, Enum.Material.Marble)
-	local head = Build.ball(parent, cf * CFrame.new(3.6, 16.4, 0.6), Vector3.new(4.4, 3.2, 3.6), stone, Enum.Material.Marble)
-	head.CFrame = cf * CFrame.new(3.6, 16.4, 0.6) * CFrame.Angles(0, 0, math.rad(-12))
-	box(parent, cf * CFrame.new(6.2, 15.9, 0.6), Vector3.new(2.4, 1.7, 2.6), stone, Enum.Material.Marble)
-	Build.ball(parent, cf * CFrame.new(4.3, 16.5, 1.7), Vector3.new(0.5, 0.5, 0.5), accent, Enum.Material.Neon)
-	Build.ball(parent, cf * CFrame.new(4.3, 16.5, -0.5), Vector3.new(0.5, 0.5, 0.5), accent, Enum.Material.Neon)
+
+	-- Coiled tail wrapped around the plinth.
+	for i = 1, 12 do
+		local a = (i / 12) * math.pi * 2
+		local taper = 2.6 + (i % 4) * 0.28
+		ball(math.cos(a) * 5.1, 4.5 + (i % 2) * 0.22, math.sin(a) * 5.1, taper)
+	end
+
+	-- Seated torso: heavy hips, broad chest and rising neck, facing the plaza.
+	ball(0, 8.0, 0, 7.8)
+	ball(0, 11.8, 0.2, 6.4)
+	ball(0, 14.8, 0.5, 5.0)
+	ball(0, 17.2, 1.1, 3.8)
+	ball(0, 18.8, 1.8, 3.2)
+
+	-- Limestone belly plates down the chest.
+	box(parent, cf * CFrame.new(0, 6.8, 3.45) * CFrame.Angles(math.rad(-8), 0, 0), Vector3.new(3.6, 1.0, 0.9), STONE_WARM, Enum.Material.Limestone)
+	box(parent, cf * CFrame.new(0, 8.3, 3.62), Vector3.new(3.2, 1.0, 0.9), STONE_WARM, Enum.Material.Limestone)
+	box(parent, cf * CFrame.new(0, 9.7, 3.25) * CFrame.Angles(math.rad(10), 0, 0), Vector3.new(2.6, 0.9, 0.8), STONE_WARM, Enum.Material.Limestone)
+
+	-- Forelegs flank a glowing pearl resting on the plinth.
 	for _, s in { -1, 1 } do
-		Build.cyl(parent, cf * CFrame.new(2.6, 18.2, 0.6 + s * 0.9) * CFrame.Angles(0, 0, math.rad(-28)), 3.4, 0.5, stone, Enum.Material.Marble)
+		box(parent, cf * CFrame.new(s * 3.1, 6.0, 1.9) * CFrame.Angles(math.rad(-12), 0, s * math.rad(8)), Vector3.new(1.9, 4.8, 1.9), stone, Enum.Material.Marble)
+		ball(s * 2.5, 4.5, 3.4, 2.6)
+		for c = -1, 1 do
+			box(parent, cf * CFrame.new(s * 2.5 + c * 0.7, 3.85, 4.7), Vector3.new(0.42, 0.42, 0.9), GOLD, Enum.Material.Metal)
+		end
 	end
-	-- wings
+	Build.glow(parent, cf * CFrame.new(0, 5.0, 4.4), Vector3.new(2.0, 2.0, 2.0), accent)
+
+	-- Spread wings behind the shoulders: three fanned marble fingers per side
+	-- (a readable silhouette from the spawn vista, not overlapping slabs).
 	for _, s in { -1, 1 } do
-		local wing = Build.wedge(parent, cf * CFrame.new(-1.6, 12.6, s * 3.6) * CFrame.Angles(0, s > 0 and 0 or math.pi, math.rad(14)), Vector3.new(11, 10, 0.7), stone, Enum.Material.Marble)
-		wing.CastShadow = true
-		local wing2 = Build.wedge(parent, cf * CFrame.new(-4.6, 11.6, s * 5.6) * CFrame.Angles(0, s > 0 and math.rad(-16) or (math.pi + math.rad(-16)), math.rad(-18)), Vector3.new(8, 7, 0.5), stone, Enum.Material.Marble)
-		wing2.CastShadow = true
+		local sx, sy, sz = 1.9, 14.2, -1.2
+		ball(s * sx, sy, sz, 3.0)
+		local fingers = {
+			{ angle = math.rad(16), len = 11.4, thick = 1.15 },
+			{ angle = math.rad(40), len = 9.2, thick = 1.0 },
+			{ angle = math.rad(64), len = 6.6, thick = 0.9 },
+		}
+		for f, spec in fingers do
+			local a = spec.angle
+			local cx = s * (sx + math.cos(a) * spec.len * 0.5)
+			local cy = sy + math.sin(a) * spec.len * 0.5
+			local cz = sz - (f - 1) * 0.38
+			box(parent, cf * CFrame.new(cx, cy, cz) * CFrame.Angles(0, 0, s * a), Vector3.new(spec.len, spec.thick, 0.72), stone, Enum.Material.Marble)
+		end
+		local tipA = math.rad(16)
+		ball(s * (sx + math.cos(tipA) * 11.4), sy + math.sin(tipA) * 11.4, sz, 1.1, GOLD, Enum.Material.Metal)
 	end
-	-- tail
-	for i = 1, 5 do
-		local a = -0.4 - i * 0.34
-		Build.ball(parent, cf * CFrame.new(math.cos(a) * 6.4, 4 + i * 0.4, math.sin(a) * 6.4), Vector3.new(1.6, 1.2, 1.6) * (1 - i * 0.1), stone, Enum.Material.Marble)
+
+	-- Head: cranium, snout, jaw, glowing eyes, swept horns and brow gem.
+	ball(0, 20.4, 2.6, 4.6)
+	box(parent, cf * CFrame.new(0, 19.9, 5.1) * CFrame.Angles(math.rad(-4), 0, 0), Vector3.new(3.2, 2.1, 3.0), stone, Enum.Material.Marble)
+	box(parent, cf * CFrame.new(0, 18.55, 4.9) * CFrame.Angles(math.rad(8), 0, 0), Vector3.new(2.7, 1.0, 2.4), STONE_WARM, Enum.Material.Limestone)
+	for _, s in { -1, 1 } do
+		ball(s * 0.9, 20.25, 6.55, 0.42, STONE_DARK, Enum.Material.Slate)
+		ball(s * 1.45, 20.85, 4.55, 0.72, accent, Enum.Material.Neon)
+		ball(s * 1.25, 22.0, 1.7, 1.55)
+		ball(s * 1.55, 23.1, 0.7, 1.15)
+		ball(s * 1.75, 23.85, -0.3, 0.85, GOLD, Enum.Material.Metal)
 	end
-	Build.glow(parent, CFrame.new(pos + Vector3.new(0, 22, 0)), Vector3.new(1.4, 1.4, 1.4), accent)
+	Build.glow(parent, cf * CFrame.new(0, 22.15, 4.0), Vector3.new(0.95, 0.95, 0.95), accent)
 end
 
 -- Hub shell ---------------------------------------------------------------

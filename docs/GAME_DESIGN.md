@@ -83,7 +83,9 @@ grows stronger. Strength buys speed on the treadmill; speed buys deeper eggs.
 - Treadmill tiers raise training rate; kingdom tiers raise income, hatchery
   slots, habitats, decoration and display cap (4 at tier 0 up to 32 at tier 5).
 - Ordinary progression never requires Robux. A direct treadmill speed-up with
-  Robux is intentionally plumbing-only until a real published product exists.
+  Robux (+1 tier) is wired behind `Config.ROBUX_PRODUCTS.treadmill`; it is set
+  to 0 (offer hidden, zero spend) until a real developer product is created in
+  a published experience. The coin upgrade stays visible in every case.
 
 ## Competing
 

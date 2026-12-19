@@ -4,6 +4,7 @@
 -- battle. Contextual: panels only appear when asked for.
 
 local Players = game:GetService("Players")
+local MarketplaceService = game:GetService("MarketplaceService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -103,8 +104,8 @@ end
 local function corner(radius: number, parent: Instance)
 	new("UICorner", { CornerRadius = UDim.new(0, radius) }, parent)
 end
-local function stroke(color: Color3, thickness: number, transparency: number, parent: Instance)
-	new("UIStroke", { Color = color, Thickness = thickness, Transparency = transparency, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, parent)
+local function stroke(color: Color3, thickness: number, transparency: number, parent: Instance): UIStroke
+	return new("UIStroke", { Color = color, Thickness = thickness, Transparency = transparency, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, parent)
 end
 local function pad(px: number, parent: Instance)
 	new("UIPadding", { PaddingLeft = UDim.new(0, px), PaddingRight = UDim.new(0, px), PaddingTop = UDim.new(0, px), PaddingBottom = UDim.new(0, px) }, parent)
@@ -876,6 +877,25 @@ local function renderKingdom()
 		pad(6, buy)
 		buy.MouseButton1Click:Connect(function() request(Net.REQ.BUY_TREADMILL, {}) end)
 	end
+	local productId = Config.ROBUX_PRODUCTS and Config.ROBUX_PRODUCTS.treadmill or 0
+	if nextTread and productId > 0 then
+		-- Transparent optional convenience, never a random item and never
+		-- required: the coin upgrade above always stays available.
+		emptyNote(panelBody, "Optional Robux shortcut: +1 treadmill tier. The coin upgrade above always stays available; no random items.")
+		local robux = new("TextButton", {
+			Size = UDim2.new(1, 0, 0, 44),
+			BackgroundColor3 = GOLD,
+			Text = "OPTIONAL SPEED-UP  ·  +1 TREADMILL TIER (ROBUX)",
+			Font = Enum.Font.GothamBlack,
+			TextColor3 = INK,
+			TextScaled = true,
+		}, panelBody)
+		corner(10, robux)
+		pad(6, robux)
+		robux.MouseButton1Click:Connect(function()
+			MarketplaceService:PromptProductPurchase(localPlayer, productId)
+		end)
+	end
 	local rename = new("TextBox", { Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = CARD2, Text = k.name, PlaceholderText = "Rename your kingdom", Font = Enum.Font.GothamMedium, TextColor3 = TEXT, ClearTextOnFocus = false, TextSize = 16 }, panelBody)
 	corner(10, rename)
 	pad(10, rename)
@@ -1006,12 +1026,13 @@ function HUD.toast(message: string, kind: string?)
 	toastSeq += 1
 	local holder = new("Frame", { Size = UDim2.fromOffset(holderW, 34), BackgroundColor3 = CARD, BackgroundTransparency = 0.15, LayoutOrder = toastSeq }, toastFrame)
 	corner(17, holder)
-	stroke(TOAST_COLORS[kind or "info"] or TEAL, 1.5, 0.2, holder)
+	local border = stroke(TOAST_COLORS[kind or "info"] or TEAL, 1.5, 0.2, holder)
 	local label = textLabel(holder, { Text = message, Size = UDim2.new(1, -20, 1, 0), Position = UDim2.fromOffset(10, 0), Font = Enum.Font.GothamMedium, TextScaled = true })
 	pad(8, label)
 	task.delay(4.2, function()
 		if holder.Parent then
 			TweenService:Create(holder, TweenInfo.new(0.4), { BackgroundTransparency = 1 }):Play()
+			TweenService:Create(border, TweenInfo.new(0.4), { Transparency = 1 }):Play()
 			TweenService:Create(label, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()
 			task.wait(0.45)
 			holder:Destroy()
