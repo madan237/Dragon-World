@@ -94,6 +94,18 @@ colourful device-emulated phone screenshot once a larger viewport is available.
   and pearl) after the previous overlapping Ball/Wedge build read as a beige
   blob from the spawn vista; optional transparent Robux treadmill receipt
   plumbing audited while `Config.ROBUX_PRODUCTS.treadmill = 0` hides the offer.
+- **Egg-hatch cinematic upgrade** — `HatchVFX.luau` keeps the existing
+  `play(position, speciesId)` / `onEvent` contract and folds in the stronger
+  ideas from the desktop draft: inward surface-sphere motes, contracting
+  segmented charge rings, jittering crackle arc Beams (faded via
+  `Width0/Width1`), FOV squeeze during charge and punch at shatter, periodic
+  rumble shake, dust puffs, an anime impact frame (`ColorCorrectionEffect`
+  Saturation −1 snapping back), bloom + elemental saturation grade, double
+  flash, scorch + staggered shockwave rings, elemental energy pillars, radial
+  and sky lightning, and a newborn dragon with Highlight, energy bursts and
+  orbiting neon rings. After the burst the run folder and every temporary
+  effect tear down and the camera FOV returns to its saved value
+  (`evidence/hatch3_*.jpg`, `evidence/hatch_live_audit.txt`).
 
 ## 5. How xQc used agents and models (Dec 8–14, 2026) — facts and method
 

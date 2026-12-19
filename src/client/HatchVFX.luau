@@ -3,30 +3,38 @@
 -- and sends the hatchery position with the "hatched" event; this module plays
 -- the timed sequence:
 --
---   0.0-2.0s  egg rattles in place, intensity ramps every 0.25s
---   2.0-3.5s  lift 5 studs, faster spin, scale-up
---   3.5-4.5s  neon charge sphere + point light + fire/smoke particles
---   4.5s      shatter: egg gone, newborn dragon revealed with an orange
---             Highlight, energy pillars, shockwave rings, lightning beams,
---             1.5s camera shake, brief bloom/saturation boost
+--   0.0-2.0s  charge: egg rattles harder every 0.25s, inward elemental motes,
+--             contracting ground rings, crackling arcs, camera FOV squeezes
+--   2.0-3.5s  lift: egg rises 5 studs, spins, glows; charge orb grows behind
+--             it, more arcs/motes, rumble shake builds
+--   3.5-4.5s  overload: white-hot sphere + light flicker, dense motes/arcs,
+--             fast contracting rings, growing camera rumble
+--   4.5s      shatter: anime impact frame (brief desaturated high-contrast
+--             flash -> colours flood back), white/coloured screen flash, FOV
+--             punch, desat/bloom grade, staggered shockwave rings, scorch,
+--             double elemental pillar, crossing slashes, crystal shards,
+--             radial arcs + sky lightning, newborn dragon with Highlight,
+--             orbiting energy rings and aura
 --   cleanup   every temporary part, light, particle, tween-driven effect and
---             connection is torn down; nothing outlives HATCH_GLOW_SECONDS
+--             connection is torn down; FOV is restored; nothing outlives
+--             HATCH_GLOW_SECONDS / HATCH_REVEAL_SECONDS
 --
 -- Particle textures are Roblox built-ins (rbxasset://...) so no asset upload
--- is required. Sounds are optional: Config.SOUNDS ids that are still empty
--- silently no-op.
+-- is required. Sound ids come from Config.SOUNDS (client-bundled rbxasset).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local Elements = require(Shared.Elements)
 local Net = require(Shared.Net)
+local Rarities = require(Shared.Rarities)
 local Species = require(Shared.Species)
 local Sfx = require(script.Parent.Sfx)
 local Render = require(script.Parent.Render)
@@ -34,29 +42,59 @@ local Vfx = require(script.Parent.Vfx)
 
 local VFX = Config.VFX
 
-local FIRE_TEX = "rbxasset://textures/particles/fire_main.dds"
+local SPARK_TEX = "rbxasset://textures/particles/sparkles_main.dds"
 local SMOKE_TEX = "rbxasset://textures/particles/smoke_main.dds"
 
+local WHITE = Color3.fromRGB(255, 255, 255)
 local FLAME = Color3.fromRGB(255, 150, 40)
 local EMBER = Color3.fromRGB(255, 220, 120)
+local DUST = Color3.fromRGB(212, 198, 176)
 
 local HatchVFX = {}
 
 type Run = {
 	connName: string,
 	t0: number,
-	egg: BasePart,
+	speciesId: string,
 	baseCFrame: CFrame,
-	sphere: BasePart?,
+	baseFov: number,
+	energy: Color3,
+	energy2: Color3,
+	tier: number,
+	q: number,
+	folder: Folder,
+	anchor: BasePart,
+	eggModel: Model,
+	eggHL: Highlight,
+	glow: BasePart,
+	sphere: BasePart,
+	sphereLight: PointLight,
+	moteVol: BasePart,
+	motes: ParticleEmitter,
 	liftDone: boolean,
 	chargeDone: boolean,
 	shatterDone: boolean,
 	done: boolean,
+	nextRing: number,
+	nextArc: number,
+	nextDust: number,
+	nextRumble: number,
 }
 
 local active: Run? = nil
 
-local function tempPart(size: Vector3, cf: CFrame, color: Color3, material: Enum.Material): BasePart
+local function rand(a: number, b: number): number
+	return a + math.random() * (b - a)
+end
+
+local function colorSeq(a: Color3, b: Color3): ColorSequence
+	return ColorSequence.new({
+		ColorSequenceKeypoint.new(0, a),
+		ColorSequenceKeypoint.new(1, b),
+	})
+end
+
+local function tempPart(size: Vector3, cf: CFrame, color: Color3, material: Enum.Material): Part
 	local p = Instance.new("Part")
 	p.Size = size
 	p.CFrame = cf
@@ -71,12 +109,12 @@ local function tempPart(size: Vector3, cf: CFrame, color: Color3, material: Enum
 end
 
 -- Rising neon energy pillar around the burst.
-local function energyPillar(position: Vector3, angle: number)
+local function energyPillar(position: Vector3, angle: number, color: Color3)
 	local p = position + Vector3.new(math.cos(angle) * 4.5, 1, math.sin(angle) * 4.5)
 	local pillar = tempPart(
 		Vector3.new(1.6, 1.6, 1.6),
 		CFrame.new(p) * CFrame.Angles(0, 0, math.rad(90)),
-		FLAME,
+		color,
 		Enum.Material.Neon
 	)
 	pillar.Transparency = 0.1
@@ -93,34 +131,201 @@ local function energyPillar(position: Vector3, angle: number)
 	Debris:AddItem(pillar, 1.3)
 end
 
--- Temporary bloom + saturation boost, restored after HATCH_GLOW_SECONDS.
-local function glowFlash()
-	-- A second hatch inside the glow window must not stack a second bloom /
-	-- colour-correction pair on Lighting; the old fade-out chains tolerate the
-	-- early destroy because every step checks .Parent first.
+-- Contracting charge ring: a ring of thin neon segments that closes in on the
+-- egg while brightening, then fades. Parented to the run folder so finish()
+-- always tears it down.
+local function contractRing(folder: Folder, position: Vector3, color: Color3, fromD: number, toD: number, life: number, thickness: number, q: number)
+	local n = (q < 1) and 12 or 16
+	local segs: { BasePart } = {}
+	local angles: { number } = {}
+	for i = 1, n do
+		local a = (i - 1) / n * math.pi * 2
+		local seg = tempPart(Vector3.new(thickness, thickness * 0.55, 0.4), CFrame.new(position), color, Enum.Material.Neon)
+		seg.Transparency = 0.1
+		seg.Parent = folder
+		segs[i] = seg
+		angles[i] = a
+	end
+	local t0 = os.clock()
+	task.spawn(function()
+		while true do
+			local p = (os.clock() - t0) / life
+			if p >= 1 or not folder.Parent then break end
+			local eased = 1 - (1 - p) * (1 - p)
+			local radius = (fromD + (toD - fromD) * eased) * 0.5
+			local chord = math.max(0.15, 2 * radius * math.sin(math.pi / n) * 1.12)
+			local fade = math.clamp((p - 0.6) / 0.4, 0, 1)
+			local trans = 0.08 + fade * 0.92
+			for i = 1, n do
+				local a = angles[i]
+				local pos = position + Vector3.new(math.cos(a) * radius, 0, math.sin(a) * radius)
+				local tangent = Vector3.new(-math.sin(a), 0, math.cos(a))
+				local seg = segs[i]
+				seg.Size = Vector3.new(thickness, thickness * 0.55, chord)
+				seg.CFrame = CFrame.lookAt(pos, pos + tangent)
+				seg.Transparency = trans
+			end
+			RunService.Heartbeat:Wait()
+		end
+		for _, seg in segs do
+			if seg.Parent then seg:Destroy() end
+		end
+	end)
+end
+
+-- Jagged Beam arc between two world points, faded by shrinking Width0/Width1
+-- (Beam.Transparency is a NumberSequence and cannot be tweened directly).
+local function spawnArc(anchor: BasePart, from: Vector3, to: Vector3, color: Color3, width: number, life: number)
+	local a0 = Instance.new("Attachment")
+	a0.Parent = anchor
+	a0.WorldPosition = from
+	local a1 = Instance.new("Attachment")
+	a1.Parent = anchor
+	a1.WorldPosition = to
+	local beam = Instance.new("Beam")
+	beam.Attachment0 = a0
+	beam.Attachment1 = a1
+	beam.Color = colorSeq(WHITE:Lerp(color, 0.25), color:Lerp(WHITE, 0.55))
+	beam.Texture = SPARK_TEX
+	beam.TextureSpeed = 5
+	beam.TextureLength = 2.5
+	beam.LightEmission = 1
+	beam.LightInfluence = 0
+	beam.FaceCamera = true
+	beam.Segments = 12
+	beam.Width0 = width
+	beam.Width1 = width * 0.45
+	beam.CurveSize0 = rand(-2.5, 2.5)
+	beam.CurveSize1 = rand(-2.5, 2.5)
+	beam.Parent = anchor
+	TweenService:Create(beam, TweenInfo.new(life, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		Width0 = 0,
+		Width1 = 0,
+	}):Play()
+	Debris:AddItem(beam, life + 0.05)
+	Debris:AddItem(a0, life + 0.05)
+	Debris:AddItem(a1, life + 0.05)
+	task.spawn(function()
+		local t0 = os.clock()
+		while os.clock() - t0 < life * 0.8 and a1.Parent and beam.Parent do
+			a1.WorldPosition = to + Vector3.new(rand(-0.7, 0.7), rand(-0.7, 0.7), rand(-0.7, 0.7))
+			beam.CurveSize0 = rand(-4, 4)
+			beam.CurveSize1 = rand(-4, 4)
+			task.wait(0.045)
+		end
+	end)
+end
+
+-- Layered shell egg: three uniform spheres give an egg silhouette without the
+-- non-uniform PartType.Ball distortion, plus neon rune spots in the element
+-- colour and a Highlight for the charge glow.
+local function buildEgg(folder: Folder, cf: CFrame, shell: Color3, accent: Color3): (Model, Highlight)
+	local model = Instance.new("Model")
+	model.Name = "DK_HatchEgg"
+	local function orb(offset: Vector3, d: number, color: Color3, material: Enum.Material)
+		local p = tempPart(Vector3.new(d, d, d), cf * CFrame.new(offset), color, material)
+		p.Shape = Enum.PartType.Ball
+		p.Parent = model
+		return p
+	end
+	orb(Vector3.new(0, -0.35, 0), 4.2, shell, Enum.Material.Granite)
+	orb(Vector3.new(0, 1.05, 0), 3.1, shell, Enum.Material.Granite)
+	orb(Vector3.new(0, 2.0, 0), 1.9, shell:Lerp(accent, 0.25), Enum.Material.Granite)
+	local spots = {
+		Vector3.new(1.72, 0.15, 0.85),
+		Vector3.new(-1.72, 0.45, 0.8),
+		Vector3.new(0.95, -1.1, 1.65),
+		Vector3.new(-1.0, -0.75, 1.65),
+		Vector3.new(0.9, 0.9, 1.55),
+		Vector3.new(-0.8, 1.2, 1.4),
+		Vector3.new(0.0, 1.85, 1.4),
+	}
+	for i, pos in spots do
+		local d = 0.52 - (i % 3) * 0.07
+		local spot = orb(pos, d, accent, Enum.Material.Neon)
+		spot.Transparency = 0.15
+	end
+	model.WorldPivot = cf
+	model.Parent = folder
+	local hl = Instance.new("Highlight")
+	hl.FillColor = shell
+	hl.OutlineColor = WHITE
+	hl.FillTransparency = 0.55
+	hl.OutlineTransparency = 0.15
+	hl.DepthMode = Enum.HighlightDepthMode.Occluded
+	hl.Parent = model
+	return model, hl
+end
+
+-- Anime impact grade at shatter: a brief desaturated, high-contrast, bright
+-- "hit frame" snaps into a saturated elemental colour grade + bloom, then
+-- eases back over HATCH_GLOW_SECONDS.
+local function glowFlash(color: Color3, tier: number)
 	for _, old in Lighting:GetChildren() do
-		if old.Name == "DK_HatchBloom" or old.Name == "DK_HatchColor" then old:Destroy() end
+		if old.Name == "DK_HatchBloom" or old.Name == "DK_HatchColor" or old.Name == "DK_HatchImpact" then
+			old:Destroy()
+		end
 	end
 	local bloom = Instance.new("BloomEffect")
 	bloom.Name = "DK_HatchBloom"
 	bloom.Intensity = 0
-	bloom.Size = 36
-	bloom.Threshold = 1
+	bloom.Size = 44
+	bloom.Threshold = 0.85
 	bloom.Parent = Lighting
-	TweenService:Create(bloom, TweenInfo.new(0.25), { Intensity = 1.1 }):Play()
+	TweenService:Create(bloom, TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Intensity = 0.85 + tier * 0.04,
+	}):Play()
+	task.delay(0.22, function()
+		if bloom.Parent then
+			TweenService:Create(bloom, TweenInfo.new(0.75, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Intensity = 0.24,
+			}):Play()
+		end
+	end)
 
 	local cc = Instance.new("ColorCorrectionEffect")
 	cc.Name = "DK_HatchColor"
-	cc.Saturation = 0
+	cc.Saturation = 0.1
+	cc.Contrast = 0.05
+	cc.Brightness = 0.02
 	cc.Parent = Lighting
-	TweenService:Create(cc, TweenInfo.new(0.25), { Saturation = 0.55 }):Play()
+	TweenService:Create(cc, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Saturation = 0.24 + tier * 0.03,
+		Contrast = 0.05,
+		Brightness = 0.0,
+		TintColor = color:Lerp(WHITE, 0.86),
+	}):Play()
+
+	local impact = Instance.new("ColorCorrectionEffect")
+	impact.Name = "DK_HatchImpact"
+	impact.Saturation = -1
+	impact.Contrast = 0.6
+	impact.Brightness = 0.12
+	impact.TintColor = color:Lerp(WHITE, 0.75)
+	impact.Parent = Lighting
+	task.delay(0.07, function()
+		if not impact.Parent then return end
+		TweenService:Create(impact, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Saturation = 0,
+			Contrast = 0,
+			Brightness = 0,
+		}):Play()
+		task.delay(0.25, function()
+			impact:Destroy()
+		end)
+	end)
 
 	task.delay(VFX.HATCH_GLOW_SECONDS, function()
 		if bloom.Parent then
 			TweenService:Create(bloom, TweenInfo.new(0.8), { Intensity = 0 }):Play()
 		end
 		if cc.Parent then
-			TweenService:Create(cc, TweenInfo.new(0.8), { Saturation = 0 }):Play()
+			TweenService:Create(cc, TweenInfo.new(0.8), {
+				Saturation = 0,
+				Contrast = 0,
+				Brightness = 0,
+				TintColor = WHITE,
+			}):Play()
 		end
 		task.delay(0.9, function()
 			bloom:Destroy()
@@ -129,19 +334,66 @@ local function glowFlash()
 	end)
 end
 
+-- Two tilted glowing rings built from neon segments (not solid discs) that
+-- orbit the newborn dragon, then fade. Debris-cleaned as a backup.
+local function orbitRings(position: Vector3, colorA: Color3, colorB: Color3, seconds: number)
+	local folder = Instance.new("Folder")
+	folder.Name = "DK_HatchOrbit"
+	folder.Parent = Workspace
+	Debris:AddItem(folder, seconds + 0.5)
+
+	local function ringModel(diameter: number, thickness: number, color: Color3, transparency: number): (Model, { BasePart })
+		local m = Instance.new("Model")
+		m.Name = "OrbitRing"
+		local radius = diameter * 0.5
+		local n = 16
+		local segs: { BasePart } = {}
+		for i = 1, n do
+			local a = (i - 1) / n * math.pi * 2
+			local pos = Vector3.new(math.cos(a) * radius, 0, math.sin(a) * radius)
+			local tangent = Vector3.new(-math.sin(a), 0, math.cos(a))
+			local cf = CFrame.lookAt(pos, pos + tangent)
+			local seg = tempPart(
+				Vector3.new(thickness, thickness * 0.55, 2 * radius * math.sin(math.pi / n) * 1.05),
+				cf,
+				color,
+				Enum.Material.Neon
+			)
+			seg.Transparency = transparency
+			seg.Parent = m
+			segs[i] = seg
+		end
+		m.WorldPivot = CFrame.new()
+		m.Parent = folder
+		return m, segs
+	end
+	local ringA, segsA = ringModel(9.4, 0.34, colorA, 0.12)
+	local ringB, segsB = ringModel(7.4, 0.28, colorB, 0.14)
+	task.spawn(function()
+		local t0 = os.clock()
+		while true do
+			local t = os.clock() - t0
+			if t >= seconds or not folder.Parent then break end
+			local c = position + Vector3.new(0, math.sin(t * 2.2) * 0.35, 0)
+			local fade = math.clamp((t - (seconds - 0.55)) / 0.55, 0, 1)
+			ringA:PivotTo(CFrame.new(c) * CFrame.Angles(0.55, t * 2.4, 0.15))
+			ringB:PivotTo(CFrame.new(c) * CFrame.Angles(-0.5, -t * 3.3, -0.25))
+			for _, seg in segsA do seg.Transparency = 0.12 + fade * 0.88 end
+			for _, seg in segsB do seg.Transparency = 0.2 + fade * 0.8 end
+			RunService.Heartbeat:Wait()
+		end
+		if folder.Parent then folder:Destroy() end
+	end)
+end
+
 -- Spawn the newborn dragon at the burst point: a temporary procedural rig
--- (the same rigs Render builds for guardians/display) highlighted in orange,
--- removed after HATCH_REVEAL_SECONDS.
-local function revealDragon(position: Vector3, speciesId: string)
-	local root = Instance.new("Part")
+-- (the same rigs Render builds for guardians/display) highlighted in the
+-- element colour, with orbiting rings, a reveal pulse and extra aura, removed
+-- after HATCH_REVEAL_SECONDS.
+local function revealDragon(position: Vector3, speciesId: string, energy: Color3, energy2: Color3, deepColor: Color3, tier: number, q: number)
+	local root = tempPart(Vector3.new(1, 1, 1), CFrame.new(position + Vector3.new(0, 3, 0)), WHITE, Enum.Material.SmoothPlastic)
 	root.Name = "HatchRevealRoot"
-	root.Size = Vector3.new(1, 1, 1)
 	root.Transparency = 1
-	root.Anchored = true
-	root.CanCollide = false
-	root.CanQuery = false
-	root.CanTouch = false
-	root.CFrame = CFrame.new(position + Vector3.new(0, 3, 0))
 	root.Parent = workspace
 
 	local rig = Render.buildRig(root, speciesId, 1.2, false)
@@ -151,12 +403,24 @@ local function revealDragon(position: Vector3, speciesId: string)
 	end
 
 	local hl = Instance.new("Highlight")
-	hl.FillColor = FLAME
-	hl.OutlineColor = Color3.new(1, 1, 1)
-	hl.FillTransparency = 0.35
+	hl.FillColor = energy
+	hl.OutlineColor = WHITE
+	hl.FillTransparency = 0.5
 	hl.OutlineTransparency = 0
 	hl.DepthMode = Enum.HighlightDepthMode.Occluded
 	hl.Parent = rig.model
+
+	local c = root.CFrame.Position
+	orbitRings(c + Vector3.new(0, 1.8, 0), energy:Lerp(WHITE, 0.15), deepColor, 3.4)
+	Vfx.ring(c + Vector3.new(0, 0.2, 0), energy2, 4.2, { duration = 0.95, grow = 4.4 })
+	Vfx.burst(c + Vector3.new(0, 3.4, 0), energy2, {
+		count = math.floor((26 + tier * 2) * q),
+		speedMin = 4,
+		speedMax = 14,
+		size = 1.0,
+		lifetime = 0.9,
+		drag = 1.4,
+	})
 
 	task.delay(VFX.HATCH_REVEAL_SECONDS, function()
 		if hl.Parent then
@@ -173,12 +437,17 @@ local function revealDragon(position: Vector3, speciesId: string)
 	end)
 end
 
--- Full teardown: disconnect the driver and destroy anything still alive.
+-- Full teardown: disconnect the driver, restore FOV, destroy the run folder
+-- (egg, charge orb, glow, motes, rings, arcs, anchor).
 local function finish(run: Run)
+	if run.done then return end
 	run.done = true
 	RunService:UnbindFromRenderStep(run.connName)
-	if run.egg and run.egg.Parent then run.egg:Destroy() end
-	if run.sphere and run.sphere.Parent then run.sphere:Destroy() end
+	local cam = Workspace.CurrentCamera
+	if cam and (active == run or active == nil) then
+		cam.FieldOfView = run.baseFov
+	end
+	if run.folder.Parent then run.folder:Destroy() end
 	if active == run then active = nil end
 end
 
@@ -191,218 +460,367 @@ function HatchVFX.play(position: Vector3, speciesId: string)
 	local el = sp and Elements.ById[sp.element]
 	local energy = el and el.primary or FLAME
 	local energy2 = el and el.secondary or EMBER
+	local deepColor = el and el.deep or Color3.fromRGB(70, 40, 110)
+	local rarity = sp and Rarities.ById[sp.rarity]
+	local tier = rarity and rarity.tier or 3
+	local q = UserInputService.TouchEnabled and 0.62 or 1
 
+	local cam = Workspace.CurrentCamera
+	local baseFov = cam and cam.FieldOfView or 70
 	local baseCF = CFrame.new(position + Vector3.new(0, 2, 0))
-	local egg = tempPart(Vector3.new(4, 4.6, 4), baseCF, shellColor, Enum.Material.Granite)
-	egg.Shape = Enum.PartType.Ball
-	egg.Name = "DK_HatchEgg"
-	egg.Parent = workspace
 
-	local eggHL = Instance.new("Highlight")
-	eggHL.FillColor = shellColor
-	eggHL.OutlineColor = Color3.new(1, 1, 1)
-	eggHL.FillTransparency = 0.55
-	eggHL.Parent = egg
+	local folder = Instance.new("Folder")
+	folder.Name = "DK_HatchRun"
+	folder.Parent = workspace
+
+	local anchor = tempPart(Vector3.new(1, 1, 1), baseCF, energy, Enum.Material.SmoothPlastic)
+	anchor.Name = "HatchArcAnchor"
+	anchor.Transparency = 1
+	anchor.Parent = folder
+
+	local eggModel, eggHL = buildEgg(folder, baseCF, shellColor, energy2)
+
+	local glow = tempPart(Vector3.new(1, 1, 1), baseCF, energy, Enum.Material.Neon)
+	glow.Shape = Enum.PartType.Ball
+	glow.Transparency = 0.6
+	glow.Parent = folder
+
+	local sphere = tempPart(Vector3.new(1, 1, 1), baseCF, energy, Enum.Material.Neon)
+	sphere.Shape = Enum.PartType.Ball
+	sphere.Transparency = 1
+	sphere.Parent = folder
+	local sphereLight = Instance.new("PointLight")
+	sphereLight.Color = energy2
+	sphereLight.Brightness = 0
+	sphereLight.Range = 30
+	sphereLight.Parent = sphere
+
+	local moteVol = tempPart(Vector3.new(12, 12, 12), baseCF, energy, Enum.Material.SmoothPlastic)
+	moteVol.Transparency = 1
+	moteVol.Parent = folder
+	local motes = Instance.new("ParticleEmitter")
+	motes.Texture = SPARK_TEX
+	motes.Color = colorSeq(energy:Lerp(WHITE, 0.35), energy2:Lerp(WHITE, 0.2))
+	motes.LightEmission = 1
+	motes.LightInfluence = 0
+	motes.Lifetime = NumberRange.new(0.8, 1.2)
+	motes.Speed = NumberRange.new(7, 11)
+	motes.Rate = 0
+	motes.Enabled = false
+	motes.Shape = Enum.ParticleEmitterShape.Sphere
+	motes.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+	motes.ShapeInOut = Enum.ParticleEmitterShapeInOut.Inward
+	motes.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1.25),
+		NumberSequenceKeypoint.new(0.7, 0.75),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	motes.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.1),
+		NumberSequenceKeypoint.new(0.7, 0.25),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	motes.Rotation = NumberRange.new(0, 360)
+	motes.RotSpeed = NumberRange.new(-140, 140)
+	motes.ZOffset = 1
+	motes.Parent = moteVol
 
 	local run: Run = {
 		connName = "DK_HatchVFX_" .. tostring(math.floor(os.clock() * 1000)),
 		t0 = os.clock(),
-		egg = egg,
+		speciesId = speciesId,
 		baseCFrame = baseCF,
+		baseFov = baseFov,
+		energy = energy,
+		energy2 = energy2,
+		tier = tier,
+		q = q,
+		folder = folder,
+		anchor = anchor,
+		eggModel = eggModel,
+		eggHL = eggHL,
+		glow = glow,
+		sphere = sphere,
+		sphereLight = sphereLight,
+		moteVol = moteVol,
+		motes = motes,
 		liftDone = false,
 		chargeDone = false,
 		shatterDone = false,
 		done = false,
+		nextRing = 0.3,
+		nextArc = 0.45,
+		nextDust = 0.5,
+		nextRumble = 0.7,
 	}
 
 	Sfx.play("wobble", 0.35)
 	active = run
 
-	RunService:BindToRenderStep(run.connName, Enum.RenderPriority.Camera.Value + 1, function(dt: number)
+	local shakeEnd = VFX.HATCH_SHAKE_SECONDS
+	local liftEnd = shakeEnd + VFX.HATCH_LIFT_SECONDS
+	local chargeEnd = liftEnd + VFX.HATCH_CHARGE_SECONDS
+	local groundY = baseCF.Position.Y - 1.85
+
+	local function poseEgg(t: number, lift: number, spin: number, amp: number, speed: number): Vector3
+		local wob = CFrame.new(
+			math.sin(t * speed) * amp,
+			math.abs(math.cos(t * speed * 0.8)) * amp * 0.7,
+			math.cos(t * speed * 0.63) * amp
+		) * CFrame.Angles(
+			math.sin(t * speed * 0.9) * amp * 0.35,
+			spin,
+			math.cos(t * speed * 0.74) * amp * 0.3
+		)
+		local pivot = baseCF * CFrame.new(0, lift, 0) * wob
+		run.eggModel:PivotTo(pivot)
+		return pivot.Position
+	end
+
+	local function chargeSteps(t: number, center: Vector3, p: number, ringFrom: number, arcWidth: number)
+		if t >= run.nextRing then
+			local col = (math.random() < 0.35) and WHITE or energy:Lerp(WHITE, 0.15)
+			contractRing(folder, Vector3.new(center.X, groundY, center.Z), col, ringFrom + rand(-2, 2), 2.2, 0.62, 0.36, q)
+			run.nextRing = t + math.max(0.16, (0.5 - p * 0.28) / q)
+		end
+		if t >= run.nextArc then
+			for _ = 1, (p > 0.4 and 2 or 1) do
+				local dir = Vector3.new(rand(-1, 1), rand(-0.4, 1), rand(-1, 1))
+				if dir.Magnitude < 0.05 then dir = Vector3.new(1, 0, 0) end
+				local from = center + dir.Unit * rand(4.5, 8.5)
+				local to = center + Vector3.new(rand(-1, 1), rand(-1, 1), rand(-1, 1)).Unit * rand(0.4, 1.3)
+				local col = (math.random() < 0.5) and WHITE or energy:Lerp(WHITE, 0.35)
+				spawnArc(run.anchor, from, to, col, arcWidth + rand(0.1, 0.35), 0.28)
+			end
+			run.nextArc = t + math.max(0.06, (0.2 - p * 0.1) / q)
+		end
+		if t >= run.nextDust and t < liftEnd then
+			Vfx.burst(Vector3.new(center.X, groundY + 0.4, center.Z), DUST, {
+				count = math.max(3, math.floor(5 * q)),
+				texture = SMOKE_TEX,
+				size = 1.8,
+				lifetime = 0.55,
+				emission = 0,
+				speedMin = 2.5,
+				speedMax = 7,
+				drag = 2.4,
+			})
+			run.nextDust = t + 0.55
+		end
+	end
+
+	RunService:BindToRenderStep(run.connName, Enum.RenderPriority.Camera.Value + 1, function(_dt: number)
 		if run.done then return end
 		local t = os.clock() - run.t0
+		local camera = Workspace.CurrentCamera
+		local progress = math.clamp(t / chargeEnd, 0, 1)
+		local sway = math.sin(t * 2.4) * 0.08
 
-		if t < VFX.HATCH_SHAKE_SECONDS then
-			-- Phase 1: rattle. A new step every 0.25s raises the intensity.
-			local step = math.floor(t / 0.25)
-			local intensity = 0.04 + step * 0.05
-			egg.CFrame = run.baseCFrame
-				* CFrame.new(
-					math.sin(t * 41) * intensity,
-					math.abs(math.cos(t * 33)) * intensity * 0.6,
-					math.cos(t * 27) * intensity
-				)
-				* CFrame.Angles(math.sin(t * 37) * intensity * 0.5, math.sin(t * 23) * intensity * 0.6, 0)
-
-		elseif t < VFX.HATCH_SHAKE_SECONDS + VFX.HATCH_LIFT_SECONDS then
-			-- Phase 2: lift, spin faster, scale up.
-			local lt = t - VFX.HATCH_SHAKE_SECONDS
-			local p = lt / VFX.HATCH_LIFT_SECONDS
+		if t < shakeEnd then
+			-- Phase 1: rattle in place, motes + inward rings + arcs build.
+			local p = math.clamp(t / shakeEnd, 0, 1)
+			local amp = 0.045 + p * 0.2
+			local center = poseEgg(t, 0, sway, amp, 38 + p * 12)
+			run.glow.CFrame = CFrame.new(center)
+			run.glow.Size = Vector3.one * (1.9 + p * 1.5)
+			run.glow.Transparency = 0.55 - p * 0.18
+			run.sphere.Transparency = 1
+			run.sphereLight.Brightness = p * 2
+			run.eggHL.FillTransparency = 0.55 - p * 0.15
+			run.eggHL.OutlineTransparency = 0.15 - p * 0.1
+			run.motes.Enabled = true
+			run.motes.Rate = (24 + p * 26) * q
+			run.moteVol.Size = Vector3.new(11 + p * 2, 11 + p * 2, 11 + p * 2)
+			run.moteVol.CFrame = CFrame.new(center)
+			chargeSteps(t, center, p, 17 + p * 2, 0.72)
+		elseif t < liftEnd then
+			-- Phase 2: lift fast, spin up, charge orb grows; shake rises.
+			local lt = t - shakeEnd
+			local p = math.clamp(lt / VFX.HATCH_LIFT_SECONDS, 0, 1)
 			if not run.liftDone then
 				run.liftDone = true
-				TweenService:Create(
-					egg,
-					TweenInfo.new(VFX.HATCH_LIFT_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-					{ Size = Vector3.new(5.2, 6, 5.2) }
-				):Play()
+				Sfx.play("wobble", 0.55)
+				Vfx.ring(Vector3.new(baseCF.Position.X, groundY + 0.1, baseCF.Position.Z), energy2, 3, { duration = 0.7, grow = 4 })
 			end
 			local lift = (1 - (1 - p) * (1 - p)) * VFX.HATCH_LIFT_STUDS
 			local spin = lt * (6 + p * 14)
-			egg.CFrame = CFrame.new(run.baseCFrame.Position + Vector3.new(0, lift, 0))
-				* CFrame.Angles(math.sin(lt * 3) * 0.12, spin, math.sin(lt * 2.2) * 0.1)
-
-		elseif t < VFX.HATCH_SHAKE_SECONDS + VFX.HATCH_LIFT_SECONDS + VFX.HATCH_CHARGE_SECONDS then
-			-- Phase 3: charge-up flash with fire and smoke.
-			local ct = t - VFX.HATCH_SHAKE_SECONDS - VFX.HATCH_LIFT_SECONDS
-			local p = ct / VFX.HATCH_CHARGE_SECONDS
+			local center = poseEgg(t, lift, spin, 0.06 + p * 0.1, 36 + p * 14)
+			run.glow.CFrame = CFrame.new(center)
+			run.glow.Size = Vector3.one * (3.2 + p * 1.0 + math.sin(t * 28) * 0.12)
+			run.glow.Transparency = 0.34 - p * 0.05
+			run.sphere.CFrame = CFrame.new(center)
+			run.sphere.Size = Vector3.one * (2.0 + p * 2.2)
+			run.sphere.Transparency = 0.42 - p * 0.25
+			run.sphere.Color = energy:Lerp(WHITE, 0.1 + p * 0.25)
+			run.sphereLight.Brightness = 3 + p * 5
+			run.eggHL.FillTransparency = 0.4 - p * 0.08
+			run.eggHL.OutlineTransparency = 0.05
+			run.motes.Rate = (52 + p * 28) * q
+			run.moteVol.CFrame = CFrame.new(center)
+			chargeSteps(t, center, 0.35 + p * 0.3, 20 + p * 2, 0.9)
+		elseif t < chargeEnd then
+			-- Phase 3: overload: white-hot pulse, dense arcs/motes, fast rings.
+			local ct = t - liftEnd
+			local p = math.clamp(ct / VFX.HATCH_CHARGE_SECONDS, 0, 1)
 			if not run.chargeDone then
 				run.chargeDone = true
-				local sphere = tempPart(
-					Vector3.new(1, 1, 1),
-					egg.CFrame,
-					Color3.new(1, 1, 1),
-					Enum.Material.Neon
-				)
-				sphere.Transparency = 0
-				sphere.Shape = Enum.PartType.Ball
-				sphere.Parent = workspace
-				run.sphere = sphere
-
-				local light = Instance.new("PointLight")
-				light.Color = EMBER
-				light.Brightness = 0
-				light.Range = 26
-				light.Parent = sphere
-				TweenService:Create(sphere, TweenInfo.new(VFX.HATCH_CHARGE_SECONDS), {
-					Size = Vector3.new(VFX.HATCH_FLASH_STUDS, VFX.HATCH_FLASH_STUDS, VFX.HATCH_FLASH_STUDS),
-					Transparency = 1,
-				}):Play()
-				TweenService:Create(light, TweenInfo.new(0.5), { Brightness = 14 }):Play()
-				task.delay(0.5, function()
-					if light.Parent then
-						TweenService:Create(light, TweenInfo.new(0.5), { Brightness = 0 }):Play()
-					end
-					task.delay(0.6, function()
-						if light.Parent then light:Destroy() end
-					end)
-				end)
-
-				-- Swirling elemental arcs gather into the egg while it charges.
-				for i = 0, 1 do
-					Vfx.slash(egg.CFrame.Position, Vector3.new(0, 0, i == 0 and -1 or 1), i == 0 and energy or energy2, {
-						radius = 7.5 - i * 1.5,
-						width = 1.8,
-						span = math.rad(150),
-						roll = i * math.pi,
-						sweep = 3.4,
-						drift = 0,
-						duration = VFX.HATCH_CHARGE_SECONDS,
-					})
-				end
-
-				-- Fire + smoke emitters at the egg (built-in textures).
-				local emitterAnchor = tempPart(Vector3.new(1, 1, 1), egg.CFrame, FLAME, Enum.Material.Neon)
-				emitterAnchor.Transparency = 1
-				emitterAnchor.Parent = workspace
-				local fire = Instance.new("ParticleEmitter")
-				fire.Texture = FIRE_TEX
-				fire.Color = ColorSequence.new(FLAME, EMBER)
-				fire.LightEmission = 0.8
-				fire.Rate = 90
-				fire.Lifetime = NumberRange.new(0.5, 0.9)
-				fire.Speed = NumberRange.new(5, 9)
-				fire.SpreadAngle = Vector2.new(25, 25)
-				fire.Size = NumberSequence.new({
-					NumberSequenceKeypoint.new(0, 1.6),
-					NumberSequenceKeypoint.new(1, 0.2),
-				})
-				fire.Parent = emitterAnchor
-				local smoke = Instance.new("ParticleEmitter")
-				smoke.Texture = SMOKE_TEX
-				smoke.Color = ColorSequence.new(Color3.fromRGB(120, 120, 130))
-				smoke.Rate = 40
-				smoke.Lifetime = NumberRange.new(0.8, 1.4)
-				smoke.Speed = NumberRange.new(3, 6)
-				smoke.SpreadAngle = Vector2.new(40, 40)
-				smoke.Size = NumberSequence.new({
-					NumberSequenceKeypoint.new(0, 2.2),
-					NumberSequenceKeypoint.new(1, 4.5),
-				})
-				smoke.Transparency = NumberSequence.new({
-					NumberSequenceKeypoint.new(0, 0.4),
-					NumberSequenceKeypoint.new(1, 1),
-				})
-				smoke.Parent = emitterAnchor
-				Debris:AddItem(emitterAnchor, 2.5)
+				Sfx.play("power", 0.4)
+				Vfx.ring(Vector3.new(baseCF.Position.X, groundY + 0.1, baseCF.Position.Z), energy, 4.2, { duration = 0.55, grow = 4.2 })
 			end
-			-- Keep the flash centred on the floating egg.
-			if run.sphere and run.sphere.Parent then
-				run.sphere.CFrame = egg.CFrame
+			local lift = VFX.HATCH_LIFT_STUDS + math.sin(t * 34) * 0.16 * p
+			local spin = VFX.HATCH_LIFT_SECONDS * (6 + 14) + ct * (24 + p * 22)
+			local center = poseEgg(t, lift, spin, 0.12 + p * 0.22, 44 + p * 18)
+			local pulse = 0.5 + 0.5 * math.sin(t * (34 + p * 24))
+			run.glow.CFrame = CFrame.new(center)
+			run.glow.Size = Vector3.one * (3.4 + p * 0.8 + pulse * 0.2)
+			run.glow.Transparency = 0.34 - p * 0.08
+			run.sphere.CFrame = CFrame.new(center)
+			run.sphere.Size = Vector3.one * (3.0 + p * 2.6 + pulse * 0.35 * p)
+			run.sphere.Transparency = 0.42 - p * 0.2
+			run.sphere.Color = energy:Lerp(WHITE, 0.2 + p * 0.5)
+			run.sphereLight.Brightness = 8 + p * 10 + pulse * 4
+			run.sphereLight.Range = 30 + p * 8
+			run.eggHL.FillTransparency = 0.32 - p * 0.18
+			run.eggHL.OutlineTransparency = 0.05
+			run.motes.Rate = (78 + p * 64) * q
+			run.moteVol.Size = Vector3.new(14 - p * 3, 14 - p * 3, 14 - p * 3)
+			run.moteVol.CFrame = CFrame.new(center)
+			chargeSteps(t, center, 0.65 + p * 0.35, 22, 1.1)
+			if t >= run.nextRumble then
+				Vfx.shake(0.28 + p * 0.62, 0.2)
+				run.nextRumble = t + math.max(0.16, 0.26 - p * 0.08)
 			end
-
 		elseif not run.shatterDone then
 			-- Phase 4: shatter + reveal (one-shot).
 			run.shatterDone = true
-			egg:Destroy()
-			if run.sphere and run.sphere.Parent then run.sphere:Destroy() end
-			Sfx.play("shatter", 0.6)
+			Sfx.play("roar", 0.55)
+			Sfx.play("shatter", 0.7)
 
-			local pos = run.baseCFrame.Position
-			-- Anime-style shatter: elemental pillar, crossing slashes, core
-			-- flash, crystal shards, stacked shockwave rings and lightning.
-			Vfx.pillar(pos, energy, 62, 5.6, 1.0)
-			Vfx.coreFlash(pos + Vector3.new(0, 4, 0), energy, 10, 0.42)
-			Vfx.slash(pos + Vector3.new(0, 4, 0), Vector3.new(0, 0, -1), energy, {
-				radius = 14,
+			local pos = baseCF.Position
+			local center = pos + Vector3.new(0, VFX.HATCH_LIFT_STUDS, 0)
+
+			run.eggHL:Destroy()
+			run.eggModel:Destroy()
+			run.sphere:Destroy()
+			run.glow:Destroy()
+			run.motes.Enabled = false
+			run.moteVol.Transparency = 1
+
+			-- Pillars, core flashes, slashes, shards and particle bursts.
+			Vfx.pillar(pos, energy, 62 + tier * 2, 5.6, 1.0)
+			Vfx.pillar(pos, WHITE, 74 + tier * 2, 2.2, 0.75)
+			Vfx.coreFlash(center, energy, 5.2 + tier * 0.35, 0.4)
+			Vfx.coreFlash(center, WHITE, 2.8, 0.22)
+			Vfx.slash(center, Vector3.new(0, 0, -1), energy, {
+				radius = 14 + tier * 0.35,
 				width = 5.5,
 				span = math.rad(200),
 				sweep = 2.4,
 				duration = 0.5,
 			})
-			Vfx.slash(pos + Vector3.new(0, 4, 0), Vector3.new(0, 0, 1), Color3.new(1, 1, 1), {
-				radius = 11,
+			Vfx.slash(center, Vector3.new(0, 0, 1), WHITE, {
+				radius = 11 + tier * 0.3,
 				width = 4.6,
 				span = math.rad(165),
 				roll = 0.8,
 				sweep = -2.2,
 				duration = 0.5,
 			})
-			Vfx.shards(pos + Vector3.new(0, 3, 0), energy, 16)
-			Vfx.burst(pos + Vector3.new(0, 4, 0), energy, { count = 64, speedMin = 12, speedMax = 38, size = 1.3 })
-			Vfx.burst(pos + Vector3.new(0, 1, 0), Color3.fromRGB(210, 195, 175), {
-				count = 18,
-				texture = SMOKE_TEX,
-				size = 3.4,
-				lifetime = 0.9,
-				emission = 0,
+			Vfx.shards(pos + Vector3.new(0, 4.5, 0), energy, math.floor((14 + tier * 2) * q))
+			Vfx.shards(pos + Vector3.new(0, 5.0, 0), energy2, math.floor((6 + tier) * q))
+			Vfx.burst(center, energy, {
+				count = math.floor((64 + tier * 6) * q),
+				speedMin = 14,
+				speedMax = 42,
+				size = 1.4,
+				lifetime = 0.7,
+			})
+			Vfx.burst(center, energy2, {
+				count = math.floor((24 + tier * 2) * q),
 				speedMin = 8,
-				speedMax = 18,
+				speedMax = 24,
+				size = 1.0,
+				lifetime = 1.0,
+				drag = 1.0,
+			})
+			Vfx.burst(pos + Vector3.new(0, 1, 0), Color3.fromRGB(210, 195, 175), {
+				count = math.floor(24 * q),
+				texture = SMOKE_TEX,
+				size = 3.6,
+				lifetime = 0.95,
+				emission = 0,
+				speedMin = 9,
+				speedMax = 20,
 			})
 
-			revealDragon(pos, speciesId)
+			-- Ground scorch glow + staggered shockwave rings.
+			Vfx.ring(pos + Vector3.new(0, 0.15, 0), energy, 3, {
+				duration = 2.0,
+				grow = 1.6,
+				thickness = 0.08,
+				transparency = 0.35,
+			})
+			local ringCount = VFX.HATCH_RINGS + 1
+			for i = 1, ringCount do
+				task.delay((i - 1) * 0.07, function()
+					Vfx.ring(pos + Vector3.new(0, 0.9 + (i - 1) * 0.25, 0), (i % 2 == 0) and energy2 or energy, 5 + i * 1.4, {
+						duration = 0.9 + i * 0.07,
+						grow = 3.8 + i * 0.25,
+						thickness = 0.46 - i * 0.03,
+					})
+				end)
+			end
 
 			for i = 1, VFX.HATCH_PILLARS do
-				energyPillar(pos, (i - 1) / VFX.HATCH_PILLARS * math.pi * 2)
-			end
-			for i = 1, VFX.HATCH_RINGS do
-				Vfx.ring(pos + Vector3.new(0, 1 + (i - 1) * 0.5, 0), energy2, 8 + i * 2, {
-					duration = 1.0,
-					grow = 5,
-				})
+				energyPillar(pos, (i - 1) / VFX.HATCH_PILLARS * math.pi * 2, (i % 2 == 0) and energy2 or energy)
 			end
 			for _ = 1, VFX.HATCH_BEAMS do
 				Vfx.lightning(pos, energy)
 			end
-			glowFlash()
-			-- Screen effects are local-only: flash, speed lines and a camera
-			-- shake across the shatter window.
-			Vfx.flash(energy:Lerp(Color3.new(1, 1, 1), 0.6), 0.3, 0.45)
-			if Vfx.near(pos, 260) then Vfx.speedLines(energy, 0.8) end
-			Vfx.shake(VFX.HATCH_CAMERA_SHAKE * 0.55, VFX.HATCH_CAMERA_SHAKE)
-			-- Keep the driver alive briefly, then tear down the egg driver.
-			task.delay(0.4, function()
+
+			-- Radial lightning from the burst core.
+			local radial = math.floor((6 + tier) * q)
+			for i = 1, radial do
+				local a = (i / radial) * math.pi * 2 + rand(-0.25, 0.25)
+				local r = rand(14, 24) + tier
+				local to = pos + Vector3.new(math.cos(a) * r, rand(1, 8), math.sin(a) * r)
+				local col = (i % 3 == 0) and WHITE or ((i % 2 == 0) and energy2 or energy)
+				spawnArc(run.anchor, center, to, col, rand(0.45, 0.85), 0.36)
+			end
+
+			-- Anime impact frame + saturated elemental grade + bloom.
+			glowFlash(energy, tier)
+
+			-- Screen flash (quick white pop then element flash), speed lines and
+			-- a strong camera kick plus FOV punch.
+			Vfx.flash(WHITE, 0.06, 0.14)
+			task.delay(0.1, function()
+				Vfx.flash(energy:Lerp(WHITE, 0.35), 0.4, 0.45)
+			end)
+			if Vfx.near(pos, 260) then
+				Vfx.speedLines(energy, 0.8)
+			end
+			Vfx.shake(1.35 + tier * 0.06, VFX.HATCH_CAMERA_SHAKE)
+			if camera then
+				camera.FieldOfView = run.baseFov + 13
+				TweenService:Create(camera, TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					FieldOfView = run.baseFov,
+				}):Play()
+			end
+
+			revealDragon(pos, speciesId, energy, energy2, deepColor, tier, q)
+			task.delay(0.25, function()
+				Sfx.play("hatch", 0.55)
+			end)
+			-- Keep the driver alive briefly for the FOV tween, then tear down.
+			task.delay(0.9, function()
 				finish(run)
 			end)
+		end
+
+		if not run.shatterDone and camera then
+			-- Camera FOV squeezes in as the egg charges, then punches out at shatter.
+			camera.FieldOfView = run.baseFov - (1 - (1 - progress) * (1 - progress)) * 9
 		end
 	end)
 end

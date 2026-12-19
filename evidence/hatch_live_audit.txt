@@ -1,0 +1,10 @@
+[phase1-charge] t=1747ms fov=64.45 DK_HatchRun=1 HatchArcAnchor=1 DK_HatchEgg=1 HatchRevealRoot=0 DK_HatchOrbit=0 lighting=none flashGui=0 speedGui=0 beams=4
+[phase2-lift] t=3047ms fov=61.98 DK_HatchRun=1 HatchArcAnchor=1 DK_HatchEgg=1 HatchRevealRoot=0 DK_HatchOrbit=0 lighting=none flashGui=0 speedGui=0 beams=4
+[phase3-overload] t=4346ms fov=61.02 DK_HatchRun=1 HatchArcAnchor=1 DK_HatchEgg=1 HatchRevealRoot=0 DK_HatchOrbit=0 lighting=none flashGui=0 speedGui=0 beams=6
+[shatter+0.35s] t=5297ms fov=70.00 DK_HatchRun=1 HatchArcAnchor=1 DK_HatchEgg=0 HatchRevealRoot=1 DK_HatchOrbit=1 lighting=DK_HatchBloom,DK_HatchColor flashGui=0 speedGui=1 beams=0
+[reveal] t=6647ms fov=70.00 DK_HatchRun=0 HatchArcAnchor=0 DK_HatchEgg=0 HatchRevealRoot=1 DK_HatchOrbit=1 lighting=DK_HatchBloom,DK_HatchColor flashGui=0 speedGui=0 beams=0
+[orbit-mid] t=8446ms fov=70.00 DK_HatchRun=0 HatchArcAnchor=0 DK_HatchEgg=0 HatchRevealRoot=1 DK_HatchOrbit=0 lighting=DK_HatchBloom,DK_HatchColor flashGui=0 speedGui=0 beams=0
+[post-reveal] t=13445ms fov=70.00 DK_HatchRun=0 HatchArcAnchor=0 DK_HatchEgg=0 HatchRevealRoot=0 DK_HatchOrbit=0 lighting=none flashGui=0 speedGui=0 beams=0
+[settled] t=15447ms fov=70.00 DK_HatchRun=0 HatchArcAnchor=0 DK_HatchEgg=0 HatchRevealRoot=0 DK_HatchOrbit=0 lighting=none flashGui=0 speedGui=0 beams=0
+console_error_lines=0
+console_tail=[Profiles] ProfileStore in mock mode (NoAccess): saves are in-memory only | [DragonKingdom] world online: Dragon Kingdom v1.0.0 | [DragonKingdom] client ready (touch=false) with 0 rigs | ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type | ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type | ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type
