@@ -208,12 +208,13 @@ Config.SOUNDS = {
 	close = "rbxasset://sounds/swoosh.wav",
 	coin = "rbxasset://sounds/electronicpingshort.wav",
 	reward = "rbxasset://sounds/electronicpingshort.wav",
-	hatch = "rbxasset://sounds/victory.wav",
 	wobble = "rbxasset://sounds/action_jump_land.mp3",
 	power = "rbxasset://sounds/unsheath.wav",
 	roar = "rbxasset://sounds/bass.wav",
 	shatter = "rbxasset://sounds/impact_explosion_03.mp3",
 }
+-- No victory jingle plays when an egg hatches; the hatch cinematic uses
+-- wobble / power / roar / shatter only.
 
 -- Client VFX timings --------------------------------------------------------
 -- Tunable values for the egg-hatch cinematic and treadmill visuals. The

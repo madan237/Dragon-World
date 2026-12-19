@@ -106,6 +106,28 @@ colourful device-emulated phone screenshot once a larger viewport is available.
   orbiting neon rings. After the burst the run folder and every temporary
   effect tear down and the camera FOV returns to its saved value
   (`evidence/hatch3_*.jpg`, `evidence/hatch_live_audit.txt`).
+- **Dragon rig motion (movement, wings, tail)** — `src/client/Render.luau`
+  now animates every rig from its root marker's real motion: velocity →
+  flight energy → wing-beat rate/amplitude and hover bob; yaw rate → banked
+  turns; vertical speed → pitch; forward dash → swept wings, streaming tail
+  and tucked legs (Colosseum lunge). Wing parts are linked shoulder → wrist →
+  feather tips with phase lag, the tail is three hinged segments + glowing tip
+  with a travelling wave, and legs switch from a diagonal gait to a flight
+  tuck. The angel halo cylinder is now laid flat as a glowing disc. Live
+  Studio audit on Duskveil (scale 1.2): idle wingtip amplitude 1.87 studs /
+  1.0 cycle in 1.6 s; orbit speed 15.54 studs/s at 118°/s yaw gives −22°
+  torso bank and 3.29-stud wingtip amplitude (2 cycles), legs tuck to −37.6°
+  mean pitch; lunge peaks 236.9 studs/s with wingtip z swept to 4.43 and tail
+  tip streaming to 11.53 studs; 0 console errors; a 4-body smoke
+  (wyvern/hydra/gryphon/leviathan) built 28–39 parts each with 0 left at
+  origin (`evidence/render_motion_audit.txt`, `evidence/render_*.jpg`,
+  `evidence/acceptance_render_audio.txt`).
+- **Hatch victory jingle removed** — `Config.SOUNDS.hatch` (`victory.wav`) and
+  both `Sfx.play("hatch")` call sites (`HUD.luau` on the server hatched event,
+  `HatchVFX.luau` after reveal) were deleted, so an egg hatch uses only
+  wobble / power / roar / shatter. Live audit: `Config.SOUNDS` has 9 keys with
+  `hatch=nil`, the `DK_Sfx` pool has no victory asset, `forbidden=[]` at every
+  sample, `playing=[]` after settle (`evidence/hatch_no_victory_audit.txt`).
 
 ## 5. How xQc used agents and models (Dec 8–14, 2026) — facts and method
 

@@ -809,9 +809,6 @@ function HatchVFX.play(position: Vector3, speciesId: string)
 			end
 
 			revealDragon(pos, speciesId, energy, energy2, deepColor, tier, q)
-			task.delay(0.25, function()
-				Sfx.play("hatch", 0.55)
-			end)
 			-- Keep the driver alive briefly for the FOV tween, then tear down.
 			task.delay(0.9, function()
 				finish(run)

@@ -3,21 +3,39 @@
 -- markers; every visible dragon is assembled here from original part geometry
 -- driven by the species registry, so the same data produces 300 distinct
 -- silhouettes without uploaded meshes.
+--
+-- Everything is animated here from the root marker's real motion:
+--   * velocity -> flight energy -> wing beat rate/amplitude, hover bob, stride
+--   * forward dash -> body stretch, swept wings, streaming tail (Colosseum lunge)
+--   * yaw rate -> bank into turns; vertical speed -> pitch
+--   * linked chains: shoulder -> wrist -> feather tips on each wing, and three
+--     hinged tail segments + tail tip, with phase lag so motion travels down
+--     the limb instead of swinging as one rigid piece.
 
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Species = require(Shared.Species)
-local Util = require(Shared.Util)
 local Vfx = require(script.Parent.Vfx)
 
 local Render = {}
+
+type Plan = {
+	torso: number,
+	neck: number,
+	wing: number,
+	tail: number,
+	legs: number,
+	head: number,
+	extras: { string },
+}
 
 type Rig = {
 	root: BasePart,
 	model: Model,
 	speciesId: string,
 	scale: number,
+	plan: Plan,
 	parts: { [string]: BasePart },
 	wings: { BasePart },
 	tail: { BasePart },
@@ -27,14 +45,23 @@ type Rig = {
 	pursuing: boolean,
 	lastPos: Vector3,
 	velocity: Vector3,
+	baseEnergy: number,
+	energy: number,
+	flapPhase: number,
+	bank: number,
+	pitch: number,
+	squash: number,
+	yawRate: number,
+	lastFwd: Vector3,
 	displaySlot: number?,
 }
 
 Render.rigs = {} :: { [BasePart]: Rig }
 Render.connection = nil
 
-local function part(model: Instance, parent: Instance, size: Vector3, color: Color3, material: Enum.Material?, shape: Enum.PartType?): BasePart
+local function part(parent: Instance, name: string, size: Vector3, color: Color3, material: Enum.Material?, shape: Enum.PartType?): BasePart
 	local p = Instance.new("Part")
+	p.Name = name
 	p.Size = size
 	p.Color = color
 	p.Material = material or Enum.Material.SmoothPlastic
@@ -49,7 +76,7 @@ local function part(model: Instance, parent: Instance, size: Vector3, color: Col
 end
 
 -- Body plans adjust proportions and extra anatomy.
-local PLAN = {
+local PLAN: { [string]: Plan } = {
 	drake = { torso = 1.0, neck = 0.8, wing = 0.7, tail = 1.0, legs = 4, head = 1.0, extras = {} },
 	wyvern = { torso = 0.85, neck = 1.1, wing = 1.35, tail = 1.2, legs = 2, head = 0.9, extras = { "tailblade" } },
 	serpent = { torso = 0.6, neck = 1.6, wing = 0.4, tail = 1.6, legs = 0, head = 0.9, extras = { "hood" } },
@@ -64,8 +91,13 @@ local PLAN = {
 	angel = { torso = 0.9, neck = 1.0, wing = 1.5, tail = 0.8, legs = 2, head = 0.9, extras = { "halo" } },
 }
 
-local function hasExtra(plan, name: string): boolean
+local function hasExtra(plan: Plan, name: string): boolean
 	return table.find(plan.extras, name) ~= nil
+end
+
+local function put(rig: Rig, key: string, target: CFrame)
+	local p = rig.parts[key]
+	if p then p.CFrame = target end
 end
 
 local poseRig: (Rig, number, number) -> ()
@@ -73,122 +105,146 @@ local poseRig: (Rig, number, number) -> ()
 function Render.buildRig(root: BasePart, speciesId: string, scale: number, pursuing: boolean?): Rig?
 	local sp = Species.ById[speciesId]
 	if not sp then return nil end
-	local plan = PLAN[sp.body] or PLAN.drake
+	local plan: Plan = PLAN[sp.body] or PLAN.drake
 	local model = Instance.new("Model")
 	model.Name = "Rig_" .. sp.name
 	model.Parent = root
 	local s = scale
 	local c = sp.colors
 	local dark = c.deep
+	local phase = (sp.globalIndex % 17) / 17 * math.pi * 2
+	local baseEnergy = 0
+	if root.Name == "HatchRevealRoot" then
+		baseEnergy = 0.42
+	elseif root.Name == "ArenaFighter" then
+		baseEnergy = 0.24
+	end
 	local rig: Rig = {
 		root = root,
 		model = model,
 		speciesId = speciesId,
 		scale = s,
+		plan = plan,
 		parts = {},
 		wings = {},
 		tail = {},
 		legs = {},
 		heads = {},
-		phase = math.random() * math.pi * 2,
+		phase = phase,
 		pursuing = pursuing or false,
 		lastPos = root.Position,
 		velocity = Vector3.new(),
+		baseEnergy = baseEnergy,
+		energy = baseEnergy,
+		flapPhase = phase,
+		bank = 0,
+		pitch = 0,
+		squash = 0,
+		yawRate = 0,
+		lastFwd = Vector3.new(0, 0, -1),
 	}
 	local M = Enum.Material.SmoothPlastic
 	-- torso
-	local torso = part(model, root, Vector3.new(3.2, 2.6, 5.2) * s * plan.torso, c.primary, M)
+	local torso = part(model, "torso", Vector3.new(3.2, 2.6, 5.2) * s * plan.torso, c.primary, M)
 	rig.parts.torso = torso
-	local belly = part(model, root, Vector3.new(2.4, 1.4, 4.4) * s * plan.torso, c.secondary, M)
+	local belly = part(model, "belly", Vector3.new(2.4, 1.4, 4.4) * s * plan.torso, c.secondary, M)
 	rig.parts.belly = belly
 	-- neck + head
 	local neckLen = 2.6 * s * plan.neck
-	local neck = part(model, root, Vector3.new(1.5, 1.5, neckLen) * s * 0.9, c.primary, M)
+	local neck = part(model, "neck", Vector3.new(1.5, 1.5, neckLen) * s * 0.9, c.primary, M)
 	rig.parts.neck = neck
 	local headCount = hasExtra(plan, "multihead") and 3 or 1
 	for i = 1, headCount do
-		local head = part(model, root, Vector3.new(1.9, 1.7, 2.2) * s * plan.head, c.primary, M)
-		local snout = part(model, root, Vector3.new(1.2, 0.8, 1.4) * s * plan.head, c.secondary, M)
-		local eyeL = part(model, root, Vector3.new(0.28, 0.28, 0.28) * s, c.accent, Enum.Material.Neon)
-		local eyeR = part(model, root, Vector3.new(0.28, 0.28, 0.28) * s, c.accent, Enum.Material.Neon)
+		local head = part(model, "head" .. i, Vector3.new(1.9, 1.7, 2.2) * s * plan.head, c.primary, M)
+		local snout = part(model, "snout" .. i, Vector3.new(1.2, 0.8, 1.4) * s * plan.head, c.secondary, M)
+		local eyeL = part(model, "eyeL" .. i, Vector3.new(0.28, 0.28, 0.28) * s, c.accent, Enum.Material.Neon)
+		local eyeR = part(model, "eyeR" .. i, Vector3.new(0.28, 0.28, 0.28) * s, c.accent, Enum.Material.Neon)
 		rig.parts["head" .. i] = head
 		rig.parts["snout" .. i] = snout
 		rig.parts["eyeL" .. i] = eyeL
 		rig.parts["eyeR" .. i] = eyeR
 		table.insert(rig.heads, head)
 		-- horns
-		local horn = part(model, root, Vector3.new(0.4, 1.6, 0.4) * s * plan.head, c.accent, Enum.Material.SmoothPlastic)
+		local horn = part(model, "horn" .. i, Vector3.new(0.4, 1.6, 0.4) * s * plan.head, c.accent, M)
 		rig.parts["horn" .. i] = horn
 		if hasExtra(plan, "antlers") then
-			local a1 = part(model, root, Vector3.new(0.3, 2.2, 0.3) * s, c.accent)
-			local a2 = part(model, root, Vector3.new(0.3, 1.6, 0.3) * s, c.accent)
+			local a1 = part(model, "antler" .. i, Vector3.new(0.3, 2.2, 0.3) * s, c.accent)
+			local a2 = part(model, "antlerB" .. i, Vector3.new(0.3, 1.6, 0.3) * s, c.accent)
 			rig.parts["antler" .. i] = a1
 			rig.parts["antlerB" .. i] = a2
 		end
 		if hasExtra(plan, "beak") then
-			local beak = part(model, root, Vector3.new(0.7, 0.7, 1.2) * s, c.accent, Enum.Material.SmoothPlastic)
+			local beak = part(model, "beak" .. i, Vector3.new(0.7, 0.7, 1.2) * s, c.accent, M)
 			rig.parts["beak" .. i] = beak
 		end
 	end
-	-- wings: two segments per side
+	-- wings: inner sail + outer sail + two trailing feather tips per side,
+	-- plus a neon membrane stripe on the outer face of the outer sail.
+	local tipScale = math.max(0.5, plan.wing)
 	for side = -1, 1, 2 do
-		local w1 = part(model, root, Vector3.new(0.25, 2.4, 3.4) * s * plan.wing, c.secondary, M)
-		local w2 = part(model, root, Vector3.new(0.2, 1.6, 3.0) * s * plan.wing, c.deep, M)
+		local w1 = part(model, "wing1_" .. side, Vector3.new(0.26, 2.4, 3.4) * s * plan.wing, c.secondary, M)
+		local w2 = part(model, "wing2_" .. side, Vector3.new(0.2, 1.6, 3.0) * s * plan.wing, c.deep, M)
 		table.insert(rig.wings, w1)
 		table.insert(rig.wings, w2)
 		rig.parts["wing1_" .. side] = w1
 		rig.parts["wing2_" .. side] = w2
+		rig.parts["wingtip1_" .. side] = part(model, "wingtip1_" .. side, Vector3.new(0.16, 0.5, 2.2) * s * tipScale, c.accent, M)
+		rig.parts["wingtip2_" .. side] = part(model, "wingtip2_" .. side, Vector3.new(0.14, 0.4, 1.7) * s * tipScale, c.secondary, M)
 		-- membrane glow stripe
-		local stripe = part(model, root, Vector3.new(0.1, 0.4, 2.6) * s * plan.wing, c.accent, Enum.Material.Neon)
+		local stripe = part(model, "wingstripe_" .. side, Vector3.new(0.12, 0.42, 2.6) * s * plan.wing, c.accent, Enum.Material.Neon)
 		rig.parts["wingstripe_" .. side] = stripe
 	end
-	-- tail
+	-- tail: three hinged segments + glowing tip
+	local tailScale = math.max(0.6, plan.tail)
 	for i = 1, 3 do
-		local t = part(model, root, Vector3.new(1.1 - i * 0.2, 1.0 - i * 0.2, 1.8) * s * plan.tail, c.primary, M)
+		local t = part(model, "tail" .. i, Vector3.new(1.1 - i * 0.2, 1.0 - i * 0.2, 1.8) * s * plan.tail, c.primary, M)
 		table.insert(rig.tail, t)
 		rig.parts["tail" .. i] = t
 	end
+	rig.parts.tailtip = part(model, "tailtip", Vector3.new(0.55, 0.34, 1.15) * s * tailScale, c.accent, Enum.Material.Neon)
 	if hasExtra(plan, "tailblade") then
-		rig.parts.tailblade = part(model, root, Vector3.new(0.3, 1.2, 1.6) * s, c.accent, Enum.Material.Neon)
+		rig.parts.tailblade = part(model, "tailblade", Vector3.new(0.3, 1.2, 1.6) * s, c.accent, Enum.Material.Neon)
 	end
 	-- legs
-	for i = 1, math.max(2, plan.legs) do
-		local leg = part(model, root, Vector3.new(0.7, 2.2, 0.7) * s, dark, M)
+	local legCount = math.max(2, plan.legs)
+	for i = 1, legCount do
+		local leg = part(model, "leg" .. i, Vector3.new(0.7, 2.2, 0.7) * s, dark, M)
 		table.insert(rig.legs, leg)
 		rig.parts["leg" .. i] = leg
 	end
 	-- back spikes
 	for i = 1, 3 do
-		rig.parts["spike" .. i] = part(model, root, Vector3.new(0.3, 0.9 - i * 0.15, 0.6) * s, c.accent, Enum.Material.SmoothPlastic)
+		rig.parts["spike" .. i] = part(model, "spike" .. i, Vector3.new(0.3, 0.9 - i * 0.15, 0.6) * s, c.accent, M)
 	end
 	if hasExtra(plan, "shell") then
-		rig.parts.shell = part(model, root, Vector3.new(3.6, 1.6, 4.4) * s, c.deep, Enum.Material.Rock, Enum.PartType.Ball)
+		rig.parts.shell = part(model, "shell", Vector3.new(3.6, 1.6, 4.4) * s, c.deep, Enum.Material.Rock, Enum.PartType.Ball)
 	end
 	if hasExtra(plan, "carapace") then
-		rig.parts.carapace = part(model, root, Vector3.new(3.4, 1.2, 4.6) * s, c.deep, Enum.Material.Glass, Enum.PartType.Ball)
+		rig.parts.carapace = part(model, "carapace", Vector3.new(3.4, 1.2, 4.6) * s, c.deep, Enum.Material.Glass, Enum.PartType.Ball)
 	end
 	if hasExtra(plan, "halo") then
-		rig.parts.halo = part(model, root, Vector3.new(1.8, 0.22, 1.8) * s, c.accent, Enum.Material.Neon, Enum.PartType.Cylinder)
+		-- Cylinder axis is local X; sizing height 0.22 and diameter 1.8 lets the
+		-- 90-degree Z pose lay it flat as a horizontal glowing halo disc.
+		rig.parts.halo = part(model, "halo", Vector3.new(0.22, 1.8, 1.8) * s, c.accent, Enum.Material.Neon, Enum.PartType.Cylinder)
 	end
 	if hasExtra(plan, "hood") then
-		rig.parts.hood = part(model, root, Vector3.new(2.6, 1.6, 1.6) * s, c.secondary, M)
+		rig.parts.hood = part(model, "hood", Vector3.new(2.6, 1.6, 1.6) * s, c.secondary, M)
 	end
 	if hasExtra(plan, "fins") then
 		for i = 1, 2 do
-			rig.parts["fin" .. i] = part(model, root, Vector3.new(0.2, 1.0, 2.2) * s, c.accent, Enum.Material.Neon)
+			rig.parts["fin" .. i] = part(model, "fin" .. i, Vector3.new(0.2, 1.0, 2.2) * s, c.accent, Enum.Material.Neon)
 		end
 	end
 	if hasExtra(plan, "mane") then
 		for i = 1, 3 do
-			rig.parts["mane" .. i] = part(model, root, Vector3.new(0.4, 1.2 - i * 0.2, 0.8) * s, c.secondary, M)
+			rig.parts["mane" .. i] = part(model, "mane" .. i, Vector3.new(0.4, 1.2 - i * 0.2, 0.8) * s, c.secondary, M)
 		end
 	end
 	if hasExtra(plan, "floating") then
 		for i = 1, 2 do
-			rig.parts["stone" .. i] = part(model, root, Vector3.new(1.1, 1.1, 1.1) * s, c.deep, Enum.Material.Rock)
+			rig.parts["stone" .. i] = part(model, "stone" .. i, Vector3.new(1.1, 1.1, 1.1) * s, c.deep, Enum.Material.Rock)
 		end
 	end
-	rig.phase = (sp.globalIndex % 17) / 17 * math.pi * 2
 	Render.rigs[root] = rig
 	-- Elemental aura particles around every dragon rig (destroyed with the
 	-- root). Arena fighters and the hatch reveal burn brightest.
@@ -223,80 +279,224 @@ poseRig = function(rig: Rig, t: number, dt: number)
 	end
 	local cf = root.CFrame
 	local s = rig.scale
-	local flapSpeed = rig.pursuing and 9 or 2.2
-	local flap = math.sin(t * flapSpeed + rig.phase) * (rig.pursuing and 0.85 or 0.35)
-	local bob = math.sin(t * (rig.pursuing and 4 or 1.3) + rig.phase) * 0.6 * s
-	local sway = math.sin(t * 1.8 + rig.phase) * 0.15
-	local base = cf * CFrame.new(0, 1.2 * s + bob, 0)
+	local plan = rig.plan
+	local step = math.clamp(dt, 0, 0.1)
 
-	local torso = rig.parts.torso
-	if torso then torso.CFrame = base end
-	local belly = rig.parts.belly
-	if belly then belly.CFrame = base * CFrame.new(0, -1.0 * s, 0.2 * s) end
-	local neck = rig.parts.neck
-	if neck then
-		neck.CFrame = base * CFrame.new(0, 1.3 * s, -2.4 * s) * CFrame.Angles(math.rad(-38) + sway * 0.2, 0, sway * 0.1)
+	-- 1. Read the root marker's real motion ---------------------------------
+	local vel = rig.velocity
+	local rawSpeed = 0
+	if step > 0.0001 then
+		local raw = (cf.Position - rig.lastPos) / step
+		rawSpeed = raw.Magnitude
+		if rawSpeed < 140 then
+			vel = vel:Lerp(raw, 1 - math.exp(-step * 14))
+		else
+			-- Tween-driven teleports and freshly staged markers: drop the spike.
+			vel = Vector3.new()
+		end
 	end
-	for i, head in rig.heads do
-		local offset = (i - (#rig.heads + 1) / 2) * 1.4
-		local headCF = base * CFrame.new(offset * s, 2.5 * s, -3.9 * s) * CFrame.Angles(math.rad(10) + math.sin(t * 2 + i) * 0.08, sway * 0.3, offset * 0.08)
-		head.CFrame = headCF
-		local snout = rig.parts["snout" .. i]
-		if snout then snout.CFrame = headCF * CFrame.new(0, -0.3 * s, -1.6 * s) end
-		local eyeL = rig.parts["eyeL" .. i]
-		if eyeL then eyeL.CFrame = headCF * CFrame.new(-0.62 * s, 0.35 * s, -0.8 * s) end
-		local eyeR = rig.parts["eyeR" .. i]
-		if eyeR then eyeR.CFrame = headCF * CFrame.new(0.62 * s, 0.35 * s, -0.8 * s) end
-		local horn = rig.parts["horn" .. i]
-		if horn then horn.CFrame = headCF * CFrame.new(0, 0.9 * s, 0.4 * s) * CFrame.Angles(math.rad(-24), 0, 0) end
-		local antler = rig.parts["antler" .. i]
-		if antler then antler.CFrame = headCF * CFrame.new(-0.5 * s, 1.2 * s, 0.2 * s) * CFrame.Angles(0, 0, math.rad(-26)) end
-		local antlerB = rig.parts["antlerB" .. i]
-		if antlerB then antlerB.CFrame = headCF * CFrame.new(0.5 * s, 1.2 * s, 0.2 * s) * CFrame.Angles(0, 0, math.rad(26)) end
-		local beak = rig.parts["beak" .. i]
-		if beak then beak.CFrame = headCF * CFrame.new(0, -0.2 * s, -1.5 * s) end
+	rig.velocity = vel
+	rig.lastPos = cf.Position
+
+	local look = cf.LookVector
+	local flatLook = Vector3.new(look.X, 0, look.Z)
+	if flatLook.Magnitude < 0.01 then
+		flatLook = Vector3.new(0, 0, -1)
+	else
+		flatLook = flatLook.Unit
 	end
+
+	local vSpeed = vel.Y
+	local targetEnergy = math.clamp(vel.Magnitude / 15, 0, 1)
+	if targetEnergy < rig.baseEnergy then targetEnergy = rig.baseEnergy end
+	if step > 0 then
+		local energyRate = targetEnergy > rig.energy and 9 or 2.6
+		rig.energy += (targetEnergy - rig.energy) * (1 - math.exp(-step * energyRate))
+	end
+	local e = rig.energy
+
+	-- Forward speed drives the dash stretch (Colosseum lunge / diving attack).
+	local forwardSpeed = vel:Dot(flatLook)
+	local dashTarget = math.clamp((forwardSpeed - 15) / 42, 0, 1)
+	if step > 0 then
+		local dashRate = dashTarget > rig.squash and 22 or 7
+		rig.squash += (dashTarget - rig.squash) * (1 - math.exp(-step * dashRate))
+	end
+	local squash = rig.squash
+
+	-- Yaw rate -> bank into turns; vertical speed -> pitch.
+	if step > 0.0001 and rawSpeed < 120 then
+		local dot = math.clamp(rig.lastFwd.X * flatLook.X + rig.lastFwd.Z * flatLook.Z, -1, 1)
+		local yaw = math.atan2(rig.lastFwd.Z * flatLook.X - rig.lastFwd.X * flatLook.Z, dot)
+		if math.abs(yaw) < 1.4 then
+			local yawRate = yaw / step
+			rig.yawRate += (yawRate - rig.yawRate) * (1 - math.exp(-step * 9))
+		end
+	end
+	local bankTarget = math.clamp(rig.yawRate * 0.22, -0.6, 0.6)
+	local pitchTarget = math.clamp(vSpeed * 0.022, -0.32, 0.38) - squash * 0.16
+	if step > 0 then
+		rig.bank += (bankTarget - rig.bank) * (1 - math.exp(-step * 7))
+		rig.pitch += (pitchTarget - rig.pitch) * (1 - math.exp(-step * 8))
+	end
+	local bank = rig.bank
+	local pitch = rig.pitch
+	rig.lastFwd = flatLook
+
+	-- 2. Wing beat clock -----------------------------------------------------
+	local flapRate = 2.1 + e * 7.4 + squash * 3.0
+	rig.flapPhase = (rig.flapPhase + step * flapRate) % (math.pi * 2)
+	local fp = rig.flapPhase
+	local up = math.sin(fp)
+	local upStroke = 0.5 + 0.5 * math.sin(fp - 0.35)
+	local lag = math.sin(fp - 0.62)
+	local tipLag = math.sin(fp - 1.3)
+	local breathe = math.sin(t * 1.35 + rig.phase)
+	local bob = (math.sin(fp - 1.15) * (0.16 + 0.45 * e) + breathe * 0.10 * (1 - 0.4 * e)) * s
+
+	local base = cf * CFrame.Angles(pitch, 0, bank * 0.85) * CFrame.new(0, 1.2 * s + bob, 0)
+
+	-- 3. Torso, belly, spikes ------------------------------------------------
+	put(rig, "torso", base)
+	put(rig, "belly", base * CFrame.new(0, -1.0 * s, 0.2 * s))
+	for i = 1, 3 do
+		local wave = math.sin(fp * 0.5 - i * 0.6 + rig.phase) * 0.06 * (0.4 + e)
+		put(rig, "spike" .. i, base * CFrame.new(0, 1.28 * s, (-1 + i * 1.1) * s) * CFrame.Angles(math.rad(-20) + wave + pitch * 0.25, 0, bank * 0.25))
+	end
+
+	-- 4. Neck + heads (gaze eases as speed rises, nods with the wing beat) ---
+	local idle = 1 - 0.55 * e
+	local sway = math.sin(t * 1.6 + rig.phase) * 0.16 * idle
+	local lookYaw = math.sin(t * 0.85 + rig.phase * 1.7) * 0.15 * idle + bank * 0.3
+	local nod = math.sin(fp - 0.7) * 0.05 * (0.35 + e) + math.sin(t * 2.1 + rig.phase) * 0.025
+	put(rig, "neck", base * CFrame.new(0, 1.3 * s, -2.4 * s) * CFrame.Angles(math.rad(-38) + sway * 0.45 + pitch * 0.45 + squash * 0.15, sway * 0.8, sway * 0.22 - bank * 0.3))
+	for i = 1, #rig.heads do
+		local spread = (i - (#rig.heads + 1) / 2) * 1.4
+		local headBob = math.sin(t * 2.0 + i * 1.3 + rig.phase) * 0.05 * idle
+		local headCF = base
+			* CFrame.new(spread * s, 2.5 * s + (headBob + nod * 0.25) * s, -3.9 * s + sway * 0.25 * s)
+			* CFrame.Angles(math.rad(10) + nod + headBob + pitch * 0.3, sway * 0.32 + lookYaw + spread * 0.05, spread * 0.08 + sway * 0.12 - bank * 0.3)
+		put(rig, "head" .. i, headCF)
+		put(rig, "snout" .. i, headCF * CFrame.new(0, -0.3 * s, -1.6 * s))
+		put(rig, "eyeL" .. i, headCF * CFrame.new(-0.62 * s, 0.35 * s, -0.8 * s))
+		put(rig, "eyeR" .. i, headCF * CFrame.new(0.62 * s, 0.35 * s, -0.8 * s))
+		put(rig, "horn" .. i, headCF * CFrame.new(0, 0.9 * s, 0.4 * s) * CFrame.Angles(math.rad(-24), 0, 0))
+		put(rig, "antler" .. i, headCF * CFrame.new(-0.5 * s, 1.2 * s, 0.2 * s) * CFrame.Angles(0, 0, math.rad(-26)))
+		put(rig, "antlerB" .. i, headCF * CFrame.new(0.5 * s, 1.2 * s, 0.2 * s) * CFrame.Angles(0, 0, math.rad(26)))
+		put(rig, "beak" .. i, headCF * CFrame.new(0, -0.2 * s, -1.5 * s))
+	end
+
+	-- 5. Wing chains: shoulder -> wrist -> trailing feather tips --------------
+	local ws = 0.85 + 0.2 * math.min(plan.wing, 1.5)
+	local ampIn = 0.16 + e * 0.6
+	local ampOut = 0.10 + e * 0.48
 	for side = -1, 1, 2 do
 		local w1 = rig.parts["wing1_" .. side]
 		local w2 = rig.parts["wing2_" .. side]
-		local stripe = rig.parts["wingstripe_" .. side]
 		if w1 and w2 then
-			local shoulder = base * CFrame.new(side * 1.5 * s, 0.7 * s, -0.4 * s) * CFrame.Angles(0, 0, side * (math.rad(8) + flap * 0.5))
-			w1.CFrame = shoulder * CFrame.new(side * 1.4 * s, 0.4 * s, 0) * CFrame.Angles(0, 0, side * flap * 0.8)
-			w2.CFrame = shoulder * CFrame.new(side * 3.4 * s, 0.9 * s, 0.4 * s) * CFrame.Angles(0, side * 0.3, side * (flap * 1.1 + 0.25))
-			if stripe then stripe.CFrame = w2.CFrame * CFrame.new(0, 0, 0) end
+			local shoulder = base * CFrame.new(side * 1.15 * s, 0.72 * s, -0.65 * s)
+			local a1 = 0.12 + up * ampIn * (1 - 0.4 * squash) - squash * 0.18
+			local sweepIn = 0.05 + 0.14 * e * upStroke + squash * 0.5
+			local inner = shoulder * CFrame.Angles(0, -side * sweepIn, side * a1)
+			w1.CFrame = inner * CFrame.new(side * 1.35 * s * ws, 0.1 * s, 0) * CFrame.Angles(0, 0, side * 0.08)
+
+			local wrist = inner * CFrame.new(side * 2.6 * s * ws, 0.06 * s, 0)
+			local a2 = 0.2 + lag * ampOut * (1 - 0.3 * squash) - squash * 0.3
+			local sweepOut = 0.07 + 0.24 * e * upStroke + squash * 0.85
+			local outer = wrist * CFrame.Angles(0, -side * sweepOut, side * a2)
+			local w2CF = outer * CFrame.new(side * 1.3 * s * ws, 0, 0)
+			w2.CFrame = w2CF
+			put(rig, "wingstripe_" .. side, w2CF * CFrame.new(side * 0.14 * s * ws, 0, 0.15 * s * ws))
+
+			local tipBase = outer * CFrame.new(side * 1.3 * s * ws, 0.12 * s, 0.15 * s * ws)
+			local flutter = math.sin(fp * 2 + side * 0.6) * 0.05 * e
+			put(
+				rig,
+				"wingtip1_" .. side,
+				tipBase
+					* CFrame.Angles(math.rad(-10) + tipLag * 0.2 + flutter, -side * (0.3 + sweepOut * 0.5), side * (0.08 + tipLag * 0.32))
+					* CFrame.new(0, 0, 0.5 * s * ws)
+			)
+			put(
+				rig,
+				"wingtip2_" .. side,
+				tipBase
+					* CFrame.Angles(math.rad(-16) + tipLag * 0.26 - flutter, -side * (0.55 + sweepOut * 0.6), side * (0.02 + tipLag * 0.42))
+					* CFrame.new(0, -0.06 * s, 0.85 * s * ws)
+			)
 		end
 	end
-	for i, tailPart in rig.tail do
-		local t2 = i / #rig.tail
-		tailPart.CFrame = base * CFrame.new(0, -0.2 * s + t2 * 0.9 * s, (2.4 + i * 1.3) * s) * CFrame.Angles(0, math.sin(t * 2.4 - i * 0.7 + rig.phase) * (0.16 + t2 * 0.2), 0)
+
+	-- 6. Tail chain: travelling wave down three hinged segments + tip ---------
+	local tailN = #rig.tail
+	if tailN > 0 then
+		local tailScale = math.max(0.6, plan.tail)
+		local swim = t * (1.9 + e * 3.2) + rig.phase
+		local stream = 1 - 0.55 * squash
+		local tailChain = base * CFrame.new(0, 0.12 * s, 2.3 * s)
+		for i = 1, tailN do
+			local frac = i / tailN
+			local yaw = math.sin(swim - i * 0.85) * (0.11 + 0.17 * frac + 0.14 * e * frac) * stream + bank * (0.22 + 0.26 * frac)
+			local lift = (-0.04 - 0.1 * e) * (1 - 0.5 * squash)
+				+ math.sin(swim * 0.85 - i * 0.7 + 1.1) * (0.05 + 0.07 * frac) * stream
+				+ pitch * 0.35
+			tailChain = tailChain * CFrame.Angles(lift, yaw, 0) * CFrame.new(0, 0, 1.4 * s * tailScale)
+			rig.tail[i].CFrame = tailChain
+		end
+		put(rig, "tailtip", tailChain * CFrame.new(0, 0.02 * s, 1.05 * s * tailScale) * CFrame.Angles(math.rad(-14), 0, 0))
+		put(rig, "tailblade", tailChain * CFrame.new(0, 0.28 * s, 1.3 * s * tailScale) * CFrame.Angles(math.rad(-22), 0, 0))
 	end
-	if rig.parts.tailblade then
-		rig.parts.tailblade.CFrame = base * CFrame.new(0, 0.8 * s, 7.0 * s) * CFrame.Angles(math.rad(-20), 0, math.rad(180))
+
+	-- 7. Legs: diagonal gait on the ground, tucked flight pose at speed -------
+	local legCount = #rig.legs
+	if legCount > 0 then
+		local pairs = math.ceil(legCount / 2)
+		local gait = t * (2.2 + e * 9.5) + rig.phase
+		local strideAmp = (0.06 + 0.55 * e) * (1 - 0.35 * squash)
+		local tuck = math.clamp((e - 0.35) / 0.5, 0, 1)
+		for i = 1, legCount do
+			local side = (i % 2 == 0) and 1 or -1
+			local pair = math.ceil(i / 2)
+			local front = pair == 1
+			local samePhase = (side == -1) == (pair % 2 == 1)
+			local legGait = gait + (samePhase and 0 or math.pi)
+			local swing = math.sin(legGait) * strideAmp
+			local lift = math.max(0, math.cos(legGait)) * 0.22 * e * (1 - tuck)
+			local tuckPitch = -tuck * (front and 0.72 or 0.5) + math.sin(fp - 0.8 + i * 0.4) * 0.1 * e
+			local legPitch = swing * (1 - tuck * 0.75) + tuckPitch - squash * (front and 0.35 or 0.2)
+			local zBase = (pair - (pairs + 1) / 2) * 2.4 * s
+			put(rig, "leg" .. i, base * CFrame.new(side * 1.2 * s, -1.4 * s + lift * s, zBase) * CFrame.Angles(legPitch, 0, side * 0.06))
+		end
 	end
-	for i, leg in rig.legs do
-		local side = (i % 2 == 0) and 1 or -1
-		local front = i <= 2
-		local swing = math.sin(t * (rig.pursuing and 7 or 1.5) + i) * (rig.pursuing and 0.5 or 0.12)
-		leg.CFrame = base * CFrame.new(side * 1.2 * s, -1.4 * s, (front and -1.2 or 1.2) * s) * CFrame.Angles(swing, 0, 0)
-	end
-	for i = 1, 3 do
-		local spike = rig.parts["spike" .. i]
-		if spike then spike.CFrame = base * CFrame.new(0, 1.3 * s, (-1 + i * 1.1) * s) * CFrame.Angles(math.rad(-20), 0, 0) end
-	end
-	if rig.parts.shell then rig.parts.shell.CFrame = base * CFrame.new(0, 0.6 * s, 0.4 * s) end
-	if rig.parts.carapace then rig.parts.carapace.CFrame = base * CFrame.new(0, 0.8 * s, 0.2 * s) end
-	if rig.parts.halo then rig.parts.halo.CFrame = base * CFrame.new(0, 3.4 * s, -3.0 * s) * CFrame.Angles(0, 0, math.rad(90)) end
-	if rig.parts.hood then rig.parts.hood.CFrame = base * CFrame.new(0, 1.9 * s, -2.9 * s) * CFrame.Angles(math.rad(-20), 0, 0) end
+
+	-- 8. Extras ---------------------------------------------------------------
+	put(rig, "shell", base * CFrame.new(0, 0.6 * s, 0.4 * s))
+	put(rig, "carapace", base * CFrame.new(0, 0.8 * s, 0.2 * s))
+	put(rig, "halo", base * CFrame.new(0, 3.45 * s + math.sin(t * 2.1 + rig.phase) * 0.16 * s + sway * 0.3 * s, -3.0 * s) * CFrame.Angles(0, 0, math.rad(90)))
+	put(rig, "hood", base * CFrame.new(0, 1.9 * s, -2.9 * s) * CFrame.Angles(math.rad(-20) + sway * 0.5, 0, sway * 0.2))
 	for i = 1, 2 do
-		local fin = rig.parts["fin" .. i]
-		if fin then fin.CFrame = base * CFrame.new(0, 0.4 * s, (i * 2.2 - 3) * s) * CFrame.Angles(0, math.rad(i == 1 and 18 or -18), math.rad(70)) end
-		local stone = rig.parts["stone" .. i]
-		if stone then stone.CFrame = base * CFrame.new((i == 1 and -2.4 or 2.4) * s, 1.2 * s + math.sin(t * 1.4 + i) * 0.5, 0) end
+		put(
+			rig,
+			"fin" .. i,
+			base
+				* CFrame.new(0, 0.4 * s, (i * 2.2 - 3) * s)
+				* CFrame.Angles(0, math.rad(i == 1 and 18 or -18) + math.sin(t * (2 + e * 4) + i) * 0.14, math.rad(70))
+		)
+		put(
+			rig,
+			"stone" .. i,
+			base * CFrame.new((i == 1 and -2.4 or 2.4) * s, 1.2 * s + math.sin(t * 1.4 + i + rig.phase) * 0.5 * (1 + e), 0.3 * s * math.sin(t * 1.1 + i))
+		)
 	end
 	for i = 1, 3 do
-		local mane = rig.parts["mane" .. i]
-		if mane then mane.CFrame = base * CFrame.new(0, (1.6 - i * 0.4) * s, (-2.4 - i * 0.4) * s) * CFrame.Angles(math.rad(-30), 0, 0) end
+		local maneSway = math.sin(t * (2.2 + e * 2.5) + i * 0.8 + rig.phase) * 0.08 * (0.4 + e)
+		put(
+			rig,
+			"mane" .. i,
+			base
+				* CFrame.new(0, (1.6 - i * 0.4) * s, (-2.4 - i * 0.4) * s)
+				* CFrame.Angles(math.rad(-30) + maneSway + sway * 0.3, maneSway * 0.8, 0)
+		)
 	end
 end
 

@@ -1209,7 +1209,6 @@ function HUD.onEvent(kind: string, payload: any)
 		if state.panel == "eggs" then renderPanel() end
 	elseif kind == Net.EV.DRAGON then
 		if payload.action == "hatched" then
-			Sfx.play("hatch")
 			table.insert(state.inventory.dragons, payload.dragon)
 			HUD.toast("Hatched " .. payload.dragon.name .. "!", "good")
 			HUD.reward(0, payload.dragon.name .. " joined your roost")

@@ -1,0 +1,28 @@
+set mode=idle
+[idle] samples=97 dur=1.61s
+root: meanSpeed=0.00 fwdRange=0.0..0.0 yawRateAvgSign=0.0deg/s yawRateAbs=0.0deg/s
+torso: roll=0.00..0.00 pitch=-0.00..-0.00 meanPitch=0.0
+wingtip1: y=1.53..5.27 (amp=1.87 cycles=1.0) x=-6.44..-5.34 z=0.41..0.58
+wingtip2: x=-5.99..-4.94 z=0.62..0.84
+tail: tail1.x=-0.24..0.24 tailtip.x=-1.91..1.90 tailtip.z=7.10..7.74
+legs: leg1 pitch=-10.17..10.70 mean=-0.4 z=0.00..0.00 | leg3 pitch=0.00..0.00 mean=0.0
+
+set mode=circle
+[circle] samples=96 dur=1.60s
+root: meanSpeed=15.54 fwdRange=0.0..35.0 yawRateAvgSign=118.3deg/s yawRateAbs=118.3deg/s
+torso: roll=-22.30..-21.91 pitch=-2.45..1.80 meanPitch=-0.3
+wingtip1: y=0.88..7.46 (amp=3.29 cycles=2.0) x=-5.66..-0.32 z=0.40..1.87
+wingtip2: x=-5.25..-0.40 z=0.50..1.98
+tail: tail1.x=-0.04..1.24 tailtip.x=-2.56..2.50 tailtip.z=5.22..8.17
+legs: leg1 pitch=-50.87..-25.57 mean=-37.6 z=-0.04..0.66 | leg3 pitch=0.00..0.00 mean=0.0
+
+set mode=lunge
+[lunge] samples=97 dur=1.62s
+root: meanSpeed=25.27 fwdRange=-144.5..236.9 yawRateAvgSign=0.0deg/s yawRateAbs=0.0deg/s
+torso: roll=-0.00..-0.00 pitch=-4.97..0.71 meanPitch=-1.2
+wingtip1: y=-1.02..6.30 (amp=3.66 cycles=2.0) x=-6.40..-3.67 z=-1.62..4.43
+wingtip2: x=-5.97..-3.42 z=-1.42..4.59
+tail: tail1.x=-0.27..0.28 tailtip.x=-2.22..2.27 tailtip.z=4.94..11.53
+legs: leg1 pitch=-58.84..-8.53 mean=-34.0 z=-2.33..3.90 | leg3 pitch=0.00..0.00 mean=0.0
+
+console_error_lines=0
