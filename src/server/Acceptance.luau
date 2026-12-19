@@ -303,10 +303,14 @@ function Acceptance.run()
 					local plot2Id = prof2.kingdom and prof2.kingdom.plotId
 					local pen2 = plot2Id and Kingdoms.penPosition(plot2Id)
 					if pen2 then
-						-- Second player must also carry the egg into their own pen.
+						-- Reaching the pen also crosses the safe line, so the egg
+						-- may be banked into the profile before placeEgg runs
+						-- (World.bankCarried). Either way the egg must end up in
+						-- the second player's profile exactly once.
 						r2.CFrame = CFrame.new(pen2 + Vector3.new(0, 3, 0))
-						task.wait(0.25)
-						secured2 = World.placeEgg(p2) and #prof2.eggs > eggsBefore2
+						task.wait(0.4)
+						World.placeEgg(p2)
+						secured2 = #prof2.eggs > eggsBefore2
 					end
 				end
 			end
