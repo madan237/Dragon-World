@@ -20,3 +20,15 @@ Game Started
 == SOUND BANK == roles=19 takes=48 loaded=48 lenMismatch=0 bad=[]
 == RIG RARITY BRANCHES == Common(mossmaw_1) rig=true sparks=2 lights=0 trails=1 cores=1 | Divine(aetherion_1) rig=true sparks=6 lights=1 trails=1 cores=1
 == CONSOLE == errors=0
+
+== TIER SCAN ==
+== EGG TIER SCAN == tagged=8 best=Rare tier=3 at=178,25,2808 [Halo=1 Rune=4 StarFlare=3]
+== CONSOLE == errors=0
+
+== TIER SCAN ==
+== EGG TIER SCAN == sabuiltin_Assistant.rbxm.Assistant.Packages._Index.AssistantUI.AssistantUI.Tools.ExecuteLuauTool:285: sabuiltin_Assistant.rbxm.Assistant.Packages._Index.AssistantUI.AssistantUI.Util.CommandExecution:80: AssistantCommand:2: attempt to index nil with 'ensureRegion'
+== CONSOLE == errors=1 :: AssistantCommand:2: attempt to index nil with 'ensureRegion'
+
+== TIER SCAN ==
+== EGG TIER SCAN == tagged=48 best=Mythical tier=6 at=-195,28,29932 [CelestialLight=1 CelestialMist=1 Halo=1 LightPillar=1 Rune=4 StarFlare=3]
+== CONSOLE == errors=0

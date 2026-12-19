@@ -202,7 +202,8 @@ What the build now does (see ledger 11.33):
 
 Honest gaps against the reference: the giant guards are still procedural
 part-built dragons (no imported meshes), the heartbeat is a repeated
-one-shot rather than a seamless music loop, the RUN banner is built from
-Roblox GUI primitives rather than designed PNG art, and the rarest egg aura
-extras (pillar/mist/light, tier 5+) are code-verified but not yet seen live
-because no Mythical+ egg had spawned when the audit ran.
+one-shot rather than a seamless music loop, and the RUN banner is built from
+Roblox GUI primitives rather than designed PNG art. The rarest egg aura
+extras are no longer a gap: a live tier-6 Mythical egg was measured carrying
+its light pillar, mist, PointLight, halo, 4 runes and 3 star flares
+(evidence/celestial_visual_audit.txt, TIER SCAN).
