@@ -84,6 +84,15 @@ local sprintButton: TextButton
 local actionButton: TextButton
 local actionButtonLabel: TextLabel
 local guardianVignette: Frame
+local runBanner: Frame
+local runTimer: TextLabel
+local runButtons: Frame
+local trapLabel: TextLabel
+local runPulse: any = nil
+local runVignette: any = nil
+local running = false
+local lastCarryCount = 0
+local stealPopups: { Frame } = {}
 local compactUi = false
 
 local TOAST_COLORS = { good = GREEN, bad = RED, info = TEAL }
@@ -207,7 +216,7 @@ local function button(parent: Instance, label: string, color: Color3, height: nu
 	corner(12, b)
 	textLabel(b, { Text = label, Size = UDim2.fromScale(1, 1), TextColor3 = INK, Font = Enum.Font.GothamBlack, TextScaled = true })
 	pad(6, b:FindFirstChildOfClass("TextLabel") :: Instance)
-	b.MouseButton1Click:Connect(function() Sfx.play("click") onClick() end)
+	b.MouseButton1Click:Connect(function() Sfx.play("ui_click") onClick() end)
 	return b
 end
 
@@ -345,7 +354,7 @@ function HUD.build()
 		})
 		stroke(INK, 2, 0.1, lbl)
 		local action = entry[3]
-		b.MouseButton1Click:Connect(function() Sfx.play("click") action() end)
+		b.MouseButton1Click:Connect(function() Sfx.play("ui_click") action() end)
 	end
 
 	-- Stats bottom-left/centre, above the thumbstick / jump zones on phones.
@@ -414,11 +423,129 @@ function HUD.build()
 		BackgroundTransparency = 1,
 	}, root)
 	guardianVignette.ZIndex = -1
-	local vignetteGradient = new("UIGradient", { Transparency = NumberSequence.new({
+	new("UIGradient", { Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0.55),
 		NumberSequenceKeypoint.new(0.35, 1),
 		NumberSequenceKeypoint.new(1, 1),
 	}) }, guardianVignette)
+
+	-- RUN!! banner: pulsing bold red while stolen eggs are in your hands.
+	runBanner = new("Frame", {
+		Name = "DK_RunBanner",
+		Size = UDim2.fromOffset(230, 58),
+		Position = UDim2.new(0.5, 0, 0.24, 0),
+		AnchorPoint = Vector2.new(0.5, 0),
+		BackgroundColor3 = RED,
+		BackgroundTransparency = 0.05,
+		Visible = false,
+		ZIndex = 4,
+	}, root)
+	corner(16, runBanner)
+	stroke(Color3.fromRGB(255, 240, 232), 3, 0, runBanner)
+	local runLabel = textLabel(runBanner, {
+		Text = "RUN!!",
+		Size = UDim2.new(1, 0, 0, 38),
+		Font = Enum.Font.GothamBlack,
+		TextColor3 = Color3.fromRGB(255, 252, 244),
+		ZIndex = 5,
+	})
+	stroke(INK, 2.5, 0.05, runLabel)
+	runTimer = textLabel(runBanner, {
+		Name = "DK_RunTimer",
+		Text = "",
+		Size = UDim2.new(1, -14, 0, 16),
+		Position = UDim2.fromOffset(7, 40),
+		Font = Enum.Font.GothamBold,
+		TextColor3 = Color3.fromRGB(255, 226, 214),
+		ZIndex = 5,
+	})
+
+	-- Bottom-centre run controls: they take the stats card's slot while you
+	-- carry eggs (Drop = hurl the pile, Trap = bear-trap hotbar x3).
+	runButtons = new("Frame", {
+		Name = "DK_RunButtons",
+		Size = UDim2.fromOffset(236, 74),
+		Position = UDim2.new(0.5, 0, 1, -70),
+		AnchorPoint = Vector2.new(0.5, 1),
+		BackgroundTransparency = 1,
+		Visible = false,
+		ZIndex = 4,
+	}, root)
+	new("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		Padding = UDim.new(0, 8),
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	}, runButtons)
+	local dropButton = new("TextButton", {
+		Name = "DK_DropButton",
+		Size = UDim2.fromOffset(112, 64),
+		BackgroundColor3 = RED,
+		Text = "",
+		AutoButtonColor = true,
+		ZIndex = 5,
+	}, runButtons)
+	corner(18, dropButton)
+	stroke(INK, 2.5, 0.1, dropButton)
+	-- White trash icon drawn from frames (nothing uploaded).
+	local trash = new("Frame", { Size = UDim2.fromOffset(22, 24), Position = UDim2.new(0, 18, 0.5, -4), AnchorPoint = Vector2.new(0, 0.5), BackgroundTransparency = 1, ZIndex = 6 }, dropButton)
+	new("Frame", { Size = UDim2.fromOffset(18, 3), Position = UDim2.fromOffset(2, 0), BackgroundColor3 = Color3.fromRGB(255, 252, 244), ZIndex = 6 }, trash)
+	new("Frame", { Size = UDim2.fromOffset(8, 3), Position = UDim2.fromOffset(7, -3), BackgroundColor3 = Color3.fromRGB(255, 252, 244), ZIndex = 6 }, trash)
+	local bin = new("Frame", { Size = UDim2.fromOffset(14, 17), Position = UDim2.fromOffset(4, 5), BackgroundColor3 = Color3.fromRGB(255, 252, 244), ZIndex = 6 }, trash)
+	corner(3, bin)
+	new("Frame", { Size = UDim2.fromOffset(2, 11), Position = UDim2.fromOffset(4, 3), BackgroundColor3 = RED, ZIndex = 7 }, bin)
+	new("Frame", { Size = UDim2.fromOffset(2, 11), Position = UDim2.fromOffset(8, 3), BackgroundColor3 = RED, ZIndex = 7 }, bin)
+	local dropLabel = textLabel(dropButton, {
+		Text = "DROP",
+		Size = UDim2.new(1, -46, 1, 0),
+		Position = UDim2.fromOffset(44, 0),
+		Font = Enum.Font.GothamBlack,
+		TextColor3 = Color3.fromRGB(255, 252, 244),
+		ZIndex = 6,
+	})
+	stroke(INK, 2, 0.15, dropLabel)
+	dropButton.MouseButton1Click:Connect(function()
+		Sfx.play("egg_thud", 0.8)
+		request(Net.REQ.DROP_CARRIED, {})
+	end)
+	local trapButton = new("TextButton", {
+		Name = "DK_TrapButton",
+		Size = UDim2.fromOffset(112, 64),
+		BackgroundColor3 = CARD,
+		Text = "",
+		AutoButtonColor = true,
+		ZIndex = 5,
+	}, runButtons)
+	corner(18, trapButton)
+	stroke(TEAL, 2, 0.15, trapButton)
+	local trapIcon = new("Frame", { Size = UDim2.fromOffset(24, 18), Position = UDim2.new(0, 16, 0.5, -6), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Color3.fromRGB(150, 144, 138), ZIndex = 6 }, trapButton)
+	corner(9, trapIcon)
+	for i = 1, 3 do
+		new("Frame", { Size = UDim2.fromOffset(3, 8), Position = UDim2.new(0, i * 5 + 1, 0, -4), BackgroundColor3 = Color3.fromRGB(210, 204, 196), ZIndex = 6 }, trapIcon)
+	end
+	trapLabel = textLabel(trapButton, {
+		Name = "DK_TrapCount",
+		Text = "x3",
+		Size = UDim2.new(1, -42, 0, 26),
+		Position = UDim2.fromOffset(42, 6),
+		Font = Enum.Font.GothamBlack,
+		TextColor3 = TEAL,
+		ZIndex = 6,
+	})
+	textLabel(trapButton, {
+		Text = "TRAP",
+		Size = UDim2.new(1, -42, 0, 14),
+		Position = UDim2.new(0, 42, 1, -22),
+		Font = Enum.Font.GothamBold,
+		TextColor3 = MUTED,
+		TextScaled = false,
+		TextSize = 12,
+		ZIndex = 6,
+	})
+	trapButton.MouseButton1Click:Connect(function()
+		Sfx.play("ui_click")
+		request(Net.REQ.PLACE_TRAP, {})
+	end)
 
 	-- Divine banner
 	divineBanner = new("Frame", {
@@ -660,6 +787,12 @@ function HUD.build()
 			cargoFrame.Position = UDim2.new(0.5, 0, 1, -182)
 		end
 		panelCard.Size = narrow and UDim2.new(0.94, 0, 0.9, 0) or UDim2.new(0.92, 0, 0.88, 0)
+		-- Run controls share the stats slot; the RUN banner stays clear of the
+		-- left rail by shrinking on narrow / short screens.
+		runButtons.Position = stats.Position
+		runButtons.AnchorPoint = stats.AnchorPoint
+		runBanner.Size = narrow and UDim2.fromOffset(170, 50) or (compact and UDim2.fromOffset(180, 48) or UDim2.fromOffset(230, 58))
+		runBanner.Position = narrow and UDim2.new(0.5, 0, 0.34, 0) or (compact and UDim2.new(0.5, 0, 0.30, 0) or UDim2.new(0.5, 0, 0.24, 0))
 	end
 	HUD.layout = layout
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
@@ -757,6 +890,7 @@ local function renderEggs()
 		corner(10, sell)
 		pad(6, sell)
 		sell.MouseButton1Click:Connect(function()
+			Sfx.play("coin", 0.75)
 			request(Net.REQ.SELL_EGG, { uid = uid })
 		end)
 		if egg.incubating then
@@ -813,6 +947,7 @@ local function renderDragons()
 		corner(10, sellBtn)
 		pad(6, sellBtn)
 		sellBtn.MouseButton1Click:Connect(function()
+			Sfx.play("coin", 0.75)
 			request(Net.REQ.SELL_DRAGON, { uid = d.uid })
 		end)
 	end
@@ -831,7 +966,10 @@ local function renderShop()
 		corner(10, buy)
 		pad(6, buy)
 		local id = item.id
-		buy.MouseButton1Click:Connect(function() request(Net.REQ.SHOP_BUY, { itemId = id }) end)
+		buy.MouseButton1Click:Connect(function()
+			Sfx.play("coin", 0.85)
+			request(Net.REQ.SHOP_BUY, { itemId = id })
+		end)
 	end
 end
 
@@ -963,7 +1101,7 @@ local function renderPanel()
 end
 
 function HUD.open(kind: string)
-	Sfx.play("open")
+	Sfx.play("ui_open")
 	state.panel = kind
 	overlay.Visible = true
 	panelTitle.Text = string.upper(kind)
@@ -972,7 +1110,7 @@ function HUD.open(kind: string)
 end
 
 function HUD.close()
-	Sfx.play("close")
+	Sfx.play("ui_close")
 	state.panel = nil
 	overlay.Visible = false
 	clearChildren(panelBody)
@@ -1066,12 +1204,88 @@ function HUD.reward(coins: number, message: string)
 	end)
 end
 
+-- One stacked "You stole an EGG!" popup, styled like the steal-run popups:
+-- bold white text, bright yellow EGG!, black outline.
+local function stealPopup(egg: any)
+	toastSeq += 1
+	local holder = new("Frame", {
+		Size = UDim2.fromOffset(300, 32),
+		BackgroundTransparency = 1,
+		LayoutOrder = toastSeq + 1000,
+	}, toastFrame)
+	local label = new("TextLabel", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		RichText = true,
+		Font = Enum.Font.GothamBlack,
+		Text = "You stole an <font color=\"#FFE14D\">EGG!</font>",
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		TextScaled = true,
+	}, holder)
+	local outline = new("UIStroke", { Color = INK, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }, label)
+	if egg and egg.speciesId then
+		local sp = Species.get(egg.speciesId)
+		label.Text = "You stole " .. sp.name .. " <font color=\"#FFE14D\">EGG!</font>"
+	end
+	table.insert(stealPopups, holder)
+	while #stealPopups > 3 do
+		local oldest = table.remove(stealPopups, 1)
+		if oldest and oldest.Parent then oldest:Destroy() end
+	end
+	task.delay(1.7, function()
+		local index = table.find(stealPopups, holder)
+		if index then table.remove(stealPopups, index) end
+		if holder.Parent then
+			TweenService:Create(label, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
+			TweenService:Create(outline, TweenInfo.new(0.3), { Transparency = 1 }):Play()
+			task.wait(0.32)
+			holder:Destroy()
+		end
+	end)
+end
+
+-- RUN!! state: banner pulse, red screen pulse, Drop/Trap controls.
+function HUD.setRun(count: number)
+	local was = running
+	running = count > 0
+	runBanner.Visible = running
+	runButtons.Visible = running
+	stats.Visible = not running
+	if running and not was then
+		if runPulse then runPulse:Cancel() end
+		runPulse = TweenService:Create(runBanner, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut, -1, true), { BackgroundTransparency = 0.35 })
+		runPulse:Play()
+		if runVignette then runVignette:Cancel() end
+		guardianVignette.BackgroundTransparency = 0.74
+		runVignette = TweenService:Create(guardianVignette, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut, -1, true), { BackgroundTransparency = 0.86 })
+		runVignette:Play()
+	elseif not running and was then
+		if runPulse then runPulse:Cancel(); runPulse = nil end
+		if runVignette then runVignette:Cancel(); runVignette = nil end
+		runBanner.BackgroundTransparency = 0.05
+		guardianVignette.BackgroundTransparency = 1
+		runTimer.Text = ""
+	end
+end
+
 function HUD.setCargo(cargo: any)
 	state.cargo = cargo
-	if cargo and cargo.egg then
-		local sp = Species.get(cargo.egg.speciesId)
+	local eggs = (cargo and cargo.eggs) or {}
+	local count = (cargo and cargo.count) or #eggs
+	if cargo and cargo.egg then count = 1 end
+	if cargo and cargo.traps ~= nil and trapLabel then
+		trapLabel.Text = "x" .. tostring(cargo.traps)
+	end
+	HUD.setRun(count)
+	if count > lastCarryCount and eggs[1] then
+		stealPopup(eggs[1])
+	end
+	lastCarryCount = count
+	if count > 0 then
+		local first = eggs[1] or (cargo and cargo.egg)
+		local sp = first and Species.get(first.speciesId) or nil
 		cargoFrame.Visible = true
-		cargoLabel.Text = "CARRYING: " .. string.upper(sp.name) .. " EGG  ·  TAKE IT TO YOUR KINGDOM PEN"
+		cargoLabel.Text = "CARRYING " .. count .. (count == 1 and " EGG" or " EGGS") .. (sp and ("  ·  " .. string.upper(sp.name)) or "") .. "  ·  RUN TO THE SAFE LINE"
 		cargoLabel.TextColor3 = GOLD
 	else
 		cargoFrame.Visible = false
@@ -1192,7 +1406,7 @@ function HUD.onEvent(kind: string, payload: any)
 			end
 			if not found then table.insert(state.inventory.eggs, payload.egg) end
 			if payload.action == "placed" then
-				Sfx.play("wobble")
+				Sfx.play("egg_wobble", 0.8)
 				HUD.hint("Egg placed in your pen! Use the Hatch Egg prompt or EGGS to hatch it.")
 			end
 		elseif payload.action == "incubating" then
@@ -1219,11 +1433,15 @@ function HUD.onEvent(kind: string, payload: any)
 	elseif kind == Net.EV.CARGO then
 		HUD.setCargo(payload)
 	elseif kind == Net.EV.GUARDIAN then
+		if typeof(payload.position) == "Vector3" then
+			state.guard = { position = payload.position, stun = tonumber(payload.stun) or 0 }
+		end
 		if payload.state == "pursue" then
 			local char = localPlayer.Character
 			local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local position = payload.position
-			if root and typeof(position) == "Vector3" and (root.Position - position).Magnitude < 260 then
+			-- The RUN pulse owns the vignette while carrying; only warn when idle.
+			if not running and root and typeof(position) == "Vector3" and (root.Position - position).Magnitude < 260 then
 				HUD.warnGuardian()
 			end
 		end
@@ -1271,6 +1489,24 @@ function HUD.onEvent(kind: string, payload: any)
 end
 
 function HUD.tick()
+	if running then
+		local stun = state.guard and state.guard.stun or 0
+		if stun > 0 then
+			runTimer.Text = "TRAPPED " .. math.ceil(stun) .. "s"
+			runTimer.TextColor3 = TEAL
+		else
+			local char = localPlayer.Character
+			local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local gp = state.guard and state.guard.position
+			if root and typeof(gp) == "Vector3" then
+				local eta = math.max(0, (gp - root.Position).Magnitude - Config.GUARDIAN_CATCH_RADIUS) / Config.GUARDIAN_BASE_SPEED
+				runTimer.Text = string.format("GUARD ~%.0fs", eta)
+				runTimer.TextColor3 = Color3.fromRGB(255, 226, 214)
+			else
+				runTimer.Text = ""
+			end
+		end
+	end
 	if state.divine and state.divine.open then
 		local left = math.max(0, (state.divine.endsAt or 0) - os.clock())
 		if left <= 0 then

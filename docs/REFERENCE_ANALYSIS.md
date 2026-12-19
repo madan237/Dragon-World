@@ -175,3 +175,34 @@ the acceptance harness (the "play every build" rule), treat reference frames
 as the spec (show, don't describe), split work into independent modules (world
 art, HUD, VFX, gameplay) so each can be iterated without breaking the others,
 and only claim results that a Studio run or a screenshot proves.
+
+## 6. Steal-an-Egg run mechanic (implemented 19 Dec 2026)
+
+The reference loop, broken into beats: grab from a guarded nest → the guard
+roars awake → RUN while carrying → stack more eggs if you dare → drop the pile
+when the guard is on you → cross the safe line to bank → spend eggs on hatches.
+
+What the build now does (see ledger 11.33):
+
+- **Grab and stack.** One egg per grab, up to 3 in hand, each one adding its
+  size/weight penalty plus a flat extra slowdown to the pile.
+- **Guard response.** Grab wakes the clutch guardian: red alert burst, roar,
+  then pursuit. Heavy stomps play on a cadence and get louder as it closes.
+- **Drop and escape.** The Drop button hurls the whole pile on the ground as
+  grabbable shells and the guard gives up; bear traps (x3, restocking) pin a
+  pursuing guard for 4.5 s and a trapped guard cannot catch.
+- **Safe line.** Crossing the region's safe line banks every carried egg into
+  the profile and ends the chase. There is no other extraction.
+- **Readability.** Pulsing red RUN!! banner, red vignette, stacked steal
+  popups, Drop/Trap buttons in the thumb zone, guard ETA and TRAPPED
+  countdowns, sprint FOV, blue runner trail, gold carried-egg blaze.
+- **Audio.** Bright steal whoosh + pitch-stacked pop, alarm stinger, heartbeat
+  that speeds up near the guard (and calms when it is trapped), stomps, iron
+  trap snap, stun groan, thud on drop, extraction chime.
+
+Honest gaps against the reference: the giant guards are still procedural
+part-built dragons (no imported meshes), the heartbeat is a repeated
+one-shot rather than a seamless music loop, the RUN banner is built from
+Roblox GUI primitives rather than designed PNG art, and the rarest egg aura
+extras (pillar/mist/light, tier 5+) are code-verified but not yet seen live
+because no Mythical+ egg had spawned when the audit ran.

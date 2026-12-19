@@ -20,7 +20,9 @@
 --             HATCH_GLOW_SECONDS / HATCH_REVEAL_SECONDS
 --
 -- Particle textures are Roblox built-ins (rbxasset://...) so no asset upload
--- is required. Sound ids come from Config.SOUNDS (client-bundled rbxasset).
+-- is required. Sound roles come from Shared.SoundBank (Studio-verified, free
+-- Creator Store audio played by id): rattle, accelerating cracks, power charge,
+-- shell burst + hatch sound, then a newborn dragon chirp.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -79,6 +81,7 @@ type Run = {
 	nextArc: number,
 	nextDust: number,
 	nextRumble: number,
+	nextCrack: number,
 }
 
 local active: Run? = nil
@@ -452,6 +455,12 @@ local function finish(run: Run)
 end
 
 -- Start the cinematic at the hatchery position for the given species.
+-- True while the hatch cinematic owns the camera FOV, so other camera effects
+-- (sprint FOV in StealFeel) can stand down.
+function HatchVFX.isActive(): boolean
+	return active ~= nil
+end
+
 function HatchVFX.play(position: Vector3, speciesId: string)
 	if active then finish(active) end
 
@@ -552,9 +561,10 @@ function HatchVFX.play(position: Vector3, speciesId: string)
 		nextArc = 0.45,
 		nextDust = 0.5,
 		nextRumble = 0.7,
+		nextCrack = 0.65,
 	}
 
-	Sfx.play("wobble", 0.35)
+	Sfx.play("egg_wobble", 0.45)
 	active = run
 
 	local shakeEnd = VFX.HATCH_SHAKE_SECONDS
@@ -607,6 +617,10 @@ function HatchVFX.play(position: Vector3, speciesId: string)
 			})
 			run.nextDust = t + 0.55
 		end
+		if t >= run.nextCrack and t < chargeEnd - 0.45 then
+			Sfx.play("egg_crack", 0.36 + p * 0.2)
+			run.nextCrack = t + 0.85
+		end
 	end
 
 	RunService:BindToRenderStep(run.connName, Enum.RenderPriority.Camera.Value + 1, function(_dt: number)
@@ -639,7 +653,7 @@ function HatchVFX.play(position: Vector3, speciesId: string)
 			local p = math.clamp(lt / VFX.HATCH_LIFT_SECONDS, 0, 1)
 			if not run.liftDone then
 				run.liftDone = true
-				Sfx.play("wobble", 0.55)
+				Sfx.play("egg_wobble", 0.5)
 				Vfx.ring(Vector3.new(baseCF.Position.X, groundY + 0.1, baseCF.Position.Z), energy2, 3, { duration = 0.7, grow = 4 })
 			end
 			local lift = (1 - (1 - p) * (1 - p)) * VFX.HATCH_LIFT_STUDS
@@ -693,8 +707,8 @@ function HatchVFX.play(position: Vector3, speciesId: string)
 		elseif not run.shatterDone then
 			-- Phase 4: shatter + reveal (one-shot).
 			run.shatterDone = true
-			Sfx.play("roar", 0.55)
-			Sfx.play("shatter", 0.7)
+			Sfx.play("egg_shatter", 0.65)
+			Sfx.play("egg_hatch", 0.6)
 
 			local pos = baseCF.Position
 			local center = pos + Vector3.new(0, VFX.HATCH_LIFT_STUDS, 0)
@@ -809,6 +823,9 @@ function HatchVFX.play(position: Vector3, speciesId: string)
 			end
 
 			revealDragon(pos, speciesId, energy, energy2, deepColor, tier, q)
+			task.delay(0.22, function()
+				Sfx.play("dragon_chirp", 0.55)
+			end)
 			-- Keep the driver alive briefly for the FOV tween, then tear down.
 			task.delay(0.9, function()
 				finish(run)

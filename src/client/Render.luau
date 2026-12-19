@@ -15,8 +15,44 @@
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
+local Rarities = require(Shared.Rarities)
 local Species = require(Shared.Species)
 local Vfx = require(script.Parent.Vfx)
+
+local GOLD = Color3.fromRGB(255, 214, 120)
+local WHITE_GOLD = Color3.fromRGB(255, 244, 214)
+local SPARKLE_TEX = "rbxasset://textures/particles/sparkles_main.dds"
+
+-- A soft star-sparkle emitter parented to a rig part. It moves with the part,
+-- so no per-frame bookkeeping is needed.
+local function attachSpark(parent: BasePart, color: Color3, rate: number, size: number)
+	local att = Instance.new("Attachment")
+	att.Position = Vector3.zero
+	att.Parent = parent
+	local em = Instance.new("ParticleEmitter")
+	em.Name = "DK_CelestialSpark"
+	em.Texture = SPARKLE_TEX
+	em.Color = ColorSequence.new(color, color:Lerp(WHITE_GOLD, 0.6))
+	em.LightEmission = 1
+	em.LightInfluence = 0
+	em.Rate = rate
+	em.Lifetime = NumberRange.new(0.5, 1.1)
+	em.Speed = NumberRange.new(0.4, 1.6)
+	em.SpreadAngle = Vector2.new(180, 180)
+	em.Acceleration = Vector3.new(0, 0.8, 0)
+	em.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, size),
+		NumberSequenceKeypoint.new(0.5, size * 0.6),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	em.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.2),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	em.ZOffset = 1
+	em.Parent = att
+	return em
+end
 
 local Render = {}
 
@@ -245,6 +281,59 @@ function Render.buildRig(root: BasePart, speciesId: string, scale: number, pursu
 			rig.parts["stone" .. i] = part(model, "stone" .. i, Vector3.new(1.1, 1.1, 1.1) * s, c.deep, Enum.Material.Rock)
 		end
 	end
+	-- Celestial trim: star sparkles on chest, paw and wing tips, a warm gold
+	-- core, a flowing tail wisp and (high rarity) a soft light. Rarity sets
+	-- the intensity, so a Common glints and a Divine burns.
+	local tier = Rarities.get(sp.rarity).tier
+	local celColor = GOLD:Lerp(c.accent, 0.35)
+	rig.parts.core = part(model, "core", Vector3.new(0.55, 0.55, 0.55) * s, c.accent, Enum.Material.Neon, Enum.PartType.Ball)
+	attachSpark(torso, celColor, 1 + tier * 0.6, 0.7 + tier * 0.06)
+	attachSpark(rig.parts.tailtip, celColor, 0.8 + tier * 0.4, 0.55 + tier * 0.05)
+	if tier >= 3 then
+		for side = -1, 1, 2 do
+			local tip = rig.parts["wingtip1_" .. side]
+			if tip then attachSpark(tip, WHITE_GOLD, 1 + tier * 0.3, 0.6) end
+		end
+	end
+	if tier >= 4 then
+		for i = 1, math.min(2, #rig.legs) do
+			attachSpark(rig.legs[i], GOLD, 0.8 + tier * 0.25, 0.5)
+		end
+	end
+	if tier >= 5 then
+		local light = Instance.new("PointLight")
+		light.Name = "DK_CelestialLight"
+		light.Color = GOLD
+		light.Brightness = 0.45 + tier * 0.16
+		light.Range = 7 + tier
+		light.Shadows = false
+		light.Parent = torso
+	end
+	-- Gold energy wisp trail from the tail tip.
+	if rig.parts.tailtip then
+		local a0 = Instance.new("Attachment")
+		a0.Position = Vector3.new(0, 0.1, 0)
+		a0.Parent = rig.parts.tailtip
+		local a1 = Instance.new("Attachment")
+		a1.Position = Vector3.new(0, 0.1, 0.9 * s)
+		a1.Parent = rig.parts.tailtip
+		local tr = Instance.new("Trail")
+		tr.Name = "DK_TailWisp"
+		tr.Attachment0 = a0
+		tr.Attachment1 = a1
+		tr.Color = ColorSequence.new(GOLD, c.accent)
+		tr.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.25),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		tr.Lifetime = 0.3
+		tr.MinLength = 0
+		tr.WidthScale = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(1, 0.1),
+		})
+		tr.Parent = rig.parts.tailtip
+	end
 	Render.rigs[root] = rig
 	-- Elemental aura particles around every dragon rig (destroyed with the
 	-- root). Arena fighters and the hatch reveal burn brightest.
@@ -359,6 +448,7 @@ poseRig = function(rig: Rig, t: number, dt: number)
 	-- 3. Torso, belly, spikes ------------------------------------------------
 	put(rig, "torso", base)
 	put(rig, "belly", base * CFrame.new(0, -1.0 * s, 0.2 * s))
+	put(rig, "core", base * CFrame.new(0, 0.55 * s, -1.55 * s))
 	for i = 1, 3 do
 		local wave = math.sin(fp * 0.5 - i * 0.6 + rig.phase) * 0.06 * (0.4 + e)
 		put(rig, "spike" .. i, base * CFrame.new(0, 1.28 * s, (-1 + i * 1.1) * s) * CFrame.Angles(math.rad(-20) + wave + pitch * 0.25, 0, bank * 0.25))

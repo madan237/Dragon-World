@@ -30,6 +30,7 @@ local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local Elements = require(Shared.Elements)
 local Powers = require(Shared.Powers)
+local Rarities = require(Shared.Rarities)
 local Species = require(Shared.Species)
 
 local VFX = Config.VFX
@@ -580,10 +581,13 @@ function Vfx.secured(position: Vector3)
 	Vfx.coreFlash(position + Vector3.new(0, 3, 0), gold, 3.4, 0.26)
 end
 
+-- Red wake-up alert burst when a sleeping guardian snaps awake.
 function Vfx.wake(position: Vector3)
-	local orange = Color3.fromRGB(255, 130, 56)
-	Vfx.ring(position + Vector3.new(0, 1.5, 0), orange, 6, { duration = 0.6, grow = 4 })
-	Vfx.burst(position + Vector3.new(0, 3, 0), orange, { count = 16, speedMin = 6, speedMax = 18, size = 0.9 })
+	local red = Color3.fromRGB(255, 72, 58)
+	Vfx.ring(position + Vector3.new(0, 1.5, 0), red, 6, { duration = 0.6, grow = 4 })
+	Vfx.ring(position + Vector3.new(0, 2.5, 0), Color3.fromRGB(255, 170, 90), 4, { duration = 0.8, grow = 5 })
+	Vfx.burst(position + Vector3.new(0, 3, 0), red, { count = 18, speedMin = 6, speedMax = 18, size = 0.9 })
+	Vfx.coreFlash(position + Vector3.new(0, 3, 0), red, 3, 0.22)
 end
 
 function Vfx.dragonDisplay(position: Vector3, speciesId: string?)
@@ -639,6 +643,56 @@ function Vfx.clawImpact(position: Vector3)
 	Vfx.burst(position + Vector3.new(0, 1, 0), Color3.fromRGB(200, 180, 160), { count = 16, texture = SMOKE, size = 3.2, lifetime = 0.8, emission = 0, speedMin = 6, speedMax = 12 })
 	Vfx.shakeAt(position, 0.8, 120, 0.4)
 	if Vfx.near(position, 90) then Vfx.speedLines(hot, 0.4) end
+end
+
+-- Steal-run effects -----------------------------------------------------------
+
+local GOLD = Color3.fromRGB(255, 214, 110)
+
+-- Golden star pop when an egg is snatched (sent only to the thief).
+function Vfx.eggGrab(position: Vector3, rarity: string?)
+	local r = rarity and Rarities.ById[rarity]
+	local color = r and r.glow or Color3.fromRGB(255, 236, 170)
+	Vfx.burst(position + Vector3.new(0, 3, 0), color, { count = 22, speedMin = 8, speedMax = 20, size = 1.0 })
+	Vfx.ring(position + Vector3.new(0, 0.6, 0), color, 3.5, { duration = 0.45, grow = 4 })
+	Vfx.coreFlash(position + Vector3.new(0, 3, 0), color, 2.6, 0.2)
+	Vfx.shake(0.22, 0.18)
+end
+
+-- Heavy guardian footfall: ground ring + dust, camera shake with distance.
+function Vfx.guardStomp(position: Vector3)
+	Vfx.ring(position + Vector3.new(0, 0.4, 0), Color3.fromRGB(210, 190, 170), 5, { duration = 0.5, grow = 3 })
+	Vfx.burst(position + Vector3.new(0, 0.6, 0), Color3.fromRGB(190, 175, 155), { count = 8, texture = SMOKE, size = 2.6, lifetime = 0.7, emission = 0, speedMin = 3, speedMax = 8 })
+	Vfx.shakeAt(position, 0.35, 120, 0.2)
+end
+
+-- Bear trap slamming shut: iron sparks + shock ring.
+function Vfx.trapSnap(position: Vector3)
+	Vfx.burst(position + Vector3.new(0, 1, 0), Color3.fromRGB(255, 220, 140), { count = 26, speedMin = 10, speedMax = 26, size = 0.7 })
+	Vfx.burst(position + Vector3.new(0, 1, 0), Color3.fromRGB(200, 200, 210), { count = 10, texture = SMOKE, size = 1.8, lifetime = 0.5, emission = 0, speedMin = 4, speedMax = 9 })
+	Vfx.ring(position + Vector3.new(0, 0.5, 0), Color3.fromRGB(255, 196, 81), 4, { duration = 0.5, grow = 4 })
+	Vfx.coreFlash(position + Vector3.new(0, 1, 0), Color3.fromRGB(255, 240, 200), 2.2, 0.18)
+	Vfx.shakeAt(position, 0.6, 90, 0.25)
+end
+
+-- Frosty lock ring while a guardian is pinned in a trap.
+function Vfx.stunLock(position: Vector3)
+	Vfx.ring(position + Vector3.new(0, 6, 0), Color3.fromRGB(140, 220, 255), 7, { duration = 0.8, grow = 3 })
+	Vfx.burst(position + Vector3.new(0, 7, 0), Color3.fromRGB(180, 230, 255), { count = 18, speedMin = 3, speedMax = 10, size = 0.8 })
+end
+
+-- Golden extraction flash when the safe line banks the pile.
+function Vfx.safeBank(position: Vector3)
+	Vfx.ring(position + Vector3.new(0, 1, 0), GOLD, 6, { duration = 0.8, grow = 6 })
+	Vfx.ring(position + Vector3.new(0, 3, 0), Color3.fromRGB(255, 246, 214), 4, { duration = 1.0, grow = 5 })
+	Vfx.burst(position + Vector3.new(0, 4, 0), GOLD, { count = 34, speedMin = 10, speedMax = 26 })
+	Vfx.coreFlash(position + Vector3.new(0, 4, 0), GOLD, 4.5, 0.3)
+	Vfx.pillar(position, GOLD, 30, 3.0, 0.7)
+end
+
+function Vfx.trapPlaced(position: Vector3)
+	Vfx.ring(position + Vector3.new(0, 0.4, 0), Color3.fromRGB(255, 196, 81), 2.5, { duration = 0.4, grow = 3 })
+	Vfx.burst(position + Vector3.new(0, 0.6, 0), Color3.fromRGB(255, 210, 130), { count = 10, speedMin = 2, speedMax = 7, size = 0.6 })
 end
 
 -- Dragon powers ---------------------------------------------------------------

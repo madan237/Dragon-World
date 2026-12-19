@@ -15,6 +15,8 @@ local HUD = require(script.HUD)
 local Effects = require(script.Effects)
 local Sfx = require(script.Sfx)
 local HatchVFX = require(script.HatchVFX)
+local StealFeel = require(script.StealFeel)
+local EggFX = require(script.EggFX)
 local TreadmillVFX = require(script.TreadmillVFX)
 
 local localPlayer = Players.LocalPlayer
@@ -22,6 +24,7 @@ local localPlayer = Players.LocalPlayer
 HUD.build()
 Render.start()
 Sfx.preload()
+EggFX.start()
 TreadmillVFX.start()
 
 local event = Net.clientEvent()
@@ -30,6 +33,7 @@ event.OnClientEvent:Connect(function(kind, payload)
 		HUD.onEvent(kind, payload)
 		Effects.onEvent(kind, payload)
 		HatchVFX.onEvent(kind, payload)
+		StealFeel.onEvent(kind, payload)
 	end)
 	if not ok then
 		warn("[Client] event " .. tostring(kind) .. " failed: " .. tostring(err))

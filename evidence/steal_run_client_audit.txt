@@ -1,0 +1,40 @@
+== SOUNDS PLAYED ==
+  1.08 steal_whoosh@2 grp=SFX
+  1.08 dragon_roar    grp=SFX
+  1.18 heartbeat@2    grp=SFX
+  1.80 heartbeat      grp=SFX
+  2.45 heartbeat@2    grp=SFX
+  2.63 stomp@3        grp=SFX
+  2.63 chase_alarm@2  grp=SFX
+  2.85 egg_wobble     grp=SFX
+  5.13 steal_whoosh@3 grp=SFX
+  5.13 steal_whoosh@2 grp=SFX
+  5.13 dragon_roar@3  grp=SFX
+  5.32 heartbeat      grp=SFX
+  5.53 stomp          grp=SFX
+  5.88 trap_snap      grp=SFX
+  5.95 reward@2       grp=UI
+  6.07 trap_stun      grp=SFX
+  7.43 egg_wobble@2   grp=SFX
+  7.45 egg_wobble     grp=SFX
+  7.45 egg_wobble@2   grp=SFX
+  8.10 egg_crack      grp=SFX
+  8.57 reward@3       grp=UI
+  8.97 egg_crack@2    grp=SFX
+  9.45 egg_wobble     grp=SFX
+  9.83 egg_crack@3    grp=SFX
+ 10.70 egg_crack      grp=SFX
+ 10.95 power@2        grp=SFX
+ 11.95 egg_shatter    grp=SFX
+ 11.95 egg_hatch@3    grp=SFX
+ 12.18 dragon_chirp@2 grp=SFX
+== RUN UI STATES ==
+  0.00 banner=false buttons=false traps=x3 timer="" popups=0
+  1.12 banner=true buttons=true traps=x3 timer="" popups=1
+  1.90 banner=true buttons=true traps=x3 timer="GUARD ~0s" popups=1
+  2.87 banner=false buttons=false traps=x3 timer="" popups=1
+  5.14 banner=true buttons=true traps=x3 timer="" popups=2
+  5.45 banner=true buttons=true traps=x2 timer="" popups=2
+  5.93 banner=true buttons=true traps=x2 timer="TRAPPED 1s" popups=2
+  6.08 banner=false buttons=false traps=x2 timer="" popups=2
+  7.20 banner=false buttons=false traps=x2 timer="" popups=0

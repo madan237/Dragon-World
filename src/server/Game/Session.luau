@@ -161,6 +161,10 @@ local function route(player: Player, kind: string, data: any)
 		end
 	elseif kind == Net.REQ.SPRINT then
 		Session.sprint[player.UserId] = data and data.on == true
+	elseif kind == Net.REQ.DROP_CARRIED then
+		World.dropEgg(player, "manual")
+	elseif kind == Net.REQ.PLACE_TRAP then
+		World.placeTrap(player)
 	end
 end
 
@@ -294,8 +298,8 @@ function Session.start()
 					local char = player.Character
 					local humanoid = char and char:FindFirstChildOfClass("Humanoid")
 					if profile and humanoid then
-						local carrying = World.carried[player.UserId]
-						local mult = carrying and carrying.carryMultiplier or 1
+						local stack = World.carried[player.UserId]
+						local mult = stack and stack[1] and stack[1].carryMultiplier or 1
 						local base = Runtime.speed(profile) * mult
 						local stamina = Session.stamina[player.UserId] or Config.STAMINA_MAX
 						local sprinting = Session.sprint[player.UserId] == true and stamina > 1

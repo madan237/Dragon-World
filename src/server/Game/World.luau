@@ -1,11 +1,16 @@
 --!strict
 -- The wilderness: lazy per-region terrain/props/landmarks, nests with sleeping
 -- guardians, server-authoritative egg ownership, pursuit, physical drops,
--- second-player theft with pursuit transfer, and carry-home egg handling. A
--- carried egg never disappears at the old safe line: the thief must physically
--- haul it into their own kingdom pen (World.placeEgg). One egg uid exists
--- exactly once in the world or in a profile.
+-- second-player theft with pursuit transfer, and carry-home egg handling.
+--
+-- Stealing is a RUN, Steal-an-Egg style: each grab stacks another egg in your
+-- hands (up to Config.STOLEN_EGG_STACK_MAX), the pile slows you, grabbing wakes
+-- the clutch guardian which roars and chases, bear traps can pin it, pressing
+-- Drop hurls the whole pile on the ground, and crossing the region's safe line
+-- banks every carried egg straight into your profile while the guard gives up.
+-- One egg uid exists exactly once in the world or in a profile.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,6 +22,7 @@ local Regions = require(Shared.Regions)
 local Families = require(Shared.Families)
 local Species = require(Shared.Species)
 local Eggs = require(Shared.Eggs)
+local Rarities = require(Shared.Rarities)
 local Sizes = require(Shared.Sizes)
 local Util = require(Shared.Util)
 local Net = require(Shared.Net)
@@ -41,6 +47,7 @@ type Guardian = {
 	size: number,
 	wakeAt: number,
 	stunUntil: number,
+	stompAt: number,
 	untargetable: { [number]: number },
 	lastPosition: Vector3,
 	roarAt: number,
@@ -62,7 +69,12 @@ World.regionsReady = {}
 World.nests = {} :: { [string]: Nest }
 World.nestsByRegion = {} :: { [number]: { Nest } }
 World.eggById = {} :: { [string]: any }
-World.carried = {} :: { [number]: any }
+-- userId -> stack of carried eggs (1..Config.STOLEN_EGG_STACK_MAX)
+World.carried = {} :: { [number]: { any } }
+World.traps = {} :: { [string]: any }
+World.trapCount = {} :: { [number]: number }
+World.trapRestockAt = {} :: { [number]: number }
+World.trapReadyAt = {} :: { [number]: number }
 World.regionFolders = {}
 World.divineEggs = {} :: { any }
 World.divineOpen = false
@@ -340,25 +352,65 @@ function World.nestPosition(regionId: number, slot: number): Vector3
 	return Vector3.new(x, y, z)
 end
 
+local GOLD = Color3.fromRGB(255, 205, 96)
+local WHITE_GOLD = Color3.fromRGB(255, 240, 200)
+local SPARKLE_TEX = "rbxasset://textures/particles/sparkles_main.dds"
+
+-- Every nest egg is celestial: rarity sets the shell polish, gold trim, runes,
+-- halo, sparkles and (for the rarest) a light pillar visible across the region.
+-- The client EggFX module bobs the egg and pulses the star flare.
 local function buildEggVisual(parent: Instance, speciesId: string): Model
+	local sp = Species.get(speciesId)
+	local tier = Rarities.get(sp.rarity).tier
 	local design = Eggs.design(speciesId)
 	local model = Instance.new("Model")
 	model.Name = "Egg"
 	model.Parent = parent
+	model:SetAttribute("SpeciesId", speciesId)
+	model:SetAttribute("Rarity", sp.rarity)
+	model:SetAttribute("RarityTier", tier)
+	CollectionService:AddTag(model, "DK_CelestialEgg")
 	local h = math.max(2.4, design.height * 2.2)
 	local w = h * 0.72
-	local body = Build.ball(model, CFrame.new(0, h * 0.5, 0), Vector3.new(w, h, w), design.shellColor, Enum.Material.SmoothPlastic)
+	local shellMaterial = Enum.Material.SmoothPlastic
+	if tier >= 7 then
+		shellMaterial = Enum.Material.Glass
+	elseif tier >= 5 then
+		shellMaterial = Enum.Material.Marble
+	end
+	local body = Build.ball(model, CFrame.new(0, h * 0.5, 0), Vector3.new(w, h, w), design.shellColor, shellMaterial)
 	body.Name = "Shell"
+	if tier >= 5 then body.Reflectance = 0.14 end
+	-- Trim: polished colour bands low, neon gold rune bands high.
 	for i = 1, design.bandCount do
 		local y = h * (i / (design.bandCount + 1))
+		local bandColor
+		if tier >= 4 then
+			bandColor = GOLD:Lerp(design.accentColor, (i % 3) * 0.18)
+		else
+			bandColor = (i % 2 == 0) and design.bandColor or design.accentColor
+		end
 		local band = Build.part({
-			size = Vector3.new(w * 1.01, h * 0.06, w * 1.01),
+			size = Vector3.new(w * 1.02, h * 0.055, w * 1.02),
 			cf = CFrame.new(0, y, 0),
-			color = (i % 2 == 0) and design.bandColor or design.accentColor,
-			material = Enum.Material.SmoothPlastic,
+			color = bandColor,
+			material = tier >= 4 and Enum.Material.Neon or Enum.Material.SmoothPlastic,
 			shape = Enum.PartType.Ball,
 		}, model)
 		band.Name = "Band"
+	end
+	-- Rune studs around the shell for Rare and above.
+	if tier >= 3 then
+		for i = 1, 4 do
+			local a = i / 4 * math.pi * 2
+			local rune = Build.part({
+				size = Vector3.new(0.14, h * 0.16, 0.42),
+				cf = CFrame.new(math.cos(a) * w * 0.5, h * 0.52, math.sin(a) * w * 0.5) * CFrame.Angles(0, -a, 0),
+				color = GOLD,
+				material = Enum.Material.Neon,
+			}, model)
+			rune.Name = "Rune"
+		end
 	end
 	for i = 1, math.min(5, design.spotCount) do
 		local a = (i / 5) * math.pi * 2
@@ -366,7 +418,95 @@ local function buildEggVisual(parent: Instance, speciesId: string): Model
 	end
 	local glow = Build.glow(model, CFrame.new(0, h + 0.4, 0), Vector3.new(0.9, 0.9, 0.9), design.accentColor)
 	glow.Name = "EggGlow"
-	model:SetAttribute("SpeciesId", speciesId)
+	-- 4-point star flare at the crown (three crossed blades read as a star
+	-- from any angle); EggFX pulses it.
+	for i = 1, 3 do
+		local size: Vector3
+		if i == 1 then
+			size = Vector3.new(0.05, 1.6, 0.05)
+		elseif i == 2 then
+			size = Vector3.new(1.6, 0.05, 0.05)
+		else
+			size = Vector3.new(0.05, 0.05, 1.6)
+		end
+		local flare = Build.part({
+			size = size * (0.7 + tier * 0.06),
+			cf = CFrame.new(0, h + 1.0, 0),
+			color = WHITE_GOLD,
+			material = Enum.Material.Neon,
+		}, model)
+		flare.Name = "StarFlare"
+		flare.CanCollide = false
+	end
+	-- Ground halo disc.
+	local halo = Build.part({
+		size = Vector3.new(0.08, w * 1.9, w * 1.9),
+		cf = CFrame.new(0, 0.1, 0) * CFrame.Angles(0, 0, math.pi / 2),
+		color = tier >= 4 and GOLD or design.accentColor,
+		material = tier >= 4 and Enum.Material.Neon or Enum.Material.Glass,
+		transparency = tier >= 4 and 0.55 or 0.72,
+		shape = Enum.PartType.Cylinder,
+	}, model)
+	halo.Name = "Halo"
+	-- Rising white-gold sparkles, brighter with rarity.
+	local sparkAnchor = Build.part({ name = "SparkAnchor", size = Vector3.new(0.2, 0.2, 0.2), cf = CFrame.new(0, h * 0.7, 0), color = Color3.new(1, 1, 1), transparency = 1 }, model)
+	local spark = Instance.new("ParticleEmitter")
+	spark.Name = "CelestialSparkle"
+	spark.Texture = SPARKLE_TEX
+	spark.Color = ColorSequence.new(tier >= 4 and WHITE_GOLD or design.accentColor, design.accentColor)
+	spark.LightEmission = 1
+	spark.LightInfluence = 0
+	spark.Rate = 1.5 + tier * 1.6
+	spark.Lifetime = NumberRange.new(0.8, 1.8)
+	spark.Speed = NumberRange.new(0.4, 1.4)
+	spark.SpreadAngle = Vector2.new(60, 60)
+	spark.Acceleration = Vector3.new(0, 2.2, 0)
+	spark.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.7 + tier * 0.08),
+		NumberSequenceKeypoint.new(0.5, 0.5),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	spark.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 1) })
+	spark.ZOffset = 1
+	spark.Parent = sparkAnchor
+	-- Halo mist around the shell for Mythical+ eggs.
+	if tier >= 5 then
+		local mist = Instance.new("ParticleEmitter")
+		mist.Name = "CelestialMist"
+		mist.Texture = SPARKLE_TEX
+		mist.Color = ColorSequence.new(GOLD:Lerp(WHITE_GOLD, 0.4))
+		mist.LightEmission = 0.8
+		mist.LightInfluence = 0
+		mist.Rate = 6
+		mist.Lifetime = NumberRange.new(1.2, 2.4)
+		mist.Speed = NumberRange.new(0.2, 0.8)
+		mist.SpreadAngle = Vector2.new(180, 180)
+		mist.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.6), NumberSequenceKeypoint.new(1, 0) })
+		mist.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
+		mist.Parent = sparkAnchor
+	end
+	-- Rarest eggs are spottable from across the arena: a translucent pillar.
+	if tier >= 6 then
+		local pillar = Build.part({
+			name = "LightPillar",
+			size = Vector3.new(2.2, h * 14, 2.2),
+			cf = CFrame.new(0, h * 7, 0),
+			color = tier >= 8 and Color3.fromRGB(255, 250, 220) or GOLD,
+			material = Enum.Material.Neon,
+			transparency = 0.88,
+			castShadow = false,
+		}, model)
+		pillar.CanQuery = false
+	end
+	if tier >= 5 then
+		local light = Instance.new("PointLight")
+		light.Name = "CelestialLight"
+		light.Color = tier >= 8 and WHITE_GOLD or GOLD
+		light.Brightness = 0.8 + tier * 0.15
+		light.Range = 10 + tier
+		light.Shadows = false
+		light.Parent = body
+	end
 	return model
 end
 
@@ -436,6 +576,7 @@ function World.createNest(regionId: number, slot: number)
 		size = family.guardianSize,
 		wakeAt = 0,
 		stunUntil = 0,
+		stompAt = 0,
 		untargetable = {},
 		lastPosition = pos,
 		roarAt = 0,
@@ -528,54 +669,174 @@ local function setGuardianState(guardian: Guardian, state: string)
 	Net.broadcast(Net.EV.GUARDIAN, { nestId = guardian.nestId, state = state, position = guardian.root.Position })
 end
 
-function World.dropEgg(player: Player, reason: string)
-	local egg = World.carried[player.UserId]
-	if not egg then return end
-	World.carried[player.UserId] = nil
-	local char = player.Character
-	local pos = char and char:FindFirstChild("HumanoidRootPart") and (char.HumanoidRootPart :: BasePart).Position or egg.model:GetPivot().Position
+-- Carried eggs: one STACK per player ----------------------------------------
+
+function World.carriedEggs(userId: number): { any }
+	return World.carried[userId] or {}
+end
+
+local function carriedCount(userId: number): number
+	return #(World.carried[userId] or {})
+end
+
+local function cargoPayload(userId: number): any
+	local list = {}
+	for _, egg in World.carried[userId] or {} do
+		table.insert(list, { uid = egg.uid, speciesId = egg.speciesId, rarity = egg.rarity, sizeClass = egg.sizeClass })
+	end
+	return { eggs = list, count = #list, traps = World.trapCount[userId] or Config.BEAR_TRAP_COUNT }
+end
+
+local function sendCargo(player: Player)
+	Net.send(player, Net.EV.CARGO, cargoPayload(player.UserId))
+end
+
+-- Where each carried egg sits in the runner's arms: a small pile, two per row.
+local function holdCFrame(rootCF: CFrame, index: number): CFrame
+	local row = math.floor((index - 1) / 2)
+	local side = ((index - 1) % 2 == 0) and -1 or 1
+	return rootCF
+		* CFrame.new(side * (0.85 + row * 0.2), 3.1 + row * 1.5, -2.6)
+		* CFrame.Angles(math.rad(-8), side * 0.2, side * 0.1)
+end
+
+-- The whole pile's slowdown: every egg's size/weight penalty plus a flat extra
+-- per egg beyond the first, relieved by Strength.
+local function stackPenalty(player: Player, stack: { any }): number
+	local profile = Runtime.profile(player.UserId)
+	local strength = profile and profile.strengthLevel or 0
+	local penalty = 0
+	for _, egg in stack do
+		local sp = Species.get(egg.speciesId)
+		penalty += math.clamp(
+			sp.weight / (Config.CARRY_PENALTY_SIZE * 100) * Config.CARRY_PENALTY_MAX - strength * Config.STRENGTH_PENALTY_RELIEF,
+			Config.CARRY_PENALTY_MIN,
+			Config.CARRY_PENALTY_MAX
+		)
+	end
+	penalty += math.max(0, #stack - 1) * Config.CARRY_STACK_SLOW
+	return math.clamp(penalty, 0, 0.85)
+end
+
+local function groundPrompt(egg: any, shell: BasePart)
+	local oldPrompt = shell:FindFirstChild("PickupPrompt")
+	if oldPrompt then oldPrompt:Destroy() end
+	local pickup = Instance.new("ProximityPrompt")
+	pickup.Name = "PickupPrompt"
+	pickup.ActionText = "Grab Egg"
+	pickup.ObjectText = Species.get(egg.speciesId).name .. " Egg"
+	pickup.HoldDuration = 0.2
+	pickup.MaxActivationDistance = Config.DROPPED_EGG_PICKUP_RADIUS + 6
+	pickup.RequiresLineOfSight = false
+	pickup.Parent = shell
+	local eggUid = egg.uid
+	pickup.Triggered:Connect(function(player)
+		World.pickupEgg(player, eggUid)
+	end)
+end
+
+-- Put one egg back on the ground as a free, grabbable shell.
+local function releaseEggToGround(egg: any, pos: Vector3)
 	egg.carrier = nil
 	egg.grounded = true
-	-- Physically drop the egg: the shell becomes a free part in the world.
+	egg.droppedAt = now()
+	egg.model:SetAttribute("Carried", false)
+	egg.model:SetAttribute("Grounded", true)
 	local shell = egg.model:FindFirstChild("Shell") :: BasePart?
 	if shell then
 		shell.Anchored = false
 		shell.CanCollide = true
 		shell.CFrame = CFrame.new(pos + Vector3.new(0, 3, 0))
 		shell.AssemblyLinearVelocity = Vector3.new((math.random() - 0.5) * 14, 8, (math.random() - 0.5) * 14)
+		groundPrompt(egg, shell)
 	end
 	egg.model:PivotTo(CFrame.new(pos + Vector3.new(0, 2, 0)))
-	egg.droppedAt = now()
-	if shell then
-		local oldPrompt = shell:FindFirstChild("PickupPrompt")
-		if oldPrompt then oldPrompt:Destroy() end
-		local pickup = Instance.new("ProximityPrompt")
-		pickup.Name = "PickupPrompt"
-		pickup.ActionText = "Grab Egg"
-		pickup.ObjectText = Species.get(egg.speciesId).name .. " Egg"
-		pickup.HoldDuration = 0.2
-		pickup.MaxActivationDistance = Config.DROPPED_EGG_PICKUP_RADIUS + 6
-		pickup.RequiresLineOfSight = false
-		pickup.Parent = shell
-		local eggUid = egg.uid
-		pickup.Triggered:Connect(function(player)
-			World.pickupEgg(player, eggUid)
-		end)
-	end
 	egg.dropRegion = Regions.atZ(pos.Z).id
-	Net.broadcast(Net.EV.FX, { kind = "egg_drop", position = pos, reason = reason })
-	Net.broadcast(Net.EV.WORLD_EGG, { action = "drop", egg = { uid = egg.uid, speciesId = egg.speciesId, position = pos } })
-	local guardian = World.nests[egg.nestId] and World.nests[egg.nestId].guardian
-	if guardian then
-		guardian.target = nil
-		guardian.state = "return"
-		Net.broadcast(Net.EV.GUARDIAN, { nestId = guardian.nestId, state = "return", position = guardian.root.Position })
+end
+
+-- Put the whole carried pile down (Drop button, guardian catch, respawn,
+-- leaving). Every nest whose egg was carried gives up the chase.
+function World.dropEgg(player: Player, reason: string)
+	local stack = World.carried[player.UserId]
+	if not stack or #stack == 0 then return end
+	World.carried[player.UserId] = nil
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local pos = root and root.Position or stack[1].model:GetPivot().Position
+	local touched: { [string]: boolean } = {}
+	for i, egg in stack do
+		local side = (i - (#stack + 1) / 2) * 2.4
+		local at = pos + Vector3.new(side, 0, 0)
+		releaseEggToGround(egg, at)
+		Net.broadcast(Net.EV.WORLD_EGG, { action = "drop", egg = { uid = egg.uid, speciesId = egg.speciesId, position = at } })
+		local nest = World.nests[egg.nestId]
+		if nest and not touched[nest.id] then
+			touched[nest.id] = true
+			nest.guardian.target = nil
+			setGuardianState(nest.guardian, "return")
+		end
 	end
+	Net.broadcast(Net.EV.FX, { kind = "egg_drop", position = pos, reason = reason })
+	sendCargo(player)
+end
+
+-- Crossing the safe line banks every carried egg: it leaves the runner's hands
+-- and lands in their profile, and the guardian loses the trail. Returns how
+-- many eggs were banked.
+function World.bankCarried(player: Player): number
+	local stack = World.carried[player.UserId]
+	if not stack or #stack == 0 then return 0 end
+	local profile = Runtime.profile(player.UserId)
+	if not profile then return 0 end
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local pos = root and root.Position or stack[1].model:GetPivot().Position
+	World.carried[player.UserId] = nil
+	local banked = 0
+	local touched: { [string]: boolean } = {}
+	for _, egg in stack do
+		local stored = Inventory.addEgg(player.UserId, {
+			uid = egg.uid,
+			speciesId = egg.speciesId,
+			rarity = egg.rarity,
+			sizeClass = egg.sizeClass,
+		}, "wilderness")
+		if stored then
+			banked += 1
+			egg.carrier = nil
+			egg.secured = true
+			World.eggById[egg.uid] = nil
+			if egg.model then egg.model:Destroy() end
+		else
+			-- Egg storage full: never eat the egg, leave it grabbable.
+			releaseEggToGround(egg, pos)
+		end
+		local nest = World.nests[egg.nestId]
+		if nest and not touched[nest.id] then
+			touched[nest.id] = true
+			if stored and nest.egg == egg then
+				nest.egg = nil
+				nest.restockAt = now() + Config.NEST_RESTOCK_SECONDS
+			end
+			nest.guardian.target = nil
+			setGuardianState(nest.guardian, "return")
+		end
+	end
+	sendCargo(player)
+	Net.broadcast(Net.EV.FX, { kind = "safe_bank", position = pos, userId = player.UserId, count = banked })
+	if banked > 0 then
+		Net.send(player, Net.EV.TOAST, { text = "Banked " .. banked .. " egg" .. (banked == 1 and "" or "s") .. "! Check your egg bag.", kind = "good" })
+	end
+	return banked
 end
 
 function World.pickupEgg(player: Player, eggId: string): boolean
 	local egg = World.eggById[eggId]
-	if not egg or egg.secured or egg.carrier or World.carried[player.UserId] then return false end
+	if not egg or egg.secured or egg.carrier then return false end
+	if carriedCount(player.UserId) >= Config.STOLEN_EGG_STACK_MAX then
+		Runtime.toast(player, "Your hands are full! Bank or drop eggs first.", "bad")
+		return false
+	end
 	local char = player.Character
 	if not char then return false end
 	local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -583,7 +844,14 @@ function World.pickupEgg(player: Player, eggId: string): boolean
 	if (egg.model:GetPivot().Position - root.Position).Magnitude > Config.DROPPED_EGG_PICKUP_RADIUS + 8 then return false end
 	egg.carrier = player.UserId
 	egg.grounded = false
-	World.carried[player.UserId] = egg
+	egg.model:SetAttribute("Carried", true)
+	egg.model:SetAttribute("Grounded", false)
+	local stack = World.carried[player.UserId]
+	if not stack then
+		stack = {}
+		World.carried[player.UserId] = stack
+	end
+	table.insert(stack, egg)
 	local shell = egg.model:FindFirstChild("Shell") :: BasePart?
 	if shell then
 		shell.Anchored = true
@@ -598,21 +866,33 @@ function World.pickupEgg(player: Player, eggId: string): boolean
 		nest.guardian.wakeAt = now() + 0.5
 		setGuardianState(nest.guardian, "wake")
 	end
-	Net.send(player, Net.EV.CARGO, { egg = { uid = egg.uid, speciesId = egg.speciesId, rarity = egg.rarity, sizeClass = egg.sizeClass } })
+	Net.send(player, Net.EV.FX, { kind = "egg_grab", position = root.Position })
+	sendCargo(player)
 	return true
 end
 
+-- Snatch one egg from a nest onto the carried pile. Wakes the guardian.
 function World.steal(player: Player, nestId: string): boolean
 	local nest = World.nests[nestId]
 	if not nest or not nest.egg or nest.egg.secured or nest.egg.carrier then return false end
-	if World.carried[player.UserId] then return false end
+	if carriedCount(player.UserId) >= Config.STOLEN_EGG_STACK_MAX then
+		Runtime.toast(player, "Your hands are full! Bank or drop eggs first.", "bad")
+		return false
+	end
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root then return false end
 	if (root.Position - nest.position).Magnitude > Config.STEAL_RADIUS + 26 then return false end
 	local egg = nest.egg
 	egg.carrier = player.UserId
-	World.carried[player.UserId] = egg
+	egg.model:SetAttribute("Carried", true)
+	egg.model:SetAttribute("Grounded", false)
+	local stack = World.carried[player.UserId]
+	if not stack then
+		stack = {}
+		World.carried[player.UserId] = stack
+	end
+	table.insert(stack, egg)
 	local shell = egg.model:FindFirstChild("Shell") :: BasePart?
 	if shell then shell.Anchored = true; shell.CanCollide = false end
 	local guardian = nest.guardian
@@ -620,21 +900,20 @@ function World.steal(player: Player, nestId: string): boolean
 	guardian.wakeAt = now() + Config.GUARDIAN_WAKE_DELAY
 	guardian.roarAt = now()
 	setGuardianState(guardian, "wake")
-	Net.send(player, Net.EV.CARGO, { egg = { uid = egg.uid, speciesId = egg.speciesId, rarity = egg.rarity, sizeClass = egg.sizeClass } })
+	Net.send(player, Net.EV.FX, { kind = "egg_grab", position = root.Position, rarity = egg.rarity, count = #stack })
 	Net.broadcast(Net.EV.FX, { kind = "guardian_roar", position = nest.position })
+	sendCargo(player)
 	return true
 end
 
--- Place the carried egg on the ground inside the player's own kingdom pen.
--- The egg leaves the wilderness and is recorded in the profile as placed; it
--- stays visible in the pen until it is hatched there. Crossing the old safe
--- line no longer secures anything: the player must carry it home.
+-- Place the top carried egg in the player's own kingdom pen.
 function World.placeEgg(player: Player): boolean
-	local egg = World.carried[player.UserId]
-	if not egg then
+	local stack = World.carried[player.UserId]
+	if not stack or #stack == 0 then
 		Runtime.toast(player, "You are not carrying an egg.", "bad")
 		return false
 	end
+	local egg = stack[#stack]
 	local profile = Runtime.profile(player.UserId)
 	if not profile or not profile.kingdom then
 		Runtime.toast(player, "Claim a kingdom first, then carry eggs to its pen.", "bad")
@@ -665,24 +944,113 @@ function World.placeEgg(player: Player): boolean
 	if not stored then return false end
 	-- The world egg is consumed exactly once: remove it from the carrier and
 	-- from the wilderness registry, then free the nest to restock.
-	World.carried[player.UserId] = nil
+	table.remove(stack)
+	if #stack == 0 then World.carried[player.UserId] = nil end
 	egg.carrier = nil
 	egg.secured = true
 	World.eggById[egg.uid] = nil
 	if egg.model then egg.model:Destroy() end
 	local nest = World.nests[egg.nestId]
-	if nest then
+	if nest and nest.egg == egg then
 		nest.egg = nil
 		nest.restockAt = now() + Config.NEST_RESTOCK_SECONDS
 		nest.guardian.target = nil
 		setGuardianState(nest.guardian, "return")
 	end
-	Net.send(player, Net.EV.CARGO, { egg = nil })
+	sendCargo(player)
 	Kingdoms.rebuild(plotId)
 	local eggPos = Kingdoms.placedEggPosition(plotId, stored.uid) or Kingdoms.penPosition(plotId) or root.Position
 	Net.broadcast(Net.EV.FX, { kind = "egg_placed", position = eggPos })
 	Net.send(player, Net.EV.TOAST, { text = "Egg placed in your pen! Press Hatch Egg when you are ready.", kind = "good" })
 	return true
+end
+
+-- Bear traps ----------------------------------------------------------------
+
+local TRAP_FOLDER = "DK_Traps"
+
+-- Drop one bear trap at your feet. Traps are a per-run hotbar (x3 by default):
+-- they restock one at a time, and a snapping trap stuns the guardian chasing
+-- the trap's owner.
+function World.placeTrap(player: Player): boolean
+	local count = World.trapCount[player.UserId]
+	if count == nil then count = Config.BEAR_TRAP_COUNT end
+	if count <= 0 then
+		Runtime.toast(player, "No bear traps left! They restock over time.", "bad")
+		return false
+	end
+	if now() < (World.trapReadyAt[player.UserId] or 0) then return false end
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then return false end
+	local raw = (root.CFrame * CFrame.new(0, -2.6, -2.4)).Position
+	local region = Regions.atZ(raw.Z)
+	local ground = Regions.heightAt(region.id, raw.X, raw.Z)
+	local pos = Vector3.new(raw.X, ground, raw.Z)
+	World.trapCount[player.UserId] = count - 1
+	World.trapReadyAt[player.UserId] = now() + Config.BEAR_TRAP_COOLDOWN
+	World.trapRestockAt[player.UserId] = World.trapRestockAt[player.UserId] or (now() + Config.BEAR_TRAP_RESTOCK)
+	local folder = Workspace:FindFirstChild(TRAP_FOLDER)
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = TRAP_FOLDER
+		folder.Parent = Workspace
+	end
+	local model = Instance.new("Model")
+	model.Name = "BearTrap"
+	model.Parent = folder
+	local cf = CFrame.new(pos)
+	Build.cyl(model, cf * CFrame.new(0, 0.25, 0), 0.5, 5.2, Color3.fromRGB(70, 64, 60), Enum.Material.Metal)
+	for side = -1, 1, 2 do
+		Build.box(model, cf * CFrame.new(side * 1.4, 0.5, 0) * CFrame.Angles(0, 0, side * 0.5), Vector3.new(2.6, 0.3, 4.6), Color3.fromRGB(96, 90, 84), Enum.Material.Metal)
+		for i = 1, 4 do
+			local z = (i - 2.5) * 1.0
+			Build.wedge(model, cf * CFrame.new(side * 1.9, 0.62, z) * CFrame.Angles(0, side * math.pi / 2, side * 0.5), Vector3.new(0.5, 0.7, 0.9), Color3.fromRGB(140, 134, 126), Enum.Material.Metal)
+		end
+	end
+	Build.neon(model, cf * CFrame.new(0, 0.55, 0), Vector3.new(1.2, 0.15, 1.2), Color3.fromRGB(255, 196, 81))
+	World.traps[Util.uid("trap")] = {
+		owner = player.UserId,
+		position = pos,
+		armedAt = now() + Config.BEAR_TRAP_ARM_SECONDS,
+		expiresAt = now() + Config.BEAR_TRAP_LIFETIME,
+		snapped = false,
+		model = model,
+	}
+	Net.broadcast(Net.EV.FX, { kind = "trap_placed", position = pos, owner = player.UserId })
+	sendCargo(player)
+	return true
+end
+
+local function tickTraps(t: number)
+	for id, trap in World.traps do
+		if t >= trap.expiresAt or (trap.snapped and t >= (trap.snappedAt or 0) + 2.5) then
+			if trap.model then trap.model:Destroy() end
+			World.traps[id] = nil
+		elseif not trap.snapped and t >= trap.armedAt then
+			for _, nest in World.nests do
+				local g = nest.guardian
+				if g.target == trap.owner and (g.state == "pursue" or g.state == "wake")
+					and (g.root.Position - trap.position).Magnitude <= Config.BEAR_TRAP_RADIUS then
+					g.stunUntil = now() + Config.BEAR_TRAP_STUN
+					trap.snapped = true
+					trap.snappedAt = t
+					Net.broadcast(Net.EV.FX, { kind = "trap_snap", position = trap.position })
+					Net.broadcast(Net.EV.GUARDIAN, { nestId = nest.id, state = g.state, position = g.root.Position, stun = Config.BEAR_TRAP_STUN })
+					break
+				end
+			end
+		end
+	end
+	-- One trap back every BEAR_TRAP_RESTOCK seconds, up to the hotbar size.
+	for userId, count in World.trapCount do
+		if count < Config.BEAR_TRAP_COUNT and t >= (World.trapRestockAt[userId] or 0) then
+			World.trapCount[userId] = count + 1
+			World.trapRestockAt[userId] = t + Config.BEAR_TRAP_RESTOCK
+			local p = Players:GetPlayerByUserId(userId)
+			if p then sendCargo(p) end
+		end
+	end
 end
 
 -- Powers during a chase. Each has a real server-side effect.
@@ -782,20 +1150,26 @@ function World.tick()
 					end
 					local user = g.target
 					local carrier = user and World.carried[user]
-					if dist < Config.GUARDIAN_CATCH_RADIUS and carrier and not blocked then
+					-- Heavy stomps while closing in; louder (closer) on the client.
+					if t >= g.stompAt then
+						g.stompAt = t + 0.55
+						Net.broadcast(Net.EV.FX, { kind = "guardian_stomp", position = root.Position })
+					end
+					-- A stunned (trapped) guardian cannot grab anyone.
+					if dist < Config.GUARDIAN_CATCH_RADIUS and carrier and not blocked and not stunned then
 						local p = Players:GetPlayerByUserId(user)
 						if p then
 							World.dropEgg(p, "caught")
 							local profile = Runtime.profile(p.UserId)
 							if profile then profile.stats.catches += 1 end
-							Net.send(p, Net.EV.TOAST, { text = "The guardian caught you! The egg fell.", kind = "bad" })
+							Net.send(p, Net.EV.TOAST, { text = "The guardian caught you! Your eggs fell.", kind = "bad" })
 						end
 					end
 					if dist > Config.GUARDIAN_MAX_CHASE then
 						g.target = nil
 						setGuardianState(g, "return")
 					end
-					Net.broadcast(Net.EV.GUARDIAN, { nestId = g.nestId, state = g.state, position = root.Position })
+					Net.broadcast(Net.EV.GUARDIAN, { nestId = g.nestId, state = g.state, position = root.Position, target = g.target, stun = math.max(0, g.stunUntil - t) })
 				end
 			elseif g.state == "return" then
 				local delta = g.home - root.Position
@@ -810,33 +1184,32 @@ function World.tick()
 			end
 		end
 	end
+	tickTraps(t)
 end
 
--- Carried eggs follow their carrier by hand from nest to hub to kingdom pen;
--- they are only released by placing them in the pen (World.placeEgg) or by a
--- drop (respawn / guardian catch).
+-- Carried eggs follow their carrier's hands as a pile. The pile slows the
+-- runner, and the moment they cross the region's safe line every egg is
+-- banked into their profile (World.bankCarried) and the guardian gives up.
 function World.updateCarriers(dt: number)
-	for userId, egg in pairs(World.carried) do
+	for userId, stack in pairs(World.carried) do
 		local player = Players:GetPlayerByUserId(userId)
 		local char = player and player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if not player or not root then
+		if #stack == 0 then
+			World.carried[userId] = nil
+		elseif not player or not root then
 			if player then World.dropEgg(player, "left") end
 			World.carried[userId] = nil
 		else
-			local hold = root.CFrame * CFrame.new(0, 3.4, -2.6)
-			egg.model:PivotTo(hold)
-			-- Weight slows the carrier but never blocks carrying.
-			local sp = Species.get(egg.speciesId)
-			local weight = sp.weight
-			local strength = 0
-			local profile = Runtime.profile(player.UserId)
-			if profile then strength = profile.strengthLevel end
-			local penalty = math.clamp(weight / (Config.CARRY_PENALTY_SIZE * 100) * Config.CARRY_PENALTY_MAX - strength * Config.STRENGTH_PENALTY_RELIEF, Config.CARRY_PENALTY_MIN, Config.CARRY_PENALTY_MAX)
-			egg.carryMultiplier = math.max(Config.CARRY_SPEED_FLOOR / Config.WALK_SPEED, 1 - penalty)
-			-- The egg stays in the carrier's hands across the old safe line and
-			-- through the hub; it is only placed inside their own kingdom pen
-			-- (World.placeEgg) or dropped by a respawn / guardian catch.
+			for i, egg in stack do
+				egg.model:PivotTo(holdCFrame(root.CFrame, i))
+			end
+			local mult = math.max(Config.CARRY_SPEED_FLOOR / Config.WALK_SPEED, 1 - stackPenalty(player, stack))
+			for _, egg in stack do egg.carryMultiplier = mult end
+			local region = Regions.atZ(root.Position.Z)
+			if root.Position.Z <= region.safeZ then
+				World.bankCarried(player)
+			end
 		end
 	end
 end
@@ -863,6 +1236,10 @@ end
 function World.releasePlayer(userId: number)
 	World.cooldowns[userId] = nil
 	World.playerEntries[userId] = nil
+	World.trapCount[userId] = nil
+	World.trapRestockAt[userId] = nil
+	World.trapReadyAt[userId] = nil
+	World.carried[userId] = nil
 end
 
 return World

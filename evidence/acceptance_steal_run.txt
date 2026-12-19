@@ -1,0 +1,20 @@
+[ACCEPT] nest-exists            PASS  n1_1 family=mossmaw
+[ACCEPT] steal                  PASS  guardian=wake
+[ACCEPT] guardian-wakes         PASS  state=wake
+[ACCEPT] guardian-pursues       PASS  state=pursue
+[ACCEPT] capture-drops-egg      PASS  catches=1 guardian=sleep
+[ACCEPT] pickup-dropped         PASS  guardianTarget=true
+[ACCEPT] steal-stack            PASS  count=2 mult=0.77
+[ACCEPT] bear-trap              PASS  placed=true trapped=true traps=2
+[ACCEPT] safe-line-banks        PASS  carried=false eggs=2 guardian=sleep
+[ACCEPT] kingdom-claim          PASS  tier=1
+[ACCEPT] place-in-pen           PASS  outsideRejected=true placed=true egg=mossmaw_3
+[ACCEPT] hatch-at-pen           PASS  dragons=1 collection=1
+[ACCEPT] kingdom-upgrade        PASS  tier=2
+[ACCEPT] treadmill              PASS  points 0.0 -> 24.0 level=0
+[ACCEPT] income                 PASS  57400 -> 57401
+[ACCEPT] divine-realm           PASS  entered=true carried=true secured=true rejoinBlocked=true
+[ACCEPT] colosseum              PASS  round=5 reward=180
+[ACCEPT] sell-dragon            PASS  coins=57924
+[ACCEPT] multiplayer            FAIL  only 1 client(s) in this playtest
+[ACCEPT] done                   PASS  all stages executed

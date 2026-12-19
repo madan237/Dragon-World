@@ -13,6 +13,7 @@ local Kingdoms = require(script.Parent.Game.Kingdoms)
 local Inventory = require(script.Parent.Game.Inventory)
 local Divine = require(script.Parent.Game.Divine)
 local Arena = require(script.Parent.Game.Arena)
+local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local Species = require(game:GetService("ReplicatedStorage").Shared.Species)
 local Util = require(game:GetService("ReplicatedStorage").Shared.Util)
 
@@ -70,13 +71,50 @@ function Acceptance.run()
 		task.wait(0.3)
 		local picked = World.pickupEgg(player, eggId)
 		log("pickup-dropped", picked and World.carried[player.UserId] ~= nil, "guardianTarget=" .. tostring(nest.guardian.target == player.UserId))
-		-- Crossing the old safe line no longer secures the egg: it stays in
-		-- hand and has to be carried on into the player's own kingdom pen.
+		-- Stack a second egg: the pile slows the runner and leaves as a whole.
+		nest.egg = nil
+		World.restockNest(nest, true)
+		nest.guardian.stunUntil = os.clock() + 30
+		local stole2 = World.steal(player, "n1_1")
+		task.wait(0.3)
+		local pile = World.carried[player.UserId]
+		log("steal-stack", stole2 and pile ~= nil and #pile == 2, "count=" .. tostring(pile and #pile) .. " mult=" .. tostring(pile and pile[1] and string.format("%.2f", pile[1].carryMultiplier)))
+
+		-- Bear trap: drop one, pin the pursuing guardian on it, let the live
+		-- tick snap it shut.
+		local countBefore = World.trapCount[player.UserId] or Config.BEAR_TRAP_COUNT
+		local placedTrap = World.placeTrap(player)
+		local trap = nil
+		for _, tr in World.traps do trap = tr end
+		local trapped = false
+		if trap then
+			root.CFrame = CFrame.new(trap.position + Vector3.new(0, 3, 30))
+			nest.guardian.target = player.UserId
+			nest.guardian.state = "pursue"
+			nest.guardian.stunUntil = os.clock() + 1.2
+			nest.guardian.root.CFrame = CFrame.new(trap.position + Vector3.new(0, 4, 2))
+			task.wait(0.5)
+			-- The trap may already have snapped during the pin window; only
+			-- release the guardian if it has not.
+			if nest.guardian.stunUntil > os.clock() + 3 then
+				trapped = true
+			else
+				nest.guardian.stunUntil = 0
+				for _ = 1, 20 do
+					if nest.guardian.stunUntil > os.clock() + 3 then trapped = true break end
+					task.wait(0.1)
+				end
+			end
+		end
+		local countAfter = World.trapCount[player.UserId] or Config.BEAR_TRAP_COUNT
+		log("bear-trap", placedTrap and trapped and countAfter == countBefore - 1, "placed=" .. tostring(placedTrap) .. " trapped=" .. tostring(trapped) .. " traps=" .. tostring(countAfter))
+
+		-- Crossing the safe line banks the whole pile and the guardian gives up.
 		local eggsBeforePlace = #profile.eggs
 		root.CFrame = CFrame.new(0, 22, 30)
 		task.wait(1.2)
-		local stillCarried = World.carried[player.UserId] ~= nil and #profile.eggs == eggsBeforePlace
-		log("carry-past-old-line", stillCarried, "carried=" .. tostring(World.carried[player.UserId] ~= nil) .. " eggs=" .. #profile.eggs)
+		local banked = World.carried[player.UserId] == nil and #profile.eggs == eggsBeforePlace + 2
+		log("safe-line-banks", banked, "carried=" .. tostring(World.carried[player.UserId] ~= nil) .. " eggs=" .. #profile.eggs .. " guardian=" .. nest.guardian.state)
 	else
 		log("pickup-dropped", false, "no grounded egg")
 	end
@@ -86,20 +124,24 @@ function Acceptance.run()
 	local plot = Kingdoms.plots[1]
 	log("kingdom-claim", claimed and plot.ownerUserId == player.UserId, "tier=" .. tostring(plot.tier))
 
-	-- Carry the egg home: placing is rejected unless the carrier stands inside
-	-- their own kingdom's fenced egg pen. Then hatch the placed egg there.
+	-- Banked eggs live in the profile; placing one is rejected unless the
+	-- player stands inside their own kingdom's fenced egg pen. Then hatch it.
 	if plot and plot.ownerUserId == player.UserId then
 		local pen = Kingdoms.penPosition(1)
-		if World.carried[player.UserId] and pen then
-			local rejectedOutside = not World.placeEgg(player)
+		local bankedUid = nil
+		for _, e in profile.eggs do
+			if e.placed ~= true and not e.hatched and not e.incubating then bankedUid = e.uid end
+		end
+		if bankedUid and pen then
+			local rejectedOutside = not Inventory.placeFromInventory(player, bankedUid)
 			root.CFrame = CFrame.new(pen + Vector3.new(0, 3, 0))
 			task.wait(0.25)
-			local placedOk = World.placeEgg(player)
+			local placedOk = Inventory.placeFromInventory(player, bankedUid)
 			local placedEgg = nil
 			for _, e in profile.eggs do
-				if e.placed == true and not e.hatched then placedEgg = e end
+				if e.uid == bankedUid and e.placed == true and not e.hatched then placedEgg = e end
 			end
-			log("place-in-pen", rejectedOutside and placedOk and World.carried[player.UserId] == nil and placedEgg ~= nil,
+			log("place-in-pen", rejectedOutside and placedOk and placedEgg ~= nil,
 				"outsideRejected=" .. tostring(rejectedOutside) .. " placed=" .. tostring(placedOk) .. " egg=" .. tostring(placedEgg and placedEgg.speciesId))
 			if placedEgg then
 				local started = Inventory.startHatch(player, placedEgg.uid)
@@ -112,8 +154,8 @@ function Acceptance.run()
 				log("hatch-at-pen", false, "no placed egg")
 			end
 		else
-			log("place-in-pen", false, "egg was not carried to the pen")
-			log("hatch-at-pen", false, "no carried egg to place")
+			log("place-in-pen", false, "no banked egg to place")
+			log("hatch-at-pen", false, "no banked egg to hatch")
 		end
 	else
 		log("place-in-pen", false, "kingdom claim failed")

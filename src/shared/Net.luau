@@ -39,6 +39,8 @@ Net.REQ = {
 	RENAME_KINGDOM = "renameKingdom",
 	DISPLAY_TOGGLE = "displayToggle",
 	SPRINT = "sprint",
+	DROP_CARRIED = "dropCarried",
+	PLACE_TRAP = "placeTrap",
 }
 
 -- Server -> client event kinds

@@ -41,18 +41,46 @@ local function onFx(payload: any)
 		return
 	elseif fx == "guardian_roar" then
 		Vfx.roar(pos)
-		Sfx.play("roar", 0.3)
+		Sfx.play("dragon_roar", 0.4)
 	elseif fx == "egg_drop" then
 		if payload.reason == "caught" then
 			Vfx.clawImpact(pos)
-			Sfx.play("wobble", 0.5)
+			Sfx.play("egg_thud", 0.7)
+			Sfx.play("egg_wobble", 0.4)
 		else
 			Vfx.eggDrop(pos)
-			Sfx.play("wobble")
+			Sfx.play("egg_thud", 0.8)
 		end
 	elseif fx == "egg_secured" or fx == "egg_placed" then
 		Vfx.secured(pos)
-		Sfx.play("wobble", 0.6)
+		Sfx.play("egg_wobble", 0.6)
+	elseif fx == "egg_grab" then
+		-- Sent only to the thief. Each egg in the pile raises the pop's pitch.
+		Vfx.eggGrab(pos, payload.rarity)
+		Sfx.play("steal_whoosh", 0.6)
+		local stack = math.max(1, tonumber(payload.count) or 1)
+		Sfx.play("coin", 0.4, 1 + (stack - 1) * 0.09)
+	elseif fx == "guardian_stomp" then
+		Vfx.guardStomp(pos)
+		-- Heavy steps get louder as the guard closes in.
+		local cam = workspace.CurrentCamera
+		local dist = cam and (cam.CFrame.Position - pos).Magnitude or 400
+		Sfx.play("stomp", math.clamp(1 - dist / 160, 0.15, 0.9))
+	elseif fx == "trap_placed" then
+		Vfx.trapPlaced(pos)
+		Sfx.play("trap_snap", 0.28)
+	elseif fx == "trap_snap" then
+		Vfx.trapSnap(pos)
+		Vfx.stunLock(pos)
+		Sfx.play("trap_snap", 0.7)
+		task.delay(0.18, function()
+			Sfx.play("trap_stun", 0.5)
+		end)
+	elseif fx == "safe_bank" then
+		Vfx.safeBank(pos)
+		if payload.userId == localPlayer.UserId then
+			Sfx.play("reward", 0.7)
+		end
 	elseif fx == "dragon_display" then
 		Vfx.dragonDisplay(pos, payload.speciesId)
 	elseif fx == "hatch_pulse" then

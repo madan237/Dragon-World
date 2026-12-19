@@ -1,0 +1,22 @@
+Game Started
+== NEST EGG ==
+rarity=Common tier=1
+Part:Band=2 Part:EggGlow=1 Part:Halo=1 Part:Part=4 Part:Shell=1 Part:SparkAnchor=1 Part:StarFlare=3 ParticleEmitter:CelestialSparkle=1 PointLight:PointLight=1
+== NEST EGG CLIENT (bob) == bobDelta=0.000 flares=3 emitters=1
+capture: saved evidence/celestial_nest_egg.jpg - Captured the Client view.
+== GUARDIAN RIG == rig=Rig_Emberwing Hatchling sparks=2 trails=1 lights=0 cores=1
+capture: saved evidence/celestial_guardian.jpg - Captured the Client view.
+== CONSOLE == errors=0
+
+== SECOND PASS ==
+Game Started
+move: ok
+== BOB (player near) == y samples: 20.271 20.247 20.222 20.202 20.186 20.178
+== RAREST EGG == Rare tier=3 pos=-154.02,19.11,3308.00 extras=[]
+== CONSOLE == errors=0
+
+== THIRD PASS ==
+Game Started
+== SOUND BANK == roles=19 takes=48 loaded=48 lenMismatch=0 bad=[]
+== RIG RARITY BRANCHES == Common(mossmaw_1) rig=true sparks=2 lights=0 trails=1 cores=1 | Divine(aetherion_1) rig=true sparks=6 lights=1 trails=1 cores=1
+== CONSOLE == errors=0

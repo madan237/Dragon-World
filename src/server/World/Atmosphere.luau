@@ -50,10 +50,12 @@ function AtmosphereService.init()
 	atm.Glare = 0.25
 	atm.Haze = 0.45
 
+	-- Balanced bloom: high enough threshold that white dragon bodies stay
+	-- crisp, low enough that gold trim, runes and star flares glow cleanly.
 	local bloom = ensure("BloomEffect", "DK_Bloom") :: BloomEffect
-	bloom.Intensity = 0.45
-	bloom.Size = 22
-	bloom.Threshold = 1.35
+	bloom.Intensity = 0.5
+	bloom.Size = 20
+	bloom.Threshold = 1.45
 
 	local rays = ensure("SunRaysEffect", "DK_SunRays") :: SunRaysEffect
 	rays.Intensity = 0.05
