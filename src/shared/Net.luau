@@ -15,6 +15,7 @@ Net.EVENT = "ev"
 -- Client -> server request kinds
 Net.REQ = {
 	STEAL = "steal",
+	PLACE_EGG = "placeEgg",
 	HATCH = "hatch",
 	HATCH_SPEED = "hatchSpeed",
 	SELL_EGG = "sellEgg",

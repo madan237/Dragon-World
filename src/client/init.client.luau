@@ -45,7 +45,7 @@ task.spawn(function()
 end)
 
 -- Contextual guidance: first-run pointers fade after a few seconds.
-HUD.hint("Steal an egg from a sleeping guardian, then run for the safe line.")
+HUD.hint("Steal an egg from a sleeping guardian, carry it home to your kingdom pen and place it there.")
 task.delay(8, function()
 	HUD.hint("The Wilderness Gate is north of the plaza. Train at your kingdom treadmill to run faster.")
 end)

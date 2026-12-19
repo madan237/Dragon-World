@@ -27,7 +27,7 @@ Legend of evidence
 |---|---|---|---|
 | 2.1 | Immediate first steal, no training gate | DONE | acceptance playtest: steal PASS (no gate) |
 | 2.2 | Training helps escape, never unlocks steal | DONE | treadmill PASS; steal independent of levels |
-| 2.3 | Full loop functional | DONE | acceptance: steal → catch/drop → pickup → escape → hatch → income → sell |
+| 2.3 | Full loop functional | DONE | acceptance: steal → catch/drop → pickup → carry home → place in own pen → hatch → income → sell (place-in-pen PASS outsideRejected=true, hatch-at-pen PASS) |
 
 ## 3. World
 | # | Requirement | Status | Evidence |
@@ -37,9 +37,10 @@ Legend of evidence
 | 3.3 | No barriers / progression walls | DONE | Contiguous z-ranges asserted; open gate; movement never blocked |
 | 3.4 | Hub: plaza, shops, selling, Colosseum portal | DONE | Hub.luau; evidence hub_front.jpg / hub_final.jpg |
 | 3.5 | Six kingdoms in two rows facing central road | DONE | 3 west + 3 east; Config.KINGDOM_PLOTS |
-| 3.6 | Open wilderness entrance + safe exit | DONE | Gate at z=0; per-region safe line |
+| 3.6 | Open wilderness entrance + carry egg home | DONE | Gate at z=0; old safe line removed — carried egg stays in hand until placed in own kingdom pen (acceptance: carry-past-old-line PASS carried=true eggs=0) |
 | 3.7 | Distinct terrain, landmark, vegetation, lighting, habitat, escape path per region | DONE | 15 region profiles; Terrain/Hub/Atmosphere; region 1 verified in Studio |
 | 3.8 | Measured route + travel times | DONE | 30,720 studs; see GAME_DESIGN_PACING.md |
+| 3.9 | Massive perimeter wall hides the outside; players cannot leave | DONE | Hub.buildBoundaryWall: 35-stud-thick, 172-stud-tall wall x ±412…±448, z −1362…+30,778, 58 towers/side + 4 corner towers, crenellations; evidence v3_wall_inside.jpg / v5_plot_iso.jpg |
 
 ## 4. Dragon population
 | # | Requirement | Status | Evidence |
@@ -59,9 +60,9 @@ Legend of evidence
 | 5.2 | Theft wakes, roars, flies and pursues | DONE | acceptance: guardian-wakes PASS, guardian-pursues PASS |
 | 5.3 | Capture physically drops egg | DONE | acceptance: capture-drops-egg PASS (catches=1) |
 | 5.4 | Another player can take it; pursuit transfers | DONE | 2-player playtest: second-player theft PASS (stole, dropped, picked by player 2, pursuitTransferred, secured) - evidence/acceptance_2p.txt |
-| 5.5 | Escape secures egg; guardian returns/sleeps | DONE | acceptance: escape-secures PASS; guardian returns |
+| 5.5 | Carry home + place in own pen secures egg; guardian returns/sleeps | DONE | World.placeEgg + Inventory.placeFromInventory validate own plot + Kingdoms.inPenZone; acceptance: place-in-pen PASS (outsideRejected=true placed=true), hatch-at-pen PASS |
 | 5.6 | Server-authoritative ownership, anti-duplication | DONE | Egg uid single-owner lifecycle in World.luau |
-| 5.7 | Understandable safe boundary, no invisible walls | DONE | Safe line arch/threshold; open movement |
+| 5.7 | Understandable safe boundary, no invisible walls | DONE | Physical fenced egg pen with gate, nest rings and prompt post (Config.EGG_PEN); boundary wall is visible geometry; characters cannot leave |
 | 5.8 | No painted nest circles / artificial "Charm Q" | DONE | Nests are physical geometry with prompts |
 | 5.9 | Weight slows via strength, never blocks | DONE | carryMultiplier in World; strength relief |
 
@@ -74,8 +75,10 @@ Legend of evidence
 | 6.4 | Coin upgrades | DONE | Kingdom + treadmill upgrade ladders |
 | 6.5 | Optional transparent Robux direct upgrade | PARTIAL | Plumbing only; no published product exists (nothing spent) |
 | 6.6 | Ordinary progression needs no Robux | DONE | All ordinary upgrades cost coins |
-| 6.7 | Upgrades visible (castle, hatchery, habitats, display, decor) | DONE | Parametric court rebuilt per tier |
+| 6.7 | Upgrades visible (castle, hatchery, habitats, display, decor) | DONE | Parametric court rebuilt per tier in Kingdoms.rebuild; evidence v5_castle_front.jpg, v5_plot_iso.jpg |
 | 6.8 | Income from dragons | DONE | incomeTick with fractional carry; acceptance income PASS |
+| 6.9 | Wooden fenced egg pen with placed eggs + hatch prompt | DONE | Hub.buildEggPen (straw floor, fence + gate, 8 nests, sign, EggPenPost prompt) + Kingdoms.rebuild placed-egg visuals with Hatch prompt; evidence v5_pen.jpg |
+| 6.10 | Long dragon display avenue that lengthens with tier | DONE | Two rows behind keep (z −84 / −108, spacing 11, up to 16 per row); caps raised to 4/8/12/16/24/32 in Upgrades.Kingdom; avenue lanterns |
 
 ## 7. Differentiators
 | # | Requirement | Status | Evidence |
@@ -149,6 +152,7 @@ Omitted numbering rows are intentionally skipped.
 | 11.21 | Egg-hatch cinematic | DONE | src/client/HatchVFX.luau plays the server-triggered sequence: 2s rattle (intensity ramps each 0.25s) → 5-stud lift + spin + scale → neon charge sphere + PointLight + built-in fire/smoke particles + swirling elemental charge slashes → shatter composed from Vfx: 62-stud elemental pillar, core flash, crossing crescent slashes, crystal shards, spark + smoke bursts, newborn rig Highlight with elemental aura, 6 energy pillars, 3 shockwave rings, 3 lightning beams, bloom/saturation flash and 1.5s camera shake; full cleanup (Debris + finish). Server sends the hatchery position with the hatched event and broadcasts `hatch_pulse` at the hatchery (evidence/hatch_seq_1..5.jpg; acceptance hatch PASS; evidence/acceptance_vfx_single.txt) |
 | 11.22 | Treadmill speed visuals | DONE | src/client/TreadmillVFX.luau driven by the server-published TreadmillSpeed player attribute (never hardcoded): 14 on-screen speed lines paced by speed, dust + fire Trails on both feet, run-animation SpeedScale scaling; belt slats already scroll server-side in trainTick. Audit in play: attr=6, frames=14, trails=2/foot all enabled, 0 console issues. Evidence: evidence/treadmill_speedlines.jpg |
 | 11.23 | Client→server request path | DONE | Fixed pre-existing bug: Net.request used FireClient from the client, so every HUD button request (steal, hatch, sprint, buy, claim) threw "FireClient can only be called from the server". Net.request is now direction-aware (FireServer on client); console clean, acceptance 16/17 PASS (multiplayer stage needs 2 clients) |
+| 11.24 | Egg pen flow + boundary wall + longer dragon avenue + HUD/visual overhaul | DONE | Carry-to-pen placement (`REQ.PLACE_EGG`, `EGG_PEN` prompt, `Kingdoms.penHook`), physical pen with 8 nests, hatch requires placed + in own pen (hatch_pulse at pen nest); perimeter wall; habitats relocated to `u=88 z {-110,-78,-46,64,96}`, display avenue lengthened, planters/ruins moved off them; enriched castle (roof/battlements/windows/banners/treasury), flower tufts, lanterns; lighting tuned (exposure −0.12, bloom 0.45/1.35, saturation 0.22, contrast 0.16); spawn boards repositioned below HUD; HUD 58px pills + 3×2 rail + PLACE/HATCH states. Verification: `./scripts/check.sh` 0 errors; Studio acceptance 16/17 PASS (single-client; multiplayer needs 2 clients); evidence v5_spawn.jpg, v5_castle_front.jpg, v5_plot_iso.jpg, v5_pen.jpg, v3_wall_inside.jpg |
 
 ## 12. Final delivery
 | # | Deliverable | Status | Location |

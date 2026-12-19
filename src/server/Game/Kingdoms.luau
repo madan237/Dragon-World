@@ -41,14 +41,79 @@ type PlotState = {
 Kingdoms.plots = {} :: { [number]: PlotState }
 Kingdoms.profileProvider = nil :: any
 Kingdoms.onHatch = nil :: any
+-- Set by Session: hatch an egg uid from a pen prompt, and handle the pen's
+-- "Place Egg Here" prompt (carried egg first, else an unplaced inventory egg).
+Kingdoms.hatchHook = nil :: any
+Kingdoms.penHook = nil :: any
 
 local GROUND = 12.4 -- center terrace top
 -- Per-player timestamp of the last treadmill stats broadcast (throttled).
 local statsSentAt: { [number]: number } = {}
 
+local function towardRoadOf(plotId: number): number
+	return (plotId <= 3) and 1 or -1
+end
+
 local function plotCenter(id: number): Vector3
 	local cfg = Config.KINGDOM_PLOTS[id]
 	return Vector3.new(cfg.center.X, GROUND, cfg.center.Z)
+end
+
+local EGG_PEN = Config.EGG_PEN
+
+local function penCenter(plot: PlotState): Vector3
+	local toward = towardRoadOf(plot.id)
+	return plot.center + Vector3.new(toward * EGG_PEN.x, 0, EGG_PEN.z)
+end
+
+-- Ground position of the fenced egg pen for a plot.
+function Kingdoms.penPosition(plotId: number): Vector3?
+	local plot = Kingdoms.plots[plotId]
+	if not plot then return nil end
+	local c = penCenter(plot)
+	return Vector3.new(c.X, GROUND + 1.0, c.Z)
+end
+
+-- True when a world position is inside the pen's usable bounds (with a small
+-- approach margin so the prompt at the gate still counts).
+function Kingdoms.inPenZone(plotId: number, pos: Vector3): boolean
+	local plot = Kingdoms.plots[plotId]
+	if not plot or typeof(pos) ~= "Vector3" then return false end
+	if math.abs(pos.Y - GROUND) > 42 then return false end
+	local c = penCenter(plot)
+	return math.abs(pos.X - c.X) <= EGG_PEN.halfX + 5 and math.abs(pos.Z - c.Z) <= EGG_PEN.halfZ + 5
+end
+
+-- Ring of straw nests inside the pen where placed eggs sit.
+function Kingdoms.penSlotPosition(plotId: number, slot: number): Vector3?
+	local plot = Kingdoms.plots[plotId]
+	if not plot then return nil end
+	local c = penCenter(plot)
+	local count = math.max(1, EGG_PEN.slots)
+	local a = ((slot - 1) / count) * math.pi * 2 + math.pi * 0.5
+	return Vector3.new(c.X + math.cos(a) * (EGG_PEN.halfX * 0.62), GROUND + 1.05, c.Z + math.sin(a) * (EGG_PEN.halfZ * 0.56))
+end
+
+local function placedEggList(plotId: number): { any }
+	local plot = Kingdoms.plots[plotId]
+	if not plot or not plot.ownerUserId then return {} end
+	local profile = Runtime.profile(plot.ownerUserId)
+	local list = {}
+	if not profile then return list end
+	for _, egg in profile.eggs do
+		if egg.placed == true and not egg.hatched then table.insert(list, egg) end
+	end
+	return list
+end
+
+function Kingdoms.placedEggPosition(plotId: number, uid: string): Vector3?
+	local list = placedEggList(plotId)
+	for i, egg in list do
+		if egg.uid == uid then
+			return Kingdoms.penSlotPosition(plotId, ((i - 1) % math.max(1, EGG_PEN.slots)) + 1)
+		end
+	end
+	return nil
 end
 
 local function ensurePlotFolder(id: number): Model
@@ -142,7 +207,7 @@ local function treadmillStation(parent: Instance, pos: Vector3, tier: number, pl
 	Build.box(model, CFrame.new(pos + Vector3.new(-15, 11.4, 0)) * CFrame.Angles(0, 0, math.rad(-12)), Vector3.new(6, 3.4, 5), INK, Enum.Material.Metal)
 	Build.glow(model, CFrame.new(pos + Vector3.new(-14, 11.4, 2.4)), Vector3.new(1.2, 1.2, 0.4), GOLD)
 	Build.banner(model, pos + Vector3.new(-19, 0, -6), Color3.fromHex(up.trim), GOLD, 13)
-	Build.sign(model, CFrame.new(pos + Vector3.new(0, 9.4, -6.4)) * CFrame.Angles(0, math.pi, 0), Vector2.new(20, 3), string.upper(up.name) .. "  ·  SPEED +" .. tostring(math.floor(up.rate * 10) / 10), INK, GOLD)
+	Build.sign(model, CFrame.new(pos + Vector3.new(0, 9.4, -6.4)) * CFrame.Angles(0, math.pi, 0), Vector2.new(20, 3), string.upper(up.name) .. "  ·  SPEED +" .. tostring(math.floor(up.rate * 10) / 10), GOLD, INK)
 	-- moving belt slats
 	local belt = {}
 	for i = -6, 6 do
@@ -166,41 +231,132 @@ end
 
 local function castle(parent: Instance, center: Vector3, tier: number, tint: Color3)
 	local keep = center + Vector3.new(0, 0, -46)
-	local sizeBoost = 1 + tier * 0.12
-	-- main keep
+	local boost = 1 + tier * 0.12
 	local h = 20 + tier * 7
-	Build.box(parent, CFrame.new(keep + Vector3.new(0, h * 0.5, 0)), Vector3.new(34 * sizeBoost, h, 28 * sizeBoost), STONE, Enum.Material.Limestone)
-	Build.box(parent, CFrame.new(keep + Vector3.new(0, h + 1, 0)), Vector3.new(37 * sizeBoost, 2, 31 * sizeBoost), STONE_DARK, Enum.Material.Limestone)
-	-- gate
-	Build.box(parent, CFrame.new(keep + Vector3.new(0, 6, 14.2 * sizeBoost)), Vector3.new(12, 12, 1.2), Color3.fromRGB(66, 50, 38), Enum.Material.WoodPlanks)
-	Build.wedge(parent, CFrame.new(keep + Vector3.new(0, 12.6, 14.2 * sizeBoost)) * CFrame.Angles(0, math.pi, 0), Vector3.new(13, 3, 2), STONE_DARK, Enum.Material.Limestone)
-	-- corner towers
-	local corners = { Vector3.new(-18, 0, -12), Vector3.new(18, 0, -12), Vector3.new(-18, 0, 11), Vector3.new(18, 0, 11) }
+	local W, D = 34 * boost, 28 * boost
+	local topY = h + 3
+	local WALL = Color3.fromRGB(250, 236, 208)
+	local WALL_DARK = Color3.fromRGB(198, 176, 142)
+	local WOOD_DARK = Color3.fromRGB(88, 58, 40)
+	local ROOF = Color3.fromRGB(214, 72, 90):Lerp(tint, 0.3)
+	local ROOF_ALT = Color3.fromRGB(116, 70, 196):Lerp(tint, 0.22)
+	local WARM = Color3.fromRGB(255, 210, 110)
+
+	-- Stone plinth and the main warm-stone keep.
+	Build.box(parent, CFrame.new(keep + Vector3.new(0, 1.3, 0)), Vector3.new(W + 4.4, 2.6, D + 4.4), WALL_DARK, Enum.Material.Limestone)
+	Build.box(parent, CFrame.new(keep + Vector3.new(0, topY * 0.5, 0)), Vector3.new(W, topY, D), WALL, Enum.Material.Limestone)
+	-- Coloured corner quoins brand the keep with the owner's colour.
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			Build.box(parent, CFrame.new(keep + Vector3.new(sx * (W * 0.5 - 0.8), topY * 0.5, sz * (D * 0.5 - 0.8))), Vector3.new(2.2, topY, 2.2), tint:Lerp(Color3.new(1, 1, 1), 0.38), Enum.Material.SmoothPlastic)
+		end
+	end
+	-- Gold belt course.
+	Build.box(parent, CFrame.new(keep + Vector3.new(0, topY * 0.62, 0)), Vector3.new(W + 1.6, 1.4, D + 1.6), GOLD, Enum.Material.Metal)
+	-- Cornice slab and battlement crenellations.
+	Build.box(parent, CFrame.new(keep + Vector3.new(0, topY + 0.9, 0)), Vector3.new(W + 3.4, 1.8, D + 3.4), WALL_DARK, Enum.Material.Limestone)
+	local nx = math.max(4, math.floor(W / 4.6))
+	for i = 0, nx do
+		local x = -W * 0.5 + 1.4 + (W - 2.8) * (i / nx)
+		for _, sz in { -1, 1 } do
+			Build.box(parent, CFrame.new(keep + Vector3.new(x, topY + 3.0, sz * (D * 0.5 + 0.9))), Vector3.new(2.2, 2.4, 1.4), WALL, Enum.Material.Limestone)
+		end
+	end
+	local nz = math.max(4, math.floor(D / 4.6))
+	for i = 0, nz do
+		local z = -D * 0.5 + 1.4 + (D - 2.8) * (i / nz)
+		for _, sx in { -1, 1 } do
+			Build.box(parent, CFrame.new(keep + Vector3.new(sx * (W * 0.5 + 0.9), topY + 3.0, z)), Vector3.new(1.4, 2.4, 2.2), WALL, Enum.Material.Limestone)
+		end
+	end
+	-- Stepped mansard roof with a gold ridge and glowing corner finials.
+	Build.box(parent, CFrame.new(keep + Vector3.new(0, topY + 3.2, 0)), Vector3.new(W - 4, 2.8, D - 4), ROOF, Enum.Material.Slate)
+	Build.box(parent, CFrame.new(keep + Vector3.new(0, topY + 6.3, 0)), Vector3.new(W - 10, 2.8, D - 10), ROOF:Lerp(ROOF_ALT, 0.5), Enum.Material.Slate)
+	Build.box(parent, CFrame.new(keep + Vector3.new(0, topY + 8.4, 0)), Vector3.new(W - 17, 1.5, 3.4), GOLD, Enum.Material.Metal)
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			Build.glow(parent, CFrame.new(keep + Vector3.new(sx * (W * 0.5 - 3.2), topY + 5.2, sz * (D * 0.5 - 3.2))), Vector3.new(1.2, 1.5, 1.2), WARM)
+		end
+	end
+
+	-- Front gate in front of the plinth: wood doors, gold arch, gems and torches.
+	local fz = D * 0.5
+	Build.box(parent, CFrame.new(keep + Vector3.new(0, 2.4 + 5.4, fz + 2.15)), Vector3.new(11.2, 10.8, 0.7), WOOD_DARK, Enum.Material.WoodPlanks)
+	for _, sx in { -1, 1 } do
+		Build.box(parent, CFrame.new(keep + Vector3.new(sx * 6.6, 2.4 + 12.4 * 0.5, fz + 2.3)), Vector3.new(1.7, 12.4, 2.2), GOLD, Enum.Material.Metal)
+		Build.ball(parent, CFrame.new(keep + Vector3.new(sx * 2.0, 7.6, fz + 2.6)), Vector3.new(1.1, 1.1, 0.5), GOLD, Enum.Material.Metal)
+		Build.glow(parent, CFrame.new(keep + Vector3.new(sx * 9.6, 8.6, fz + 2.9)), Vector3.new(1.3, 1.6, 1.3), Color3.fromRGB(255, 172, 74))
+	end
+	Build.box(parent, CFrame.new(keep + Vector3.new(0, 15.6, fz + 2.4)), Vector3.new(15.6, 1.8, 2.4), GOLD, Enum.Material.Metal)
+	Build.ball(parent, CFrame.new(keep + Vector3.new(0, 15.7, fz + 3.7)), Vector3.new(2.0, 2.0, 0.9), tint, Enum.Material.Neon)
+	Build.box(parent, CFrame.new(keep + Vector3.new(0, 13.4, fz + 2.55)), Vector3.new(12.4, 0.7, 0.9), GOLD, Enum.Material.Metal)
+
+	-- Tall glass windows on the front and side walls (second row from tier 2).
+	local rows = tier >= 2 and { topY * 0.52, topY * 0.8 } or { topY * 0.6 }
+	local GLASS_BLUE = Color3.fromRGB(86, 166, 226)
+	local MULLION = Color3.fromRGB(86, 62, 46)
+	for _, wy in rows do
+		for _, sx in { -1, 1 } do
+			local wx = sx * 11.4
+			Build.box(parent, CFrame.new(keep + Vector3.new(wx, wy, fz + 0.12)), Vector3.new(3.2, 5.0, 0.4), WALL_DARK, Enum.Material.Limestone)
+			Build.box(parent, CFrame.new(keep + Vector3.new(wx, wy, fz + 0.3)), Vector3.new(2.4, 4.2, 0.3), GLASS_BLUE, Enum.Material.SmoothPlastic)
+			Build.box(parent, CFrame.new(keep + Vector3.new(wx, wy, fz + 0.46)), Vector3.new(0.3, 4.2, 0.18), MULLION, Enum.Material.WoodPlanks)
+			Build.box(parent, CFrame.new(keep + Vector3.new(wx, wy, fz + 0.46)), Vector3.new(2.4, 0.3, 0.18), MULLION, Enum.Material.WoodPlanks)
+			Build.box(parent, CFrame.new(keep + Vector3.new(wx, wy - 2.7, fz + 0.4)), Vector3.new(3.6, 0.5, 0.7), GOLD, Enum.Material.Metal)
+		end
+		-- One tall window on each side wall, centred on the keep.
+		for _, sx in { -1, 1 } do
+			local sxFace = sx * (W * 0.5)
+			Build.box(parent, CFrame.new(keep + Vector3.new(sxFace + sx * 0.12, wy, 0)), Vector3.new(0.4, 5.0, 3.2), WALL_DARK, Enum.Material.Limestone)
+			Build.box(parent, CFrame.new(keep + Vector3.new(sxFace + sx * 0.3, wy, 0)), Vector3.new(0.3, 4.2, 2.4), GLASS_BLUE, Enum.Material.SmoothPlastic)
+			Build.box(parent, CFrame.new(keep + Vector3.new(sxFace + sx * 0.46, wy, 0)), Vector3.new(0.18, 4.2, 0.3), MULLION, Enum.Material.WoodPlanks)
+			Build.box(parent, CFrame.new(keep + Vector3.new(sxFace + sx * 0.4, wy - 2.7, 0)), Vector3.new(0.7, 0.5, 3.6), GOLD, Enum.Material.Metal)
+		end
+	end
+
+	-- Owner-colour banners on the front wall.
+	for _, sx in { -1, 1 } do
+		local bx = sx * (W * 0.5 - 3.4)
+		Build.box(parent, CFrame.new(keep + Vector3.new(bx, topY * 0.7, fz + 0.62)), Vector3.new(3.2, 8.6, 0.35), tint, Enum.Material.Fabric)
+		Build.box(parent, CFrame.new(keep + Vector3.new(bx, topY * 0.7 + 4.6, fz + 0.7)), Vector3.new(4.0, 0.9, 0.6), GOLD, Enum.Material.Metal)
+		Build.ball(parent, CFrame.new(keep + Vector3.new(bx, topY * 0.7 - 1.2, fz + 0.9)), Vector3.new(1.3, 1.5, 0.35), GOLD, Enum.Material.Neon)
+	end
+
+	-- Broad front steps climbing from the lawn to the gate.
+	for i = 0, 3 do
+		local sh = 2.4 - i * 0.6
+		local zc = fz + 3.3 + i * 2.6
+		Build.box(parent, CFrame.new(keep + Vector3.new(0, sh * 0.5, zc)), Vector3.new(19 + i * 1.4, sh, 2.6), WALL, Enum.Material.Limestone)
+	end
+
+	-- Corner towers sitting on the keep corners (grow out with the tier).
+	local cornerX, cornerZ = W * 0.5 - 1.2, D * 0.5 - 1.2
 	local count = tier >= 4 and 4 or (tier >= 2 and 3 or 2)
+	local order = {
+		Vector3.new(-cornerX, 0, -cornerZ), Vector3.new(cornerX, 0, -cornerZ),
+		Vector3.new(-cornerX, 0, cornerZ), Vector3.new(cornerX, 0, cornerZ),
+	}
 	for i = 1, count do
-		local c = corners[i]
-		tower(parent, keep + c * 1.05, (16 + tier * 5) * (i == 1 and 1.12 or 1), 6.6, (i % 2 == 0) and tint or Color3.fromRGB(92, 78, 96), tier)
+		local c = order[i]
+		local th = (18 + tier * 5) * (i == 1 and 1.12 or 1)
+		tower(parent, keep + c, th, 6.4, (i % 2 == 0) and ROOF or ROOF_ALT, tier)
 	end
-	-- central spire at high tier
+	-- Central royal spire from tier 3.
 	if tier >= 3 then
-		tower(parent, keep, h, 9, tint, tier)
+		tower(parent, keep + Vector3.new(0, topY + 3.8, 0), 12 + tier * 2, 7.2, ROOF, tier)
 	end
-	-- walls
-	for s = -1, 1, 2 do
-		Build.box(parent, CFrame.new(keep + Vector3.new(s * 22 * sizeBoost, 5, 2)), Vector3.new(1.6, 10, 36 * sizeBoost), STONE_DARK, Enum.Material.Limestone)
-	end
-	-- steps
-	for i = 0, 4 do
-		Build.box(parent, CFrame.new(keep + Vector3.new(0, 0.4 + i * 0.5, 20 + i * 3)), Vector3.new(18, 0.5 + i, 3), STONE, Enum.Material.Limestone)
-	end
-	-- treasure and trophies
-	local treasury = keep + Vector3.new(0, 0, 30)
-	Build.cyl(parent, CFrame.new(treasury + Vector3.new(0, 1.4, 0)), 2.8, 9, GOLD, Enum.Material.Metal)
-	Build.ball(parent, CFrame.new(treasury + Vector3.new(0, 4, 0)), Vector3.new(6, 4, 6), GOLD, Enum.Material.Neon)
+
+	-- Golden treasury beside the gate: coin hoard, golden egg, orbiting gems.
+	local treasury = keep + Vector3.new(-(W * 0.5 + 8.4), 0, fz + 2.4)
+	Build.cyl(parent, CFrame.new(treasury + Vector3.new(0, 1.5, 0)), 3.0, 9.6, WALL_DARK, Enum.Material.Marble)
+	Build.ball(parent, CFrame.new(treasury + Vector3.new(0, 3.5, 0)), Vector3.new(7.4, 2.6, 7.4), Color3.fromRGB(255, 204, 72), Enum.Material.Metal)
+	local goldenEgg = Build.ball(parent, CFrame.new(treasury + Vector3.new(0, 6.4, 0)), Vector3.new(3.4, 4.4, 3.4), Color3.fromRGB(255, 216, 104), Enum.Material.SmoothPlastic)
+	goldenEgg.CastShadow = true
+	Build.glow(parent, CFrame.new(treasury + Vector3.new(0, 9.2, 0)), Vector3.new(0.9, 0.9, 0.9), Color3.fromRGB(255, 240, 180))
 	for i = 1, math.min(tier * 2, 8) do
 		local a = i / math.max(1, tier * 2) * math.pi * 2
-		Build.cyl(parent, CFrame.new(treasury + Vector3.new(math.cos(a) * 10, 2.2, math.sin(a) * 10)), 4, 1.4, STONE, Enum.Material.Marble)
-		Build.ball(parent, CFrame.new(treasury + Vector3.new(math.cos(a) * 10, 5, math.sin(a) * 10)), Vector3.new(1.6, 2, 1.6), (i % 2 == 0) and GOLD or tint, Enum.Material.Neon)
+		Build.cyl(parent, CFrame.new(treasury + Vector3.new(math.cos(a) * 7.2, 2.0, math.sin(a) * 7.2)), 1.6, 1.4, WALL_DARK, Enum.Material.Marble)
+		Build.ball(parent, CFrame.new(treasury + Vector3.new(math.cos(a) * 7.2, 4.4, math.sin(a) * 7.2)), Vector3.new(1.5, 1.9, 1.5), (i % 2 == 0) and GOLD or tint, Enum.Material.Neon)
 	end
 end
 
@@ -214,39 +370,55 @@ function Kingdoms.rebuild(plotId: number)
 	local tint = plot.ownerUserId and (function()
 		return Kingdoms.ownerTint(plot.ownerUserId)
 	end)() or Color3.fromRGB(120, 116, 110)
-	local side = (plotId <= 3) and 1 or -1 -- toward road
+	local side = towardRoadOf(plotId) -- toward road
 
 	castle(folder, center, tier, tint)
-	-- habitats row
+	-- Long dragon roost strip on the road-facing edge, flanking the gate
+	-- approach (three roosts north of the gate walk, two south of it) so the
+	-- entrance, name stone and planters stay clear.
+	local HABITAT_Z = { -110, -78, -46, 64, 96 }
 	for i = 1, math.max(1, Upgrades.kingdom(tier).habitats) do
-		habitat(folder, center + Vector3.new(side * (24 + (i - 1) * 22), 0, 78 - ((i - 1) % 2) * 24), i, tier, tint)
+		local hz = HABITAT_Z[math.min(i, #HABITAT_Z)]
+		habitat(folder, center + Vector3.new(side * 88, 0, hz), i, tier, tint)
 	end
-	-- hatchery (real eggs are mirrored by the server after hatching updates)
+	-- Hatchery (real eggs are mirrored by the server after hatching updates)
 	local profile = plot.ownerUserId and Runtime.profile(plot.ownerUserId)
 	local eggSpecies = {}
 	if profile then
 		for _, egg in profile.eggs do
-			if egg.incubating and not egg.hatched then table.insert(eggSpecies, egg.speciesId) end
+			if egg.placed == true and egg.incubating and not egg.hatched then table.insert(eggSpecies, egg.speciesId) end
 		end
 	end
 	hatchery(folder, center + Vector3.new(0, 0, 82), tier, Upgrades.kingdom(tier).hatchery, eggSpecies)
-	-- treadmill
+	-- Treadmill
 	if plot.treadmill then plot.treadmill:Destroy() end
-	plot.treadmill = treadmillStation(folder, center + Vector3.new(-side * 52, 0, 40), plot.treadmillTier, plotId)
+	local treadmillPos = center + Vector3.new(-side * 44, 0, 34)
+	plot.treadmill = treadmillStation(folder, treadmillPos, plot.treadmillTier, plotId)
 	plot.belt = {}
-	plot.beltOrigin = center + Vector3.new(-side * 52, 2.9, 40)
+	plot.beltOrigin = treadmillPos + Vector3.new(0, 2.9, 0)
 	for _, part in plot.treadmill:GetDescendants() do
 		if part:IsA("BasePart") and part.Material == Enum.Material.Rubber and part.Size.Y < 0.4 then
 			table.insert(plot.belt, part)
 		end
 	end
-	-- display dragons: pedestals
+	-- Dragon display avenue: two long rows of pedestals running the length
+	-- of the back lawn behind the keep, from the far hedge to the road-side
+	-- roosts. Columns grow outward with the tier's display cap (up to 16 per
+	-- row / 32 dragons), stretching the dragon quarter instead of crowding it.
 	plot.displayMarkers = {}
 	local display = profile and profile.displayed or {}
-	for i = 1, Upgrades.kingdom(tier).display do
-		local a = (i - 1) / math.max(1, Upgrades.kingdom(tier).display) * math.pi
-		local p = center + Vector3.new(math.cos(a) * 64, 0, 34 + math.sin(a) * 20)
+	local displayCount = Upgrades.kingdom(tier).display
+	local perRow = math.max(1, math.ceil(displayCount / 2))
+	local spacing = 11
+	local span = (perRow - 1) * spacing
+	local centerU = -11
+	for i = 1, displayCount do
+		local row = math.floor((i - 1) / perRow)
+		local col = (i - 1) % perRow
+		local u = centerU - span * 0.5 + col * spacing
+		local p = center + Vector3.new(side * u, 0, row == 0 and -84 or -108)
 		Build.cyl(folder, CFrame.new(p + Vector3.new(0, 1.6, 0)), 3.2, 7, STONE_DARK, Enum.Material.Marble)
+		Build.cyl(folder, CFrame.new(p + Vector3.new(0, 3.3, 0)), 0.4, 7.8, STONE, Enum.Material.Marble)
 		local marker = Build.part({ name = "DisplayMarker", size = Vector3.new(2, 2, 2), cf = CFrame.new(p + Vector3.new(0, 5, 0)), color = Color3.new(1, 1, 1), transparency = 1 }, folder)
 		marker:SetAttribute("Slot", i)
 		plot.displayMarkers[i] = marker
@@ -260,11 +432,95 @@ function Kingdoms.rebuild(plotId: number)
 			end
 		end
 	end
-	-- name banner
-	local nameText = plot.name
-	Build.sign(folder, CFrame.new(center + Vector3.new(side * 74, 8.4, 30)) * CFrame.Angles(0, side > 0 and -math.pi / 2 or math.pi / 2, 0), Vector2.new(26, 4.4), nameText, INK, GOLD)
-	-- kingdom tier plaque
-	Build.sign(folder, CFrame.new(center + Vector3.new(side * 70, 4.6, 46)) * CFrame.Angles(0, side > 0 and -math.pi / 2 or math.pi / 2, 0), Vector2.new(16, 2.6), "TIER " .. Util.roman(tier), INK, tint)
+	-- Golden gateposts marking the middle of the display avenue.
+	for _, eu in { -97.5, 75.5 } do
+		local ep = center + Vector3.new(side * eu, 0, -96)
+		Build.cyl(folder, CFrame.new(ep + Vector3.new(0, 4.5, 0)), 9, 1.6, STONE_DARK, Enum.Material.Limestone)
+		Build.glow(folder, CFrame.new(ep + Vector3.new(0, 9.8, 0)), Vector3.new(1.8, 1.8, 1.8), GOLD)
+	end
+	-- Lantern posts down the middle of the display avenue.
+	for _, eu in { -78, -52, -26, 0, 26, 52 } do
+		local ep = center + Vector3.new(side * eu, 0, -96)
+		Build.cyl(folder, CFrame.new(ep + Vector3.new(0, 2.2, 0)), 4.4, 1.5, STONE_DARK, Enum.Material.Limestone)
+		Build.glow(folder, CFrame.new(ep + Vector3.new(0, 5.1, 0)), Vector3.new(1.5, 1.8, 1.5), Color3.fromRGB(255, 208, 112))
+	end
+	-- Candy-flower tufts scattered over the open lawn, kept clear of every
+	-- structure, walkway and pen so the grass never reads as bare.
+	local flowerPalette = {
+		Color3.fromRGB(255, 120, 172), Color3.fromRGB(255, 222, 92), Color3.fromRGB(120, 232, 255),
+		Color3.fromRGB(255, 142, 88), Color3.fromRGB(190, 150, 255), Color3.fromRGB(255, 252, 238),
+	}
+	local castleW = 34 * (1 + tier * 0.12)
+	local function blocked(u: number, z: number): boolean
+		if z < -118 or z > 118 or math.abs(u) > 98 then return true end
+		if u >= -(castleW * 0.5 + 19) and u <= castleW * 0.5 + 19 and z >= -78 and z <= 10 then return true end -- keep, steps, treasury
+		if z >= -9 and z <= 9 and u >= 18 then return true end -- entrance path
+		if u >= -98 and u <= -42 and z >= 60 and z <= 108 then return true end -- egg pen
+		if u >= -67 and u <= -21 and z >= 19 and z <= 49 then return true end -- treadmill
+		if u >= -17 and u <= 17 and z >= 63 and z <= 101 then return true end -- hatchery
+		if u >= 44 and u <= 79 and z >= -17 and z <= 45 then return true end -- mosaic, claim pedestal, keeper
+		if z >= -121 and z <= -73 and u >= -103 and u <= 81 then return true end -- display avenue
+		if u >= 73 and u <= 103 then return true end -- habitat roosts, gate, name stone
+		return false
+	end
+	local frng = Util.rng("plot_flowers_" .. plotId)
+	local placedTufts = 0
+	for _ = 1, 160 do
+		if placedTufts >= 20 then break end
+		local u = -96 + frng() * 192
+		local z = -114 + frng() * 228
+		if not blocked(u, z) then
+			placedTufts += 1
+			local base = center + Vector3.new(side * u, 0.8, z)
+			local count = 2 + math.floor(frng() * 2)
+			local head = flowerPalette[1 + math.floor(frng() * #flowerPalette)]
+			for k = 1, count do
+				local off = Vector3.new((frng() - 0.5) * 3.4, 0, (frng() - 0.5) * 3.4)
+				local sh = 1.1 + frng() * 0.9
+				Build.cyl(folder, CFrame.new(base + off + Vector3.new(0, sh * 0.5, 0)), sh, 0.22, Color3.fromRGB(64, 162, 74), Enum.Material.Grass)
+				local hs = 1.0 + frng() * 0.7
+				local col = (k == 2) and head or flowerPalette[1 + math.floor(frng() * #flowerPalette)]
+				Build.ball(folder, CFrame.new(base + off + Vector3.new(0, sh + hs * 0.35, 0)), Vector3.new(hs, hs * 0.8, hs), col, Enum.Material.SmoothPlastic)
+				Build.neon(folder, CFrame.new(base + off + Vector3.new(0, sh + hs * 0.85, 0)), Vector3.new(0.4, 0.4, 0.4), col)
+			end
+		end
+	end
+	-- Egg pen interior: placed eggs sit in straw nests around the pen. Each
+	-- placed egg gets a Hatch prompt; the pen frame, gate, sign and the
+	-- "Place Egg Here" prompt are static plot furniture built by Hub.
+	local placed = placedEggList(plotId)
+	for i, egg in placed do
+		local slot = ((i - 1) % math.max(1, EGG_PEN.slots)) + 1
+		local pos = Kingdoms.penSlotPosition(plotId, slot)
+		if pos then
+			Build.cyl(folder, CFrame.new(pos + Vector3.new(0, 0.2, 0)), 0.5, 8.4, Color3.fromRGB(255, 214, 104), Enum.Material.WoodPlanks)
+			Build.cyl(folder, CFrame.new(pos + Vector3.new(0, 0.5, 0)), 0.3, 6.4, Color3.fromRGB(214, 162, 72), Enum.Material.WoodPlanks)
+			local design = Eggs.design(egg.speciesId)
+			local shell = Build.ball(folder, CFrame.new(pos + Vector3.new(0, 2.2, 0)), Vector3.new(3.6, 4.5, 3.6), design.shellColor, Enum.Material.Marble)
+			shell.Name = "PlacedEgg"
+			for k = 1, 4 do
+				local a = k * 1.5
+				Build.ball(folder, CFrame.new(pos + Vector3.new(math.cos(a) * 1.5, 2.4 + math.sin(k * 2.1) * 0.7, math.sin(a) * 1.5)), Vector3.new(0.8, 0.7, 0.8), design.accentColor, Enum.Material.Neon)
+			end
+			Build.cyl(folder, CFrame.new(pos + Vector3.new(0, 0.75, 0)), 0.4, 3.4, design.bandColor, Enum.Material.Marble)
+			local prompt = Instance.new("ProximityPrompt")
+			prompt.ActionText = "Hatch Egg"
+			prompt.ObjectText = Species.get(egg.speciesId).name .. " Egg"
+			prompt.HoldDuration = 0.35
+			prompt.MaxActivationDistance = 15
+			prompt.RequiresLineOfSight = false
+			prompt.Parent = shell
+			local eggUid = egg.uid
+			prompt.Triggered:Connect(function(player)
+				if Kingdoms.hatchHook then Kingdoms.hatchHook(player, eggUid) end
+			end)
+		end
+	end
+	-- Gate lintel name board and tier plaque (bright, readable from the road:
+	-- the board's Front face is its local -Z, so it must look toward the road).
+	local rot = -side * math.pi / 2
+	Build.sign(folder, CFrame.new(center + Vector3.new(side * 116, 15.8, 0)) * CFrame.Angles(0, rot, 0), Vector2.new(42, 3.6), "PLOT " .. plot.id .. "  ·  " .. string.upper(plot.name), GOLD, INK)
+	Build.sign(folder, CFrame.new(center + Vector3.new(side * 119.6, 7.2, 32)) * CFrame.Angles(0, rot, 0), Vector2.new(12, 2.4), "TIER " .. Util.roman(tier), Color3.fromRGB(255, 246, 222), INK)
 end
 
 function Kingdoms.ownerTint(userId: number): Color3
@@ -492,12 +748,16 @@ function Kingdoms.displayPosition(plotId: number, slot: number): Vector3?
 	return nil
 end
 
--- World position of the hatchery on a plot; used as the egg-hatch cinematic
--- anchor sent to the hatching client.
-function Kingdoms.hatchPosition(plotId: number): Vector3?
+-- World position of the hatchery on a plot; fallback hatch anchor.
+function Kingdoms.hatchPosition(plotId: number, uid: string?): Vector3?
 	local plot = Kingdoms.plots[plotId]
 	if not plot then return nil end
-	return plot.center + Vector3.new(0, 3, 82)
+	if uid then
+		local placedPos = Kingdoms.placedEggPosition(plotId, uid)
+		if placedPos then return placedPos end
+	end
+	local pen = penCenter(plot)
+	return Vector3.new(pen.X, GROUND + 1.05, pen.Z)
 end
 
 function Kingdoms.trainTick(dt: number)

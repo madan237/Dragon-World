@@ -50,8 +50,9 @@ local function onFx(payload: any)
 			Vfx.eggDrop(pos)
 			Sfx.play("wobble")
 		end
-	elseif fx == "egg_secured" then
+	elseif fx == "egg_secured" or fx == "egg_placed" then
 		Vfx.secured(pos)
+		Sfx.play("wobble", 0.6)
 	elseif fx == "dragon_display" then
 		Vfx.dragonDisplay(pos, payload.speciesId)
 	elseif fx == "hatch_pulse" then

@@ -1,8 +1,10 @@
 --!strict
 -- The wilderness: lazy per-region terrain/props/landmarks, nests with sleeping
 -- guardians, server-authoritative egg ownership, pursuit, physical drops,
--- second-player theft with pursuit transfer, and the safe line that secures an
--- egg. One egg uid exists exactly once in the world or in a profile.
+-- second-player theft with pursuit transfer, and carry-home egg handling. A
+-- carried egg never disappears at the old safe line: the thief must physically
+-- haul it into their own kingdom pen (World.placeEgg). One egg uid exists
+-- exactly once in the world or in a profile.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -24,6 +26,7 @@ local TerrainService = require(script.Parent.Parent.World.Terrain)
 local AtmosphereService = require(script.Parent.Parent.World.Atmosphere)
 local Runtime = require(script.Parent.Runtime)
 local Inventory = require(script.Parent.Inventory)
+local Kingdoms = require(script.Parent.Kingdoms)
 
 local World = {}
 
@@ -622,14 +625,51 @@ function World.steal(player: Player, nestId: string): boolean
 	return true
 end
 
-function World.secureEgg(player: Player)
+-- Place the carried egg on the ground inside the player's own kingdom pen.
+-- The egg leaves the wilderness and is recorded in the profile as placed; it
+-- stays visible in the pen until it is hatched there. Crossing the old safe
+-- line no longer secures anything: the player must carry it home.
+function World.placeEgg(player: Player): boolean
 	local egg = World.carried[player.UserId]
-	if not egg then return end
+	if not egg then
+		Runtime.toast(player, "You are not carrying an egg.", "bad")
+		return false
+	end
+	local profile = Runtime.profile(player.UserId)
+	if not profile or not profile.kingdom then
+		Runtime.toast(player, "Claim a kingdom first, then carry eggs to its pen.", "bad")
+		return false
+	end
+	local plotId = profile.kingdom.plotId
+	local plot = Kingdoms.plots[plotId]
+	if not plot or plot.ownerUserId ~= player.UserId then
+		Runtime.toast(player, "This pen is not yours.", "bad")
+		return false
+	end
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root or not Kingdoms.inPenZone(plotId, root.Position) then
+		Runtime.toast(player, "Carry the egg inside your kingdom's wooden egg pen to place it.", "bad")
+		return false
+	end
+	if #profile.eggs >= Config.EGG_MAX_INVENTORY + 12 then
+		Runtime.toast(player, "Egg storage is full. Hatch or sell an egg first.", "bad")
+		return false
+	end
+	local stored = Inventory.placeEgg(player, {
+		uid = egg.uid,
+		speciesId = egg.speciesId,
+		rarity = egg.rarity,
+		sizeClass = egg.sizeClass,
+	}, "wilderness")
+	if not stored then return false end
+	-- The world egg is consumed exactly once: remove it from the carrier and
+	-- from the wilderness registry, then free the nest to restock.
 	World.carried[player.UserId] = nil
 	egg.carrier = nil
 	egg.secured = true
-	egg.model:Destroy()
 	World.eggById[egg.uid] = nil
+	if egg.model then egg.model:Destroy() end
 	local nest = World.nests[egg.nestId]
 	if nest then
 		nest.egg = nil
@@ -638,22 +678,11 @@ function World.secureEgg(player: Player)
 		setGuardianState(nest.guardian, "return")
 	end
 	Net.send(player, Net.EV.CARGO, { egg = nil })
-	local stored = Inventory.addEgg(player.UserId, {
-		uid = egg.uid,
-		speciesId = egg.speciesId,
-		rarity = egg.rarity,
-		sizeClass = egg.sizeClass,
-	}, "wilderness")
-	Net.send(player, Net.EV.EGG, {
-		action = "secured",
-		egg = { uid = stored and stored.uid or egg.uid, speciesId = egg.speciesId, rarity = egg.rarity, sizeClass = egg.sizeClass },
-	})
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if root then
-		Net.broadcast(Net.EV.FX, { kind = "egg_secured", position = root.Position })
-	end
-	Net.send(player, Net.EV.TOAST, { text = "Egg secured! Hatch it in your kingdom.", kind = "good" })
+	Kingdoms.rebuild(plotId)
+	local eggPos = Kingdoms.placedEggPosition(plotId, stored.uid) or Kingdoms.penPosition(plotId) or root.Position
+	Net.broadcast(Net.EV.FX, { kind = "egg_placed", position = eggPos })
+	Net.send(player, Net.EV.TOAST, { text = "Egg placed in your pen! Press Hatch Egg when you are ready.", kind = "good" })
+	return true
 end
 
 -- Powers during a chase. Each has a real server-side effect.
@@ -783,7 +812,9 @@ function World.tick()
 	end
 end
 
--- Carried eggs follow their carrier and escape when they cross the safe line.
+-- Carried eggs follow their carrier by hand from nest to hub to kingdom pen;
+-- they are only released by placing them in the pen (World.placeEgg) or by a
+-- drop (respawn / guardian catch).
 function World.updateCarriers(dt: number)
 	for userId, egg in pairs(World.carried) do
 		local player = Players:GetPlayerByUserId(userId)
@@ -803,15 +834,9 @@ function World.updateCarriers(dt: number)
 			if profile then strength = profile.strengthLevel end
 			local penalty = math.clamp(weight / (Config.CARRY_PENALTY_SIZE * 100) * Config.CARRY_PENALTY_MAX - strength * Config.STRENGTH_PENALTY_RELIEF, Config.CARRY_PENALTY_MIN, Config.CARRY_PENALTY_MAX)
 			egg.carryMultiplier = math.max(Config.CARRY_SPEED_FLOOR / Config.WALK_SPEED, 1 - penalty)
-			local region = Regions.atZ(root.Position.Z)
-			-- Crossing the safe veil secures the egg, and so does the wilderness
-			-- gate (crossing z=0 within 40 studs of the hub). Teleports deep into
-			-- the hub (spawn, arena return) must not secure an egg.
-			local atSafeVeil = root.Position.Z < region.safeZ and root.Position.Z > region.zStart - 2
-			local atWildernessGate = root.Position.Z < 0 and root.Position.Z > -40
-			if atSafeVeil or atWildernessGate then
-				World.secureEgg(player)
-			end
+			-- The egg stays in the carrier's hands across the old safe line and
+			-- through the hub; it is only placed inside their own kingdom pen
+			-- (World.placeEgg) or dropped by a respawn / guardian catch.
 		end
 	end
 end

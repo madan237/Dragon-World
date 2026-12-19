@@ -117,28 +117,42 @@ local function pill(parent: Instance, accent: Color3, iconId: string?): Frame
 	local f = new("Frame", {
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = CARD,
-		BackgroundTransparency = 0.12,
+		BackgroundTransparency = 0,
 	}, parent)
-	corner(21, f)
+	corner(20, f)
 	new("UIGradient", {
 		Rotation = 90,
-		Color = ColorSequence.new(Color3.fromRGB(52, 44, 86), Color3.fromRGB(22, 18, 40)),
+		Color = ColorSequence.new(Color3.fromRGB(72, 56, 128), Color3.fromRGB(30, 24, 62)),
 	}, f)
-	stroke(accent, 2, 0.1, f)
+	stroke(accent, 3, 0, f)
+	local plate = new("Frame", {
+		Size = UDim2.fromOffset(40, 40),
+		Position = UDim2.new(0, 8, 0.5, 0),
+		AnchorPoint = Vector2.new(0, 0.5),
+		BackgroundColor3 = accent,
+		BackgroundTransparency = 0.8,
+		ZIndex = 2,
+	}, f)
+	corner(20, plate)
+	stroke(accent, 1.5, 0.3, plate)
 	if iconId then
 		new("ImageLabel", {
-			Size = UDim2.fromOffset(22, 22),
-			Position = UDim2.fromOffset(10, 10),
+			Size = UDim2.fromOffset(28, 28),
+			Position = UDim2.new(0, 14, 0.5, 0),
+			AnchorPoint = Vector2.new(0, 0.5),
 			BackgroundTransparency = 1,
 			Image = iconId,
+			ZIndex = 3,
 		}, f)
 	else
 		local dot = new("Frame", {
-			Size = UDim2.fromOffset(10, 10),
-			Position = UDim2.fromOffset(14, 16),
+			Size = UDim2.fromOffset(12, 12),
+			Position = UDim2.new(0, 22, 0.5, 0),
+			AnchorPoint = Vector2.new(0, 0.5),
 			BackgroundColor3 = accent,
+			ZIndex = 3,
 		}, f)
-		corner(5, dot)
+		corner(6, dot)
 	end
 	return f
 end
@@ -153,6 +167,31 @@ local function textLabel(parent: Instance, props: any): TextLabel
 	}
 	for k, v in props do defaults[k] = v end
 	return new("TextLabel", defaults, parent)
+end
+
+-- Two-line pill text: big bold value on top, small fixed-size cap label
+-- underneath. Never relies on a single scaled label that clips mid-word.
+local function pillTexts(p: Frame, accent: Color3): (TextLabel, TextLabel)
+	local value = textLabel(p, {
+		Size = UDim2.new(1, -58, 0, 26),
+		Position = UDim2.new(0, 54, 0, 6),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Font = Enum.Font.GothamBlack,
+		TextColor3 = Color3.fromRGB(255, 251, 240),
+		ZIndex = 3,
+	})
+	stroke(INK, 2, 0.3, value)
+	local cap = textLabel(p, {
+		Size = UDim2.new(1, -58, 0, 14),
+		Position = UDim2.new(0, 54, 1, -21),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextScaled = false,
+		TextSize = 12,
+		Font = Enum.Font.GothamBold,
+		TextColor3 = accent,
+		ZIndex = 3,
+	})
+	return value, cap
 end
 
 local function button(parent: Instance, label: string, color: Color3, height: number, onClick: () -> ()): TextButton
@@ -196,58 +235,72 @@ function HUD.build()
 	}, localPlayer:WaitForChild("PlayerGui"))
 	root = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, gui)
 
-	-- Top bar: 4 pills in a row on landscape/desktop, 2x2 grid on narrow
-	-- portrait screens (positioned by HUD.layout).
+	-- Top bar: 4 tall value+label pills in a row on landscape/desktop, 2x2
+	-- grid on narrow portrait screens (positioned by HUD.layout).
+	local PILL_H = 58
 	topBar = new("Frame", {
-		Size = UDim2.new(1, -24, 0, 42),
-		Position = UDim2.fromOffset(12, 10),
+		Size = UDim2.new(1, -20, 0, PILL_H),
+		Position = UDim2.fromOffset(10, 8),
 		BackgroundTransparency = 1,
 	}, root)
 	topGrid = new("UIGridLayout", {
-		CellSize = UDim2.new(0.25, -6, 0, 42),
-		CellPadding = UDim2.new(0, 8, 0, 6),
+		CellSize = UDim2.new(0.25, -6, 0, PILL_H),
+		CellPadding = UDim2.new(0, 8, 0, 8),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		FillDirection = Enum.FillDirection.Horizontal,
 		FillDirectionMaxCells = 4,
 	}, topBar)
 	local coinPill = pill(topBar, GOLD, Config.ICONS.coin)
 	coinPill.LayoutOrder = 1
-	coinLabel = textLabel(coinPill, { Text = "0", Size = UDim2.new(1, -38, 1, 0), Position = UDim2.fromOffset(30, 0), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBlack })
-	textLabel(coinPill, { Text = "GOLD", Size = UDim2.new(1, -38, 0, 10), Position = UDim2.new(0, 30, 1, -13), TextColor3 = MUTED, Font = Enum.Font.GothamMedium })
+	local coinCap
+	coinLabel, coinCap = pillTexts(coinPill, GOLD)
+	coinCap.Text = "GOLD"
 	local eggPill = pill(topBar, TEAL, Config.ICONS.egg)
 	eggPill.LayoutOrder = 2
-	eggLabel = textLabel(eggPill, { Text = "0 EGGS", Size = UDim2.new(1, -34, 1, 0), Position = UDim2.fromOffset(30, 0), TextXAlignment = Enum.TextXAlignment.Left })
+	local eggCap
+	eggLabel, eggCap = pillTexts(eggPill, TEAL)
+	eggCap.Text = "EGGS"
 	local colPill = pill(topBar, PURPLE, Config.ICONS.dragon)
 	colPill.LayoutOrder = 3
-	collectionLabel = textLabel(colPill, { Text = "0/300", Size = UDim2.new(1, -34, 1, 0), Position = UDim2.fromOffset(30, 0), TextXAlignment = Enum.TextXAlignment.Left })
+	local colCap
+	collectionLabel, colCap = pillTexts(colPill, Color3.fromRGB(206, 176, 255))
+	colCap.Text = "SPECIES"
 	local trophyPill = pill(topBar, CORAL, Config.ICONS.trophy)
 	trophyPill.LayoutOrder = 4
-	trophyLabel = textLabel(trophyPill, { Text = "0", Size = UDim2.new(1, -34, 1, 0), Position = UDim2.fromOffset(30, 0), TextXAlignment = Enum.TextXAlignment.Left })
+	local trophyCap
+	trophyLabel, trophyCap = pillTexts(trophyPill, Color3.fromRGB(255, 170, 130))
+	trophyCap.Text = "TROPHY"
 
-	-- Contextual hint
+	-- Contextual hint (dark backing keeps it readable over bright grass; it
+	-- stays fully transparent until HUD.hint writes a message).
 	hintLabel = textLabel(root, {
 		Text = "",
-		Size = UDim2.new(1, -32, 0, 24),
-		Position = UDim2.fromOffset(16, 60),
-		TextColor3 = TEXT,
-		Font = Enum.Font.GothamMedium,
+		Size = UDim2.new(1, -232, 0, 24),
+		Position = UDim2.fromOffset(216, 74),
+		TextColor3 = Color3.fromRGB(255, 252, 240),
+		Font = Enum.Font.GothamBold,
 		TextScaled = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTransparency = 1,
+		BackgroundTransparency = 1,
+		BackgroundColor3 = INK,
 	})
+	corner(10, hintLabel)
+	pad(6, hintLabel)
 
-	-- Quick rail: 2x3 grid of large icon tiles (all >= 44px) kept above the
-	-- mobile thumbstick zone.
+	-- Quick rail: 3x2 grid of big bright icon tiles on the left, clear of the
+	-- thumbstick zone.
 	rail = new("Frame", {
-		Size = UDim2.fromOffset(128, 170),
-		Position = UDim2.fromOffset(12, 60),
+		Size = UDim2.fromOffset(204, 132),
+		Position = UDim2.fromOffset(10, 74),
 		BackgroundTransparency = 1,
 	}, root)
 	railGrid = new("UIGridLayout", {
-		CellSize = UDim2.fromOffset(62, 54),
-		CellPadding = UDim2.fromOffset(4, 4),
+		CellSize = UDim2.fromOffset(66, 64),
+		CellPadding = UDim2.fromOffset(3, 4),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		FillDirection = Enum.FillDirection.Horizontal,
-		FillDirectionMaxCells = 2,
+		FillDirectionMaxCells = 3,
 	}, rail)
 	local railButtons = {
 		{ "SHOP", GOLD, function() HUD.open("shop") end, Config.ICONS.shop },
@@ -258,68 +311,69 @@ function HUD.build()
 		{ "TROPHY", GOLD, function() HUD.open("trophies") end, Config.ICONS.trophy },
 	}
 	for i, entry in railButtons do
+		local accent = entry[2]
 		local b = new("TextButton", {
-			Size = UDim2.fromOffset(62, 54),
-			BackgroundColor3 = Color3.fromRGB(46, 38, 78),
+			Size = UDim2.fromOffset(66, 64),
+			BackgroundColor3 = accent,
 			BackgroundTransparency = 0,
 			Text = "",
 			AutoButtonColor = true,
 			LayoutOrder = i,
 		}, rail)
-		corner(12, b)
+		corner(14, b)
 		new("UIGradient", {
 			Rotation = 90,
-			Color = ColorSequence.new(entry[2]:Lerp(Color3.new(1, 1, 1), 0.35), entry[2]:Lerp(INK, 0.55)),
+			Color = ColorSequence.new(accent:Lerp(Color3.new(1, 1, 1), 0.28), accent:Lerp(INK, 0.38)),
 		}, b)
-		stroke(Color3.fromRGB(255, 250, 240), 2, 0, b)
+		stroke(Color3.fromRGB(255, 250, 240), 2.5, 0, b)
 		new("ImageLabel", {
-			Size = UDim2.fromOffset(26, 26),
-			Position = UDim2.new(0.5, 0, 0, 2),
+			Size = UDim2.fromOffset(28, 28),
+			Position = UDim2.new(0.5, 0, 0, 3),
 			AnchorPoint = Vector2.new(0.5, 0),
 			BackgroundTransparency = 1,
 			Image = entry[4],
 		}, b)
 		local lbl = textLabel(b, {
 			Text = entry[1],
-			Size = UDim2.new(1, -4, 0, 18),
-			Position = UDim2.new(0, 2, 1, -19),
+			Size = UDim2.new(1, -6, 0, 17),
+			Position = UDim2.new(0, 3, 1, -20),
 			TextColor3 = Color3.fromRGB(255, 252, 244),
 			Font = Enum.Font.GothamBlack,
 			TextScaled = true,
 		})
-		stroke(INK, 2, 0.15, lbl)
+		stroke(INK, 2, 0.1, lbl)
 		local action = entry[3]
 		b.MouseButton1Click:Connect(function() Sfx.play("click") action() end)
 	end
 
-	-- Stats bottom-centre, above the thumbstick / jump zones on phones.
+	-- Stats bottom-left/centre, above the thumbstick / jump zones on phones.
 	stats = new("Frame", {
-		Size = UDim2.fromOffset(200, 62),
-		Position = UDim2.new(0.5, 0, 1, -70),
-		AnchorPoint = Vector2.new(0.5, 1),
+		Size = UDim2.fromOffset(236, 74),
+		Position = UDim2.new(0, 10, 1, -10),
+		AnchorPoint = Vector2.new(0, 1),
 		BackgroundColor3 = CARD,
-		BackgroundTransparency = 0.12,
+		BackgroundTransparency = 0.06,
 	}, root)
-	corner(12, stats)
-	stroke(TEAL, 1, 0.5, stats)
+	corner(14, stats)
+	stroke(TEAL, 2, 0.25, stats)
 	pad(7, stats)
-	new("ImageLabel", { Size = UDim2.fromOffset(14, 14), Position = UDim2.fromOffset(0, 0), BackgroundTransparency = 1, Image = Config.ICONS.speed }, stats)
-	speedLabel = textLabel(stats, { Text = "SPEED  Lv 0", Size = UDim2.new(1, -22, 0, 14), Position = UDim2.fromOffset(20, 0), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
-	local speedTrack = new("Frame", { Size = UDim2.new(1, 0, 0, 7), Position = UDim2.fromOffset(0, 16), BackgroundColor3 = INK }, stats)
-	corner(4, speedTrack)
+	new("ImageLabel", { Size = UDim2.fromOffset(16, 16), Position = UDim2.fromOffset(0, 0), BackgroundTransparency = 1, Image = Config.ICONS.speed }, stats)
+	speedLabel = textLabel(stats, { Text = "SPEED  Lv 0", Size = UDim2.new(1, -22, 0, 17), Position = UDim2.fromOffset(21, 0), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
+	local speedTrack = new("Frame", { Size = UDim2.new(1, 0, 0, 9), Position = UDim2.fromOffset(0, 20), BackgroundColor3 = INK }, stats)
+	corner(5, speedTrack)
 	speedBar = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = TEAL }, speedTrack)
-	corner(4, speedBar)
-	new("ImageLabel", { Size = UDim2.fromOffset(14, 14), Position = UDim2.fromOffset(0, 28), BackgroundTransparency = 1, Image = Config.ICONS.strength }, stats)
-	strengthLabel = textLabel(stats, { Text = "STRENGTH  Lv 0", Size = UDim2.new(1, -22, 0, 14), Position = UDim2.fromOffset(20, 28), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
-	local strengthTrack = new("Frame", { Size = UDim2.new(1, 0, 0, 7), Position = UDim2.fromOffset(0, 44), BackgroundColor3 = INK }, stats)
-	corner(4, strengthTrack)
+	corner(5, speedBar)
+	new("ImageLabel", { Size = UDim2.fromOffset(16, 16), Position = UDim2.fromOffset(0, 32), BackgroundTransparency = 1, Image = Config.ICONS.strength }, stats)
+	strengthLabel = textLabel(stats, { Text = "STRENGTH  Lv 0", Size = UDim2.new(1, -22, 0, 17), Position = UDim2.fromOffset(21, 32), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
+	local strengthTrack = new("Frame", { Size = UDim2.new(1, 0, 0, 9), Position = UDim2.fromOffset(0, 52), BackgroundColor3 = INK }, stats)
+	corner(5, strengthTrack)
 	strengthBar = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = CORAL }, strengthTrack)
-	corner(4, strengthBar)
+	corner(5, strengthBar)
 
 	-- Toast feed: anchored above the stats / cargo area.
 	toastFrame = new("Frame", {
-		Size = UDim2.new(1, -32, 0, 120),
-		Position = UDim2.new(0.5, 0, 1, -182),
+		Size = UDim2.new(1, -32, 0, 116),
+		Position = UDim2.new(0.5, 0, 1, -100),
 		AnchorPoint = Vector2.new(0.5, 1),
 		BackgroundTransparency = 1,
 	}, root)
@@ -327,17 +381,17 @@ function HUD.build()
 
 	-- Cargo indicator
 	cargoFrame = new("Frame", {
-		Size = UDim2.fromOffset(260, 34),
-		Position = UDim2.new(0.5, 0, 1, -140),
-		AnchorPoint = Vector2.new(0.5, 1),
+		Size = UDim2.fromOffset(380, 38),
+		Position = UDim2.new(0.5, 0, 0, 72),
+		AnchorPoint = Vector2.new(0.5, 0),
 		BackgroundColor3 = INK,
-		BackgroundTransparency = 0.2,
+		BackgroundTransparency = 0.12,
 		Visible = false,
 	}, root)
-	corner(17, cargoFrame)
-	stroke(GOLD, 1.5, 0.2, cargoFrame)
+	corner(19, cargoFrame)
+	stroke(GOLD, 2.5, 0, cargoFrame)
 	cargoLabel = textLabel(cargoFrame, { Text = "", Size = UDim2.fromScale(1, 1), Font = Enum.Font.GothamBold })
-	pad(4, cargoLabel)
+	pad(6, cargoLabel)
 
 	-- Reward popup
 	rewardLabel = textLabel(root, {
@@ -529,16 +583,18 @@ function HUD.build()
 		-- Short landscape windows (small Studio viewports, split-screen) use a
 		-- compact arrangement so the rail, stats and action buttons never overlap.
 		local compact = (not narrow) and h < 340
-		local topH = narrow and 90 or 42
-		topBar.Size = UDim2.new(1, -24, 0, topH)
-		topGrid.CellSize = narrow and UDim2.new(0.5, -4, 0, 42) or UDim2.new(0.25, -6, 0, 42)
+		local topH = narrow and (PILL_H * 2 + 8) or PILL_H
+		topBar.Size = UDim2.new(1, -20, 0, topH)
+		topGrid.CellSize = narrow and UDim2.new(0.5, -4, 0, PILL_H) or UDim2.new(0.25, -6, 0, PILL_H)
+		topGrid.CellPadding = UDim2.new(0, 8, 0, 8)
 		topGrid.FillDirectionMaxCells = narrow and 2 or 4
-		local topBottom = 10 + topH
+		local topBottom = 8 + topH
 		local divine = divineBanner.Visible
 		hintLabel.Size = UDim2.new(1, -32, 0, 24)
 		if narrow then
+			railGrid.CellSize = UDim2.fromOffset(62, 58)
 			railGrid.FillDirectionMaxCells = 2
-			rail.Size = UDim2.fromOffset(128, 170)
+			rail.Size = UDim2.fromOffset(128, 184)
 			divineBanner.Position = UDim2.new(0.5, 0, 0, topBottom + 4)
 			divineBanner.Size = UDim2.new(1, -32, 0, 34)
 			hintLabel.Position = UDim2.fromOffset(16, topBottom + (divine and 44 or 4))
@@ -548,9 +604,10 @@ function HUD.build()
 			stats.Position = UDim2.new(0.5, 0, 1, -70)
 			stats.AnchorPoint = Vector2.new(0.5, 1)
 		elseif compact then
+			railGrid.CellSize = UDim2.fromOffset(60, 56)
 			railGrid.FillDirectionMaxCells = 3
-			rail.Size = UDim2.fromOffset(194, 112)
-			divineBanner.Position = UDim2.new(0.5, 0, 0, topBottom + 2)
+			rail.Size = UDim2.fromOffset(186, 116)
+			divineBanner.Position = UDim2.new(0.5, 70, 0, topBottom + 2)
 			divineBanner.Size = UDim2.fromOffset(260, 30)
 			hintLabel.Position = UDim2.fromOffset(214, topBottom + 2)
 			hintLabel.Size = UDim2.new(1, -372, 0, 22)
@@ -561,8 +618,9 @@ function HUD.build()
 			stats.Position = UDim2.new(0, 12, 1, -6)
 			stats.AnchorPoint = Vector2.new(0, 1)
 		else
+			railGrid.CellSize = UDim2.fromOffset(62, 58)
 			railGrid.FillDirectionMaxCells = 3
-			rail.Size = UDim2.fromOffset(194, 112)
+			rail.Size = UDim2.fromOffset(192, 120)
 			divineBanner.Position = UDim2.new(0.5, 0, 0, topBottom + 4)
 			divineBanner.Size = UDim2.fromOffset(300, 34)
 			-- Keep the hint clear of the left rail and, while the Divine banner
@@ -657,17 +715,22 @@ local function renderEggs()
 		local tw = compact and UDim2.new(1, -(64 + totalW + 22), 0, 22) or UDim2.new(1, -74, 0, 22)
 		textLabel(r, { Text = (egg.mutation and (egg.mutation .. " ") or "") .. sp.name, Size = tw, Position = UDim2.fromOffset(64, compact and 12 or 10), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
 		textLabel(r, { Text = sp.rarity .. "  ·  " .. egg.sizeClass .. "  ·  " .. egg.rarity, Size = UDim2.new(tw.X.Scale, tw.X.Offset, 0, 18), Position = UDim2.fromOffset(64, compact and 36 or 32), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rarityColor(egg.rarity), Font = Enum.Font.GothamMedium })
-		local status = egg.incubating and ("READY" ) or "HATCH"
+		local status = egg.incubating and "READY" or (egg.placed and "HATCH" or "PLACE")
 		if egg.incubating and egg.readyAt and egg.readyAt > os.time() then
 			status = Util.formatTime(egg.readyAt - os.time())
 		end
+		local actionColor = egg.incubating and GOLD or (egg.placed and GREEN or TEAL)
 		local btnRow = buttonStrip(r, rowH, totalW)
-		local action = new("TextButton", { Size = UDim2.fromOffset(96, 44), BackgroundColor3 = egg.incubating and GOLD or GREEN, Text = status, Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, btnRow)
+		local action = new("TextButton", { Size = UDim2.fromOffset(96, 44), BackgroundColor3 = actionColor, Text = status, Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, btnRow)
 		corner(10, action)
 		pad(6, action)
 		local uid = egg.uid
 		action.MouseButton1Click:Connect(function()
-			request(Net.REQ.HATCH, { uid = uid })
+			if egg.incubating or egg.placed then
+				request(Net.REQ.HATCH, { uid = uid })
+			else
+				request(Net.REQ.PLACE_EGG, { uid = uid })
+			end
 		end)
 		local sell = new("TextButton", { Size = UDim2.fromOffset(96, 44), BackgroundColor3 = CARD, Text = "SELL", Font = Enum.Font.GothamBold, TextColor3 = CORAL, TextScaled = true }, btnRow)
 		corner(10, sell)
@@ -881,7 +944,7 @@ function HUD.refreshAll()
 	local p = state.profile
 	if not p then return end
 	coinLabel.Text = Util.formatNumber(p.coins or 0)
-	eggLabel.Text = tostring(p.eggCount or 0) .. " EGGS"
+	eggLabel.Text = tostring(p.eggCount or 0)
 	collectionLabel.Text = tostring(p.collection or 0) .. "/300"
 	trophyLabel.Text = tostring(p.trophies or 0)
 	speedLabel.Text = "SPEED  Lv " .. (p.speedLevel or 0)
@@ -938,10 +1001,11 @@ function HUD.hint(message: string)
 	local token = hintToken
 	hintLabel.Text = message
 	hintLabel.TextTransparency = 0
+	hintLabel.BackgroundTransparency = 0.42
 	-- Hold long enough to read, then fade. Only the newest hint fades itself.
 	task.delay(5, function()
 		if token == hintToken then
-			TweenService:Create(hintLabel, TweenInfo.new(0.6), { TextTransparency = 1 }):Play()
+			TweenService:Create(hintLabel, TweenInfo.new(0.6), { TextTransparency = 1, BackgroundTransparency = 1 }):Play()
 		end
 	end)
 end
@@ -963,7 +1027,7 @@ function HUD.setCargo(cargo: any)
 	if cargo and cargo.egg then
 		local sp = Species.get(cargo.egg.speciesId)
 		cargoFrame.Visible = true
-		cargoLabel.Text = "CARRYING: " .. string.upper(sp.name) .. " EGG  ·  RUN TO THE SAFE LINE"
+		cargoLabel.Text = "CARRYING: " .. string.upper(sp.name) .. " EGG  ·  TAKE IT TO YOUR KINGDOM PEN"
 		cargoLabel.TextColor3 = GOLD
 	else
 		cargoFrame.Visible = false
@@ -1071,14 +1135,22 @@ function HUD.onEvent(kind: string, payload: any)
 		HUD.reward(payload.coins, payload.text or "")
 	elseif kind == Net.EV.EGG then
 		if payload.action == "secured" then
-			Sfx.play("wobble")
+			-- Legacy event kept inert: eggs are no longer auto-secured at the
+			-- old safe line; they must be carried into the kingdom pen.
 			HUD.setCargo(nil)
-			HUD.hint("Egg secured. Hatch it in your kingdom.")
-			if payload.egg and payload.egg.uid then
-				request(Net.REQ.HATCH, { uid = payload.egg.uid })
+		elseif payload.action == "added" or payload.action == "placed" then
+			local found = false
+			for _, egg in state.inventory.eggs do
+				if egg.uid == payload.egg.uid then
+					for k, v in payload.egg do egg[k] = v end
+					found = true
+				end
 			end
-		elseif payload.action == "added" then
-			table.insert(state.inventory.eggs, payload.egg)
+			if not found then table.insert(state.inventory.eggs, payload.egg) end
+			if payload.action == "placed" then
+				Sfx.play("wobble")
+				HUD.hint("Egg placed in your pen! Use the Hatch Egg prompt or EGGS to hatch it.")
+			end
 		elseif payload.action == "incubating" then
 			for _, egg in state.inventory.eggs do
 				if egg.uid == payload.egg.uid then egg.incubating = true; egg.readyAt = payload.egg.readyAt end
@@ -1088,14 +1160,8 @@ function HUD.onEvent(kind: string, payload: any)
 		elseif payload.action == "removed" then
 			for i, egg in state.inventory.eggs do if egg.uid == payload.uid then table.remove(state.inventory.eggs, i) break end end
 		end
-		-- Only merge an event egg into the inventory when it is a whole egg
-		-- record; "incubating"/"ready" payloads are partial patches (uid only or
-		-- uid+readyAt) and would crash renderEggs via Species.get(nil).
-		if payload.egg and payload.egg.uid and payload.egg.speciesId then
-			local found = false
-			for _, egg in state.inventory.eggs do if egg.uid == payload.egg.uid then found = true end end
-			if not found and payload.action ~= "secured" then table.insert(state.inventory.eggs, payload.egg) end
-		end
+		-- "incubating"/"ready" payloads are partial patches (uid only or
+		-- uid+readyAt); the skipped branch above leaves them alone.
 		if state.panel == "eggs" then renderPanel() end
 	elseif kind == Net.EV.DRAGON then
 		if payload.action == "hatched" then

@@ -105,6 +105,11 @@ Config.KINGDOM_PLOTS = {
 	{ id = 6, side = "East", center = Vector3.new(310, 0, -1010), facing = Vector3.new(-1, 0, 0) },
 }
 Config.PLOT_SIZE = Vector3.new(250, 8, 270)
+-- Every kingdom plot (claimed or not) has a fenced wooden egg pen in its
+-- front corner. x is measured toward the road (multiplied by the plot's
+-- toward-road sign), z is the plot's forward/south offset; halfX/halfZ are
+-- the interior bounds used to validate placing and hatching.
+Config.EGG_PEN = { x = -70, z = 84, halfX = 22, halfZ = 17, slots = 8 }
 
 -- Combat -------------------------------------------------------------------
 Config.TEAM_SIZE = 3

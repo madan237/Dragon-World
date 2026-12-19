@@ -33,7 +33,30 @@ local HEAVY_REQUESTS: { [string]: boolean } = {
 	[Net.REQ.RENAME_KINGDOM] = true,
 	[Net.REQ.DISPLAY_DRAGON] = true,
 	[Net.REQ.DISPLAY_TOGGLE] = true,
+	[Net.REQ.PLACE_EGG] = true,
 }
+
+local function handleHatch(player: Player, uid: string)
+	local profile = Runtime.profile(player.UserId)
+	if not profile then return end
+	local egg = nil
+	for _, e in profile.eggs do
+		if e.uid == uid then egg = e end
+	end
+	if egg and egg.incubating then
+		Inventory.finishHatch(player, uid)
+	else
+		Inventory.startHatch(player, uid)
+	end
+end
+
+local function handlePlace(player: Player)
+	if World.carried[player.UserId] then
+		World.placeEgg(player)
+	else
+		Inventory.placeFromInventory(player, nil)
+	end
+end
 
 local function setCharacter(player: Player, char: Model)
 	-- A fresh character means a respawn: any egg in hand is lost, otherwise a
@@ -63,16 +86,16 @@ local function route(player: Player, kind: string, data: any)
 	if type(data) ~= "table" then data = {} end
 	if kind == Net.REQ.STEAL then
 		World.steal(player, data and data.nestId or "")
+	elseif kind == Net.REQ.PLACE_EGG then
+		if World.carried[userId] then
+			World.placeEgg(player)
+		else
+			Inventory.placeFromInventory(player, type(data.uid) == "string" and data.uid or nil)
+		end
 	elseif kind == Net.REQ.HATCH then
 		local uid = data and data.uid
-		if not uid then return end
-		local egg = nil
-		for _, e in profile.eggs do if e.uid == uid then egg = e end end
-		if egg and egg.incubating then
-			Inventory.finishHatch(player, uid)
-		else
-			Inventory.startHatch(player, uid)
-		end
+		if type(uid) ~= "string" then return end
+		handleHatch(player, uid)
 	elseif kind == Net.REQ.HATCH_SPEED then
 		Inventory.speedUp(player, data.uid)
 	elseif kind == Net.REQ.SELL_EGG then
@@ -113,9 +136,9 @@ local function route(player: Player, kind: string, data: any)
 		Divine.enter(player)
 	elseif kind == Net.REQ.RETURN_HUB then
 		-- Returning to the hub is a teleport; while carrying an egg it would
-		-- hand the carrier a free escape from the guardian chase.
+		-- let the carrier skip the run home to their kingdom pen.
 		if World.carried[userId] or Arena.playerBattle[userId] then
-			Runtime.toast(player, "Finish your escape first.", "bad")
+			Runtime.toast(player, "Carry your egg home on foot first!", "bad")
 		else
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root then root.CFrame = CFrame.new(Config.SPAWN + Vector3.new(0, 4, 0)) end
@@ -179,6 +202,8 @@ function Session.shopBuy(player: Player, itemId: string)
 end
 
 function Session.start()
+	Kingdoms.hatchHook = handleHatch
+	Kingdoms.penHook = handlePlace
 	Players.PlayerAdded:Connect(function(player)
 		local profile = Profiles.load(player)
 		if player.Parent == nil then return end
@@ -284,6 +309,8 @@ function Session.hubInteract(player: Player, title: string)
 		Net.send(player, Net.EV.HINT, { panel = "dragons" })
 	elseif title == "TROPHY HALL" then
 		Net.send(player, Net.EV.HINT, { panel = "trophies" })
+	elseif title == "EGG_PEN" then
+		handlePlace(player)
 	end
 end
 

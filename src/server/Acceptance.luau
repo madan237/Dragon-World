@@ -70,32 +70,59 @@ function Acceptance.run()
 		task.wait(0.3)
 		local picked = World.pickupEgg(player, eggId)
 		log("pickup-dropped", picked and World.carried[player.UserId] ~= nil, "guardianTarget=" .. tostring(nest.guardian.target == player.UserId))
-		-- Escape at the safe line
+		-- Crossing the old safe line no longer secures the egg: it stays in
+		-- hand and has to be carried on into the player's own kingdom pen.
+		local eggsBeforePlace = #profile.eggs
 		root.CFrame = CFrame.new(0, 22, 30)
-		task.wait(1.5)
-		log("escape-secures", World.carried[player.UserId] == nil and #profile.eggs > 0, "eggs=" .. #profile.eggs)
+		task.wait(1.2)
+		local stillCarried = World.carried[player.UserId] ~= nil and #profile.eggs == eggsBeforePlace
+		log("carry-past-old-line", stillCarried, "carried=" .. tostring(World.carried[player.UserId] ~= nil) .. " eggs=" .. #profile.eggs)
 	else
 		log("pickup-dropped", false, "no grounded egg")
 	end
 
-	-- Hatch
-	local egg = profile.eggs[1]
-	if egg then
-		Inventory.startHatch(player, egg.uid)
-		egg.readyAt = os.time()
-		local before = #profile.dragons
-		Inventory.finishHatch(player, egg.uid)
-		log("hatch", #profile.dragons == before + 1, "dragons=" .. #profile.dragons .. " collection=" .. tostring(Profiles.collectionCount(profile)))
-	else
-		log("hatch", false, "no egg in profile")
-	end
-
-	-- Kingdom claim and visible upgrade
+	-- Kingdom claim
 	local claimed = Kingdoms.claim(player, 1)
 	local plot = Kingdoms.plots[1]
+	log("kingdom-claim", claimed and plot.ownerUserId == player.UserId, "tier=" .. tostring(plot.tier))
+
+	-- Carry the egg home: placing is rejected unless the carrier stands inside
+	-- their own kingdom's fenced egg pen. Then hatch the placed egg there.
+	if plot and plot.ownerUserId == player.UserId then
+		local pen = Kingdoms.penPosition(1)
+		if World.carried[player.UserId] and pen then
+			local rejectedOutside = not World.placeEgg(player)
+			root.CFrame = CFrame.new(pen + Vector3.new(0, 3, 0))
+			task.wait(0.25)
+			local placedOk = World.placeEgg(player)
+			local placedEgg = nil
+			for _, e in profile.eggs do
+				if e.placed == true and not e.hatched then placedEgg = e end
+			end
+			log("place-in-pen", rejectedOutside and placedOk and World.carried[player.UserId] == nil and placedEgg ~= nil,
+				"outsideRejected=" .. tostring(rejectedOutside) .. " placed=" .. tostring(placedOk) .. " egg=" .. tostring(placedEgg and placedEgg.speciesId))
+			if placedEgg then
+				local started = Inventory.startHatch(player, placedEgg.uid)
+				placedEgg.readyAt = os.time()
+				local before = #profile.dragons
+				local finished = Inventory.finishHatch(player, placedEgg.uid)
+				log("hatch-at-pen", started and finished and #profile.dragons == before + 1,
+					"dragons=" .. #profile.dragons .. " collection=" .. tostring(Profiles.collectionCount(profile)))
+			else
+				log("hatch-at-pen", false, "no placed egg")
+			end
+		else
+			log("place-in-pen", false, "egg was not carried to the pen")
+			log("hatch-at-pen", false, "no carried egg to place")
+		end
+	else
+		log("place-in-pen", false, "kingdom claim failed")
+		log("hatch-at-pen", false, "no kingdom")
+	end
+
+	-- Visible upgrade
 	local upgraded = Kingdoms.upgrade(player)
 	local court = plot.court
-	log("kingdom-claim", claimed and plot.ownerUserId == player.UserId, "tier=" .. tostring(plot.tier))
 	log("kingdom-upgrade", upgraded and plot.tier >= 2, "tier=" .. tostring(plot.tier))
 
 	-- Treadmill training
@@ -198,9 +225,17 @@ function Acceptance.run()
 				picked = World.pickupEgg(p2, eggId)
 				transfers = nest.guardian.target == p2.UserId
 				local eggsBefore = #prof2.eggs
-				r2.CFrame = CFrame.new(0, 22, 30)
-				task.wait(1.5)
-				secured = #prof2.eggs > eggsBefore
+				if picked then
+					if prof2.kingdom == nil then Kingdoms.claim(p2, 2) end
+					local plot2Id = prof2.kingdom and prof2.kingdom.plotId
+					local pen2 = plot2Id and Kingdoms.penPosition(plot2Id)
+					if pen2 then
+						-- Second player must also carry the egg into their own pen.
+						r2.CFrame = CFrame.new(pen2 + Vector3.new(0, 3, 0))
+						task.wait(0.25)
+						secured = World.placeEgg(p2) and #prof2.eggs > eggsBefore
+					end
+				end
 			end
 			log("second-player-theft", stole and dropped and picked and transfers and secured,
 				"stole=" .. tostring(stole) .. " dropped=" .. tostring(dropped) .. " picked=" .. tostring(picked)

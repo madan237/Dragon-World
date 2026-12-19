@@ -8,6 +8,7 @@ local Config = require(Shared.Config)
 local Eggs = require(Shared.Eggs)
 local Species = require(Shared.Species)
 local Sizes = require(Shared.Sizes)
+local Upgrades = require(Shared.Upgrades)
 local Util = require(Shared.Util)
 local Net = require(Shared.Net)
 local Powers = require(Shared.Powers)
@@ -27,6 +28,7 @@ function Inventory.summary(profile)
 				rarity = egg.rarity,
 				sizeClass = egg.sizeClass,
 				incubating = egg.incubating,
+				placed = egg.placed == true,
 				readyAt = egg.readyAt,
 				hatchSeconds = Eggs.hatchSeconds(egg),
 				mutation = egg.mutation,
@@ -93,11 +95,107 @@ local function findDragon(profile, uid: string)
 	return nil
 end
 
+local function eggSummary(egg: any): any
+	return { uid = egg.uid, speciesId = egg.speciesId, rarity = egg.rarity, sizeClass = egg.sizeClass, mutation = egg.mutation, placed = egg.placed == true }
+end
+
+-- Park a wilderness egg physically in the owner's kingdom pen. Called by
+-- World.placeEgg once the carrier is standing inside their own pen bounds.
+function Inventory.placeEgg(player: Player, eggInfo: any, source: string): any?
+	local profile = Runtime.profile(player.UserId)
+	if not profile or not profile.kingdom then return nil end
+	if #profile.eggs >= Config.EGG_MAX_INVENTORY + 12 then
+		Runtime.toast(player, "Egg storage is full. Hatch or sell an egg first.", "bad")
+		return nil
+	end
+	local egg = Eggs.new(eggInfo.speciesId, source)
+	if eggInfo.uid then egg.uid = eggInfo.uid end
+	egg.rarity = eggInfo.rarity or egg.rarity
+	egg.sizeClass = eggInfo.sizeClass or egg.sizeClass
+	egg.mutation = Eggs.rollMutation(function() return math.random() end)
+	egg.placed = true
+	table.insert(profile.eggs, egg)
+	Profiles.markDirty(player.UserId)
+	Net.send(player, Net.EV.EGG, { action = "placed", egg = eggSummary(egg) })
+	return egg
+end
+
+-- Move an already-owned inventory egg (e.g. a Divine egg) into the pen. The
+-- player must be physically inside their own kingdom pen.
+function Inventory.placeFromInventory(player: Player, uid: string?): boolean
+	local profile = Runtime.profile(player.UserId)
+	if not profile or not profile.kingdom then
+		Runtime.toast(player, "Claim a kingdom first: only its pen can hold eggs.", "bad")
+		return false
+	end
+	local plotId = profile.kingdom.plotId
+	local plot = Kingdoms.plots[plotId]
+	if not plot or plot.ownerUserId ~= player.UserId then
+		Runtime.toast(player, "This pen is not yours.", "bad")
+		return false
+	end
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root or not Kingdoms.inPenZone(plotId, root.Position) then
+		Runtime.toast(player, "Stand inside your kingdom's wooden egg pen to place an egg.", "bad")
+		return false
+	end
+	local egg = nil
+	if uid then
+		for _, e in profile.eggs do
+			if e.uid == uid then egg = e break end
+		end
+	else
+		for _, e in profile.eggs do
+			if not e.placed and not e.incubating and not e.hatched then egg = e break end
+		end
+	end
+	if not egg or egg.hatched then
+		Runtime.toast(player, "No egg to place.", "bad")
+		return false
+	end
+	if egg.placed then
+		Runtime.toast(player, "That egg is already in your pen.", "info")
+		return false
+	end
+	if egg.incubating then
+		Runtime.toast(player, "Finish or cancel that hatch first.", "bad")
+		return false
+	end
+	egg.placed = true
+	Profiles.markDirty(player.UserId)
+	Kingdoms.rebuild(plotId)
+	Net.send(player, Net.EV.EGG, { action = "placed", egg = eggSummary(egg) })
+	local eggPos = Kingdoms.placedEggPosition(plotId, egg.uid) or Kingdoms.penPosition(plotId)
+	if eggPos then
+		Net.broadcast(Net.EV.FX, { kind = "egg_placed", position = eggPos })
+	end
+	Net.send(player, Net.EV.TOAST, { text = "Egg placed in your pen! Press Hatch Egg when you are ready.", kind = "good" })
+	return true
+end
+
+local function inOwnPen(player: Player, profile: any): boolean
+	if not profile.kingdom then return false end
+	local plot = Kingdoms.plots[profile.kingdom.plotId]
+	if not plot or plot.ownerUserId ~= player.UserId then return false end
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return root ~= nil and Kingdoms.inPenZone(profile.kingdom.plotId, root.Position)
+end
+
 function Inventory.startHatch(player: Player, uid: string): boolean
 	local profile = Runtime.profile(player.UserId)
 	if not profile then return false end
 	local egg = findEgg(profile, uid)
 	if not egg or egg.hatched or egg.incubating then return false end
+	if egg.placed ~= true then
+		Runtime.toast(player, "Carry the egg into your kingdom's egg pen and place it first.", "bad")
+		return false
+	end
+	if not inOwnPen(player, profile) then
+		Runtime.toast(player, "Stand in your kingdom's egg pen to hatch this egg.", "bad")
+		return false
+	end
 	local slots = Eggs.incubatorSlots(profile.kingdom and profile.kingdom.tier or 0)
 	if Eggs.incubatingCount(profile.eggs) >= slots then
 		Runtime.toast(player, "All hatchery slots are busy.", "bad")
@@ -131,6 +229,11 @@ function Inventory.finishHatch(player: Player, uid: string): boolean
 	if not profile then return false end
 	local egg, index = findEgg(profile, uid)
 	if not egg or not egg.incubating or egg.hatched then return false end
+	if egg.placed ~= true then return false end
+	if not inOwnPen(player, profile) then
+		Runtime.toast(player, "Return to your kingdom's egg pen to hatch this egg.", "bad")
+		return false
+	end
 	if os.time() < egg.readyAt then
 		Runtime.toast(player, "Not ready yet: " .. Util.formatTime(egg.readyAt - os.time()), "bad")
 		return false
@@ -140,6 +243,8 @@ function Inventory.finishHatch(player: Player, uid: string): boolean
 		Runtime.toast(player, "Dragon roost is full.", "bad")
 		return false
 	end
+	local plotId = profile.kingdom and profile.kingdom.plotId
+	local hatchPos = plotId and (Kingdoms.placedEggPosition(plotId, uid) or Kingdoms.hatchPosition(plotId, uid)) or nil
 	egg.hatched = true
 	table.remove(profile.eggs, index)
 	local dragon = {
@@ -161,18 +266,15 @@ function Inventory.finishHatch(player: Player, uid: string): boolean
 		action = "hatched",
 		dragon = { uid = dragon.uid, speciesId = dragon.speciesId, name = dragon.name, rarity = dragon.rarity, sizeClass = dragon.sizeClass, element = dragon.element },
 		mutation = egg.mutation,
-		-- Hatchery anchor for the client-side hatch cinematic.
-		position = profile.kingdom and Kingdoms.hatchPosition(profile.kingdom.plotId) or nil,
+		-- Placed-egg anchor for the client-side hatch cinematic.
+		position = hatchPos,
 	})
-	if profile.kingdom then
-		local hatchPos = Kingdoms.hatchPosition(profile.kingdom.plotId)
-		if hatchPos then
-			Net.broadcast(Net.EV.FX, { kind = "hatch_pulse", position = hatchPos, element = sp.element, rarity = sp.rarity })
-		end
+	if hatchPos then
+		Net.broadcast(Net.EV.FX, { kind = "hatch_pulse", position = hatchPos, element = sp.element, rarity = sp.rarity })
 	end
 	Net.send(player, Net.EV.POWER, { unlocked = Powers.unlockedFor(profile.dragons) })
-	if profile.kingdom then
-		Kingdoms.rebuild(profile.kingdom.plotId)
+	if plotId then
+		Kingdoms.rebuild(plotId)
 	end
 	return true
 end
@@ -187,10 +289,12 @@ function Inventory.sellEgg(player: Player, uid: string): boolean
 		return false
 	end
 	local value = Eggs.value(egg)
+	local wasPlaced = egg.placed == true
 	table.remove(profile.eggs, index)
 	Runtime.addCoins(player.UserId, value)
 	Profiles.markDirty(player.UserId)
 	Net.send(player, Net.EV.EGG, { action = "removed", uid = uid })
+	if wasPlaced and profile.kingdom then Kingdoms.rebuild(profile.kingdom.plotId) end
 	Net.send(player, Net.EV.TOAST, { text = "Sold " .. Eggs.label(egg) .. " for " .. value .. " gold.", kind = "good" })
 	return true
 end
@@ -239,7 +343,7 @@ function Inventory.displayDragon(player: Player, uid: string): boolean
 	if not profile or not profile.kingdom then return false end
 	local d = findDragon(profile, uid)
 	if not d then return false end
-	local max = 22
+	local max = math.max(1, Upgrades.kingdom(profile.kingdom.tier or 0).display)
 	local exists = table.find(profile.displayed, uid)
 	local added = false
 	if exists then

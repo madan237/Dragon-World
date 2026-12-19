@@ -18,11 +18,11 @@ Upgrades.Treadmill = {
 
 Upgrades.Kingdom = {
 	{ tier = 0, name = "Unclaimed Ruin", cost = Config.KINGDOM_CLAIM_COST, bonus = 0, hatchery = 0, habitats = 0, display = 4, decor = 0 },
-	{ tier = 1, name = "Wayside Manor", cost = 1600, bonus = 0.1, hatchery = 1, habitats = 1, display = 6, decor = 1 },
-	{ tier = 2, name = "Banner Hall", cost = 4200, bonus = 0.22, hatchery = 2, habitats = 2, display = 9, decor = 2 },
-	{ tier = 3, name = "Dragon Court", cost = 9800, bonus = 0.36, hatchery = 3, habitats = 3, display = 12, decor = 4 },
-	{ tier = 4, name = "Sky Citadel", cost = 23000, bonus = 0.55, hatchery = 4, habitats = 4, display = 16, decor = 6 },
-	{ tier = 5, name = "Eternal Kingdom", cost = 52000, bonus = 0.8, hatchery = 5, habitats = 5, display = 22, decor = 9 },
+	{ tier = 1, name = "Wayside Manor", cost = 1600, bonus = 0.1, hatchery = 1, habitats = 1, display = 8, decor = 1 },
+	{ tier = 2, name = "Banner Hall", cost = 4200, bonus = 0.22, hatchery = 2, habitats = 2, display = 12, decor = 2 },
+	{ tier = 3, name = "Dragon Court", cost = 9800, bonus = 0.36, hatchery = 3, habitats = 3, display = 16, decor = 4 },
+	{ tier = 4, name = "Sky Citadel", cost = 23000, bonus = 0.55, hatchery = 4, habitats = 4, display = 24, decor = 6 },
+	{ tier = 5, name = "Eternal Kingdom", cost = 52000, bonus = 0.8, hatchery = 5, habitats = 5, display = 32, decor = 9 },
 }
 
 Upgrades.Shop = {

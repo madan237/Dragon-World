@@ -4,31 +4,48 @@
 
 You are a dragon thief in a kingdom of rival collectors. Beyond the plaza the
 wilderness runs north for fifteen regions, each ruled by guardian families
-sleeping on their clutches. Steal an egg, outrun its guardian, secure it, hatch
-it, and your roost grows stronger. Strength buys speed on the treadmill; speed
-buys deeper eggs.
+sleeping on their clutches. Steal an egg, outrun its guardian, carry it home to
+your own kingdom's fenced egg pen, place it in a nest, hatch it, and your roost
+grows stronger. Strength buys speed on the treadmill; speed buys deeper eggs.
 
 ## Core loop
 
 1. **Steal** an egg from a sleeping guardian's nest (no training gate).
 2. **Escape** the pursuit. Untrained thieves are slower and can be caught; a
    catch physically drops the egg.
-3. **Secure** it by crossing the region's safe line.
-4. **Hatch** it (size-based timer, speed-up with gold).
-5. **Collect** the dragon: it adds income, unlocks its element's Power.
-6. **Train** at your kingdom treadmill: speed and strength levels.
-7. **Upgrade** your kingdom, hatchery and habitats for income and capacity.
-8. **Steal deeper**: later regions hold rarer families and richer eggs.
-9. **Compete**: Colosseum practice/PvP/boss, Kingdom Conquest duels.
-10. **Discover**: the Secret Divine Realm opens on a timer for Divine eggs.
+3. **Carry** it home yourself: crossing the old safe line no longer secures
+   anything — the egg stays in your hands across the wilderness and hub until
+   you reach your own plot's fenced egg pen.
+4. **Place** it in the pen (or use the pen prompt / Eggs panel). Placement is
+   server-validated against your own pen's bounds; an unplaced egg shows
+   `PLACE` in the HUD.
+5. **Hatch** it in the pen (size-based timer, speed-up with gold). The hatch
+   cinematic plays at the nest and the dragon emerges; hatching requires the
+   egg to be placed and you to be inside your own pen.
+6. **Collect** the dragon: it adds income, unlocks its element's Power.
+7. **Train** at your kingdom treadmill: speed and strength levels.
+8. **Upgrade** your kingdom, hatchery and habitats for income and capacity.
+9. **Steal deeper**: later regions hold rarer families and richer eggs.
+10. **Compete**: Colosseum practice/PvP/boss, Kingdom Conquest duels.
+11. **Discover**: the Secret Divine Realm opens on a timer for Divine eggs.
 
 ## World layout
 
 - Hub plateau south of the wilderness: central road, plaza with the dragon
   statue, four shop stalls, Colosseum portal, six kingdom plots (three west,
   three east) facing the road, and the open Wilderness Gate at z = 0.
-- Each wilderness region: biome terrain, original props, one landmark, a safe
-  line arch at its entrance, and four nests spread along the route.
+- **Perimeter wall**: a massive crenellated boundary wall (35 studs thick,
+  172 studs tall, 58 towers per side plus corner towers) encloses the hub and
+  all 15 regions (x ±412…±448, z −1362…+30,778). Players cannot see outside or
+  leave; terrain edges stay below the crest.
+- Each kingdom plot: castle keep with towers and treasury, hatchery,
+  treadmill, dragon habitats along the road edge, a fenced **egg pen** on the
+  far-from-road side with eight straw nests and a placement prompt post, and
+  a long **dragon display avenue** behind the keep. The avenue is two rows of
+  pedestals that lengthen with the tier's display cap (4 / 8 / 12 / 16 / 24 /
+  32 dragons — up to 16 per row) rather than bunching up.
+- Each wilderness region: biome terrain, original props, one landmark, and
+  four nests spread along the route.
 - Six-player servers: every kingdom plot can belong to a real player.
 
 ## Dragons
@@ -49,8 +66,12 @@ buys deeper eggs.
   never prevents stealing.
 - A catch drops the egg as a physical object. Anyone can grab it; the guardian
   then pursues the new carrier.
-- Crossing the safe line secures the egg; the guardian returns and sleeps, and
-  the nest restocks after a cooldown.
+- Crossing the old safe line does nothing: the egg stays visibly in the
+  carrier's hands through the hub. It is placed only by the egg pen prompt
+  (`EGG_PEN` / `PLACE_EGG`), which validates that the player is on their own
+  plot inside the pen bounds; placed eggs appear in the pen's straw nests with
+  a Hatch prompt. The guardian returns and sleeps and the nest restocks after
+  a cooldown once the egg is placed.
 - Powers (one per element, unlocked by collecting that element) give real
   server-side escapes: stuns, untargetability, speed surges.
 
@@ -60,7 +81,7 @@ buys deeper eggs.
   dragons, and Colosseum/Conquest rewards.
 - Income bonuses: collection completion, kingdom tier, treadmill tier.
 - Treadmill tiers raise training rate; kingdom tiers raise income, hatchery
-  slots, habitats, display and decoration.
+  slots, habitats, decoration and display cap (4 at tier 0 up to 32 at tier 5).
 - Ordinary progression never requires Robux. A direct treadmill speed-up with
   Robux is intentionally plumbing-only until a real published product exists.
 
@@ -83,8 +104,9 @@ rejoining cannot farm them.
 
 ## Feel and feedback
 
-- **Egg-hatch cinematic** (client, triggered by the server's hatch event):
-  the egg rattles with rising intensity, floats 5 studs while spinning and
+- **Egg-hatch cinematic** (client, triggered by the server's hatch event and
+  anchored at the pen nest or pen centre): the egg rattles with rising
+  intensity, floats 5 studs while spinning and
   scaling, charges inside a neon sphere with fire and smoke, then shatters —
   revealing the newborn dragon under an orange highlight with energy pillars,
   shockwave rings, lightning beams, a 1.5s camera shake and a brief bloom /

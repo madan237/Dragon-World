@@ -30,10 +30,10 @@ function AtmosphereService.init()
 	Lighting.ShadowSoftness = 0.25
 	Lighting.EnvironmentDiffuseScale = 0.55
 	Lighting.EnvironmentSpecularScale = 0.6
-	Lighting.ExposureCompensation = 0.2
-	Lighting.Brightness = 2.8
-	Lighting.Ambient = hex("#A8B8D0")
-	Lighting.OutdoorAmbient = hex("#D6E2F2")
+	Lighting.ExposureCompensation = -0.12
+	Lighting.Brightness = 2.0
+	Lighting.Ambient = hex("#A0AECE")
+	Lighting.OutdoorAmbient = hex("#C8D6EC")
 	Lighting.ClockTime = 14.2
 	Lighting.GeographicLatitude = 12
 	Lighting.FogStart = 1600
@@ -51,18 +51,18 @@ function AtmosphereService.init()
 	atm.Haze = 0.45
 
 	local bloom = ensure("BloomEffect", "DK_Bloom") :: BloomEffect
-	bloom.Intensity = 0.7
-	bloom.Size = 26
-	bloom.Threshold = 1.1
+	bloom.Intensity = 0.45
+	bloom.Size = 22
+	bloom.Threshold = 1.35
 
 	local rays = ensure("SunRaysEffect", "DK_SunRays") :: SunRaysEffect
 	rays.Intensity = 0.05
 	rays.Spread = 0.9
 
 	local cc = ensure("ColorCorrectionEffect", "DK_Grade") :: ColorCorrectionEffect
-	cc.Brightness = 0.03
-	cc.Contrast = 0.1
-	cc.Saturation = 0.34
+	cc.Brightness = 0
+	cc.Contrast = 0.16
+	cc.Saturation = 0.22
 	cc.TintColor = hex("#FFF9F0")
 
 	local blur = ensure("DepthOfFieldEffect", "DK_Depth") :: DepthOfFieldEffect
@@ -75,9 +75,9 @@ end
 function AtmosphereService.applyHub()
 	AtmosphereService.init()
 	Lighting.ClockTime = 14.2
-	Lighting.Brightness = 2.8
-	Lighting.Ambient = hex("#A8B8D0")
-	Lighting.OutdoorAmbient = hex("#D6E2F2")
+	Lighting.Brightness = 2.0
+	Lighting.Ambient = hex("#A0AECE")
+	Lighting.OutdoorAmbient = hex("#C8D6EC")
 	Lighting.FogColor = hex("#D8ECFF")
 	Lighting.FogStart = 1600
 	Lighting.FogEnd = 7000
