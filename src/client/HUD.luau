@@ -7,13 +7,11 @@ local Players = game:GetService("Players")
 local MarketplaceService = game:GetService("MarketplaceService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Species = require(Shared.Species)
 local Eggs = require(Shared.Eggs)
-local Sizes = require(Shared.Sizes)
 local Rarities = require(Shared.Rarities)
 local Upgrades = require(Shared.Upgrades)
 local Powers = require(Shared.Powers)
@@ -185,7 +183,7 @@ end
 local function pillTexts(p: Frame, accent: Color3): (TextLabel, TextLabel)
 	local value = textLabel(p, {
 		Size = UDim2.new(1, -58, 0, 26),
-		Position = UDim2.new(0, 54, 0, 6),
+		Position = UDim2.fromOffset(54, 6),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Font = Enum.Font.GothamBlack,
 		TextColor3 = Color3.fromRGB(255, 251, 240),
@@ -205,20 +203,6 @@ local function pillTexts(p: Frame, accent: Color3): (TextLabel, TextLabel)
 	return value, cap
 end
 
-local function button(parent: Instance, label: string, color: Color3, height: number, onClick: () -> ()): TextButton
-	local b = new("TextButton", {
-		Size = UDim2.new(1, 0, 0, height),
-		BackgroundColor3 = color,
-		BackgroundTransparency = 0.06,
-		Text = "",
-		AutoButtonColor = true,
-	}, parent)
-	corner(12, b)
-	textLabel(b, { Text = label, Size = UDim2.fromScale(1, 1), TextColor3 = INK, Font = Enum.Font.GothamBlack, TextScaled = true })
-	pad(6, b:FindFirstChildOfClass("TextLabel") :: Instance)
-	b.MouseButton1Click:Connect(function() Sfx.play("ui_click") onClick() end)
-	return b
-end
 
 local function clearChildren(parent: Instance)
 	for _, child in parent:GetChildren() do
@@ -256,7 +240,7 @@ function HUD.build()
 	}, root)
 	topGrid = new("UIGridLayout", {
 		CellSize = UDim2.new(0.25, -6, 0, PILL_H),
-		CellPadding = UDim2.new(0, 8, 0, 8),
+		CellPadding = UDim2.fromOffset(8, 8),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		FillDirection = Enum.FillDirection.Horizontal,
 		FillDirectionMaxCells = 4,
@@ -408,7 +392,7 @@ function HUD.build()
 	rewardLabel = textLabel(root, {
 		Text = "",
 		Size = UDim2.new(0.92, 0, 0, 48),
-		Position = UDim2.new(0.5, 0, 0.32, 0),
+		Position = UDim2.fromScale(0.5, 0.32),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		TextColor3 = GOLD,
 		Font = Enum.Font.GothamBlack,
@@ -433,7 +417,7 @@ function HUD.build()
 	runBanner = new("Frame", {
 		Name = "DK_RunBanner",
 		Size = UDim2.fromOffset(230, 58),
-		Position = UDim2.new(0.5, 0, 0.24, 0),
+		Position = UDim2.fromScale(0.5, 0.24),
 		AnchorPoint = Vector2.new(0.5, 0),
 		BackgroundColor3 = RED,
 		BackgroundTransparency = 0.05,
@@ -521,7 +505,7 @@ function HUD.build()
 	local trapIcon = new("Frame", { Size = UDim2.fromOffset(24, 18), Position = UDim2.new(0, 16, 0.5, -6), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = Color3.fromRGB(150, 144, 138), ZIndex = 6 }, trapButton)
 	corner(9, trapIcon)
 	for i = 1, 3 do
-		new("Frame", { Size = UDim2.fromOffset(3, 8), Position = UDim2.new(0, i * 5 + 1, 0, -4), BackgroundColor3 = Color3.fromRGB(210, 204, 196), ZIndex = 6 }, trapIcon)
+		new("Frame", { Size = UDim2.fromOffset(3, 8), Position = UDim2.fromOffset(i * 5 + 1, -4), BackgroundColor3 = Color3.fromRGB(210, 204, 196), ZIndex = 6 }, trapIcon)
 	end
 	trapLabel = textLabel(trapButton, {
 		Name = "DK_TrapCount",
@@ -609,7 +593,7 @@ function HUD.build()
 	-- Conquest challenge
 	challengeFrame = new("Frame", {
 		Size = UDim2.new(1, -32, 0, 110),
-		Position = UDim2.new(0.5, 0, 0.45, 0),
+		Position = UDim2.fromScale(0.5, 0.45),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = CARD,
 		Visible = false,
@@ -663,7 +647,7 @@ function HUD.build()
 		Visible = false,
 	}, root)
 	panelCard = new("Frame", {
-		Size = UDim2.new(0.92, 0, 0.86, 0),
+		Size = UDim2.fromScale(0.92, 0.86),
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = CARD,
@@ -718,7 +702,7 @@ function HUD.build()
 		local topH = narrow and (PILL_H * 2 + 8) or PILL_H
 		topBar.Size = UDim2.new(1, -20, 0, topH)
 		topGrid.CellSize = narrow and UDim2.new(0.5, -4, 0, PILL_H) or UDim2.new(0.25, -6, 0, PILL_H)
-		topGrid.CellPadding = UDim2.new(0, 8, 0, 8)
+		topGrid.CellPadding = UDim2.fromOffset(8, 8)
 		topGrid.FillDirectionMaxCells = narrow and 2 or 4
 		local topBottom = 8 + topH
 		local divine = divineBanner.Visible
@@ -741,7 +725,7 @@ function HUD.build()
 			stats.AnchorPoint = Vector2.new(0.5, 1)
 			toastFrame.Position = UDim2.new(0.5, 0, 1, -316)
 			toastFrame.Size = UDim2.new(1, -32, 0, 40)
-			cargoFrame.Size = UDim2.new(0, math.clamp(w - 24, 180, 380), 0, 38)
+			cargoFrame.Size = UDim2.fromOffset(math.clamp(w - 24, 180, 380), 38)
 			cargoFrame.Position = UDim2.new(0.5, 0, 1, -188)
 		elseif compact then
 			railGrid.CellSize = UDim2.fromOffset(60, 56)
@@ -763,7 +747,7 @@ function HUD.build()
 			toastFrame.Position = UDim2.new(0.5, 0, 1, -128)
 			toastFrame.Size = UDim2.new(1, -32, 0, 40)
 			-- Keep the cargo pill clear of the right-hand action column.
-			cargoFrame.Size = UDim2.new(0, math.clamp(w - 320, 220, 380), 0, 38)
+			cargoFrame.Size = UDim2.fromOffset(math.clamp(w - 320, 220, 380), 38)
 			cargoFrame.Position = UDim2.new(0.5, 0, 1, -124)
 		else
 			railGrid.CellSize = UDim2.fromOffset(62, 58)
@@ -783,16 +767,16 @@ function HUD.build()
 			stats.AnchorPoint = Vector2.new(0.5, 1)
 			toastFrame.Position = UDim2.new(0.5, 0, 1, -182)
 			toastFrame.Size = UDim2.new(1, -32, 0, 80)
-			cargoFrame.Size = UDim2.new(0, math.clamp(w - 24, 180, 380), 0, 38)
+			cargoFrame.Size = UDim2.fromOffset(math.clamp(w - 24, 180, 380), 38)
 			cargoFrame.Position = UDim2.new(0.5, 0, 1, -182)
 		end
-		panelCard.Size = narrow and UDim2.new(0.94, 0, 0.9, 0) or UDim2.new(0.92, 0, 0.88, 0)
+		panelCard.Size = narrow and UDim2.fromScale(0.94, 0.9) or UDim2.fromScale(0.92, 0.88)
 		-- Run controls share the stats slot; the RUN banner stays clear of the
 		-- left rail by shrinking on narrow / short screens.
 		runButtons.Position = stats.Position
 		runButtons.AnchorPoint = stats.AnchorPoint
 		runBanner.Size = narrow and UDim2.fromOffset(170, 50) or (compact and UDim2.fromOffset(180, 48) or UDim2.fromOffset(230, 58))
-		runBanner.Position = narrow and UDim2.new(0.5, 0, 0.34, 0) or (compact and UDim2.new(0.5, 0, 0.30, 0) or UDim2.new(0.5, 0, 0.24, 0))
+		runBanner.Position = narrow and UDim2.fromScale(0.5, 0.34) or (compact and UDim2.fromScale(0.5, 0.3) or UDim2.fromScale(0.5, 0.24))
 	end
 	HUD.layout = layout
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
@@ -1055,7 +1039,6 @@ local function renderPowers()
 		textLabel(r, { Text = power.name .. "  ·  " .. power.element, Size = UDim2.new(1, -110, 0, 22), Position = UDim2.fromOffset(10, 8), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold, TextColor3 = have and TEXT or MUTED })
 		textLabel(r, { Text = have and power.description or ("Collect a " .. power.element .. " dragon to awaken this power."), Size = UDim2.new(1, -110, 0, 46), Position = UDim2.fromOffset(10, 30), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = have and MUTED or Color3.fromRGB(126, 120, 144), Font = Enum.Font.GothamMedium, TextWrapped = true, TextScaled = false, TextSize = 13 })
 		if have then
-			local readyAt = state.powerReady[power.id] or 0
 			local use = new("TextButton", { Size = UDim2.fromOffset(84, 44), Position = UDim2.new(1, -10, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = GREEN, Text = "USE", Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, r)
 			corner(10, use)
 			pad(6, use)
@@ -1082,7 +1065,6 @@ local function renderDivine()
 		pad(8, go)
 		go.MouseButton1Click:Connect(function() request(Net.REQ.ENTER_DIVINE, {}) end)
 	else
-		local opens = state.divine and state.divine.closesAt or nil
 		emptyNote(panelBody, "The Divine Realm is sealed. It opens on a timer for a limited window; the HUD will announce it. Raise at least " .. Config.DIVINE_MIN_DRAGONS .. " dragons to be accepted.")
 	end
 end
@@ -1196,8 +1178,8 @@ function HUD.reward(coins: number, message: string)
 	rewardLabel.Text = "+" .. Util.formatNumber(coins) .. "  " .. message
 	rewardLabel.TextTransparency = 0
 	rewardLabel.TextColor3 = GOLD
-	rewardLabel.Position = UDim2.new(0.5, 0, 0.32, 0)
-	local goal = UDim2.new(0.5, 0, 0.24, 0)
+	rewardLabel.Position = UDim2.fromScale(0.5, 0.32)
+	local goal = UDim2.fromScale(0.5, 0.24)
 	TweenService:Create(rewardLabel, TweenInfo.new(1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = goal }):Play()
 	task.delay(1.4, function()
 		TweenService:Create(rewardLabel, TweenInfo.new(0.6), { TextTransparency = 1 }):Play()
@@ -1303,7 +1285,6 @@ function HUD.battle(payload: any)
 	clearChildren(battleFrame)
 	if not payload then return end
 	local sides = payload.sides or {}
-	local names = {}
 	-- AbsoluteSize can still be 0 on the first battle frame; fall back to the
 	-- frame's own size rule (1,-32 inside root, clamped by its UISizeConstraint).
 	local frameW = battleFrame.AbsoluteSize.X
@@ -1438,10 +1419,10 @@ function HUD.onEvent(kind: string, payload: any)
 		end
 		if payload.state == "pursue" then
 			local char = localPlayer.Character
-			local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local charRoot = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local position = payload.position
 			-- The RUN pulse owns the vignette while carrying; only warn when idle.
-			if not running and root and typeof(position) == "Vector3" and (root.Position - position).Magnitude < 260 then
+			if not running and charRoot and typeof(position) == "Vector3" and (charRoot.Position - position).Magnitude < 260 then
 				HUD.warnGuardian()
 			end
 		end
@@ -1483,9 +1464,7 @@ function HUD.onEvent(kind: string, payload: any)
 		end
 	elseif kind == Net.EV.HINT then
 		if payload and payload.panel then HUD.open(payload.panel) end
-	elseif kind == Net.EV.FX then
-		-- Effects are handled by the Effects module.
-	end
+end
 end
 
 function HUD.tick()
@@ -1496,10 +1475,10 @@ function HUD.tick()
 			runTimer.TextColor3 = TEAL
 		else
 			local char = localPlayer.Character
-			local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local charRoot = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local gp = state.guard and state.guard.position
-			if root and typeof(gp) == "Vector3" then
-				local eta = math.max(0, (gp - root.Position).Magnitude - Config.GUARDIAN_CATCH_RADIUS) / Config.GUARDIAN_BASE_SPEED
+			if charRoot and typeof(gp) == "Vector3" then
+				local eta = math.max(0, (gp - charRoot.Position).Magnitude - Config.GUARDIAN_CATCH_RADIUS) / Config.GUARDIAN_BASE_SPEED
 				runTimer.Text = string.format("GUARD ~%.0fs", eta)
 				runTimer.TextColor3 = Color3.fromRGB(255, 226, 214)
 			else

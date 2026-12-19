@@ -2,12 +2,10 @@
 -- Dragon Kingdom client entry: HUD, procedural dragon rendering, effects and
 -- the network listener.
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage.Shared
-local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 
 local Render = require(script.Render)
@@ -18,8 +16,6 @@ local HatchVFX = require(script.HatchVFX)
 local StealFeel = require(script.StealFeel)
 local EggFX = require(script.EggFX)
 local TreadmillVFX = require(script.TreadmillVFX)
-
-local localPlayer = Players.LocalPlayer
 
 HUD.build()
 Render.start()

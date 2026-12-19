@@ -12,7 +12,6 @@ local Config = require(Shared.Config)
 local Upgrades = require(Shared.Upgrades)
 local Species = require(Shared.Species)
 local Eggs = require(Shared.Eggs)
-local Sizes = require(Shared.Sizes)
 local Util = require(Shared.Util)
 local Net = require(Shared.Net)
 
@@ -157,7 +156,7 @@ local function tower(parent: Instance, pos: Vector3, height: number, radius: num
 	end
 end
 
-local function habitat(parent: Instance, pos: Vector3, index: number, tier: number, color: Color3)
+local function habitat(parent: Instance, pos: Vector3, _index: number, tier: number, color: Color3)
 	local height = 4 + tier
 	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, height * 0.5, 0)), height, 14, STONE_DARK, Enum.Material.Limestone)
 	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, height + 0.2, 0)), 0.8, 15.4, GOLD, Enum.Material.Metal)
@@ -171,7 +170,7 @@ local function habitat(parent: Instance, pos: Vector3, index: number, tier: numb
 	end
 end
 
-local function hatchery(parent: Instance, pos: Vector3, tier: number, slots: number, eggs: { string })
+local function hatchery(parent: Instance, pos: Vector3, _tier: number, slots: number, eggs: { string })
 	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 0.7, 0)), 1.4, 24, STONE, Enum.Material.Marble)
 	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 9, 0)) * CFrame.Angles(0, 0, 0), 0.8, 26, GOLD, Enum.Material.Metal)
 	for i = 0, 5 do
@@ -191,7 +190,7 @@ local function hatchery(parent: Instance, pos: Vector3, tier: number, slots: num
 	end
 end
 
-local function treadmillStation(parent: Instance, pos: Vector3, tier: number, plotId: number): Model
+local function treadmillStation(parent: Instance, pos: Vector3, tier: number, _plotId: number): Model
 	local model = Instance.new("Model")
 	model.Name = "Treadmill"
 	model.Parent = parent
@@ -209,10 +208,8 @@ local function treadmillStation(parent: Instance, pos: Vector3, tier: number, pl
 	Build.banner(model, pos + Vector3.new(-19, 0, -6), Color3.fromHex(up.trim), GOLD, 13)
 	Build.sign(model, CFrame.new(pos + Vector3.new(0, 9.4, -6.4)) * CFrame.Angles(0, math.pi, 0), Vector2.new(20, 3), string.upper(up.name) .. "  ·  SPEED +" .. tostring(math.floor(up.rate * 10) / 10), GOLD, INK)
 	-- moving belt slats
-	local belt = {}
 	for i = -6, 6 do
-		local slat = Build.box(model, CFrame.new(pos + Vector3.new(i * 1.9, 2.9, 0)), Vector3.new(1.7, 0.2, 8.6), (i % 2 == 0) and beltColor:Lerp(Color3.new(1, 1, 1), 0.06) or beltColor, Enum.Material.Rubber)
-		table.insert(belt, slat)
+		Build.box(model, CFrame.new(pos + Vector3.new(i * 1.9, 2.9, 0)), Vector3.new(1.7, 0.2, 8.6), (i % 2 == 0) and beltColor:Lerp(Color3.new(1, 1, 1), 0.06) or beltColor, Enum.Material.Rubber)
 	end
 	-- training prompt (server-side prompt triggers training)
 	local promptPart = Build.box(model, CFrame.new(pos + Vector3.new(0, 4.4, 7.4)), Vector3.new(6, 3, 0.6), Color3.fromHex(up.trim), Enum.Material.Metal)
@@ -761,7 +758,7 @@ function Kingdoms.hatchPosition(plotId: number, uid: string?): Vector3?
 end
 
 function Kingdoms.trainTick(dt: number)
-	for plotId, plot in Kingdoms.plots do
+	for _, plot in Kingdoms.plots do
 		-- Belt animation: slats scroll and wrap along the belt.
 		if plot.belt and #plot.belt > 0 and plot.beltOrigin then
 			local speed = (#plot.trainers > 0) and 6 or 0.6
@@ -773,7 +770,7 @@ function Kingdoms.trainTick(dt: number)
 				end
 			end
 		end
-		for userId, started in pairs(plot.trainers) do
+		for userId in pairs(plot.trainers) do
 			local player = Players:GetPlayerByUserId(userId)
 			local profile = Runtime.profile(userId)
 			local char = player and player.Character

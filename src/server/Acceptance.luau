@@ -7,7 +7,6 @@ local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local Profiles = require(script.Parent.Data.Profiles)
-local Runtime = require(script.Parent.Game.Runtime)
 local World = require(script.Parent.Game.World)
 local Kingdoms = require(script.Parent.Game.Kingdoms)
 local Inventory = require(script.Parent.Game.Inventory)
@@ -164,7 +163,6 @@ function Acceptance.run()
 
 	-- Visible upgrade
 	local upgraded = Kingdoms.upgrade(player)
-	local court = plot.court
 	log("kingdom-upgrade", upgraded and plot.tier >= 2, "tier=" .. tostring(plot.tier))
 
 	-- Treadmill training
@@ -234,39 +232,39 @@ function Acceptance.run()
 		local prof2 = Profiles.get(p2) or Profiles.load(p2)
 		prof1.coins = 60000
 		prof2.coins = 60000
-		local nest = nil
+		local nest2 = nil
 		for _ = 1, 24 do
-			nest = World.nests["n1_2"]
-			if nest and nest.egg then break end
+			nest2 = World.nests["n1_2"]
+			if nest2 and nest2.egg then break end
 			task.wait(0.5)
 		end
-		if not nest or not nest.egg then
+		if not nest2 or not nest2.egg then
 			log("second-player-theft", false, "no egg available at n1_2")
 		else
 			local c1 = p1.Character or p1.CharacterAdded:Wait()
 			local c2 = p2.Character or p2.CharacterAdded:Wait()
 			local r1 = c1:WaitForChild("HumanoidRootPart", 10)
 			local r2 = c2:WaitForChild("HumanoidRootPart", 10)
-			r1.CFrame = CFrame.new(nest.position + Vector3.new(0, 5, 10))
+			r1.CFrame = CFrame.new(nest2.position + Vector3.new(0, 5, 10))
 			task.wait(0.3)
-			local stole = World.steal(p1, "n1_2")
-			local eggId = nil
+			local stole2 = World.steal(p1, "n1_2")
+			local eggId2 = nil
 			for _ = 1, 30 do
 				for uid, egg in World.eggById do
-					if egg.grounded and not egg.secured then eggId = uid end
+					if egg.grounded and not egg.secured2 then eggId2 = uid end
 				end
-				if eggId then break end
+				if eggId2 then break end
 				task.wait(0.5)
 			end
-			local dropped = eggId ~= nil
-			local picked, transfers, secured = false, false, false
-			if eggId then
-				local eggPos = World.eggById[eggId].model:GetPivot().Position
+			local dropped = eggId2 ~= nil
+			local picked, transfers, secured2 = false, false, false
+			if eggId2 then
+				local eggPos = World.eggById[eggId2].model:GetPivot().Position
 				r2.CFrame = CFrame.new(eggPos + Vector3.new(0, 5, 4))
 				task.wait(0.3)
-				picked = World.pickupEgg(p2, eggId)
-				transfers = nest.guardian.target == p2.UserId
-				local eggsBefore = #prof2.eggs
+				picked = World.pickupEgg(p2, eggId2)
+				transfers = nest2.guardian.target == p2.UserId
+				local eggsBefore2 = #prof2.eggs
 				if picked then
 					if prof2.kingdom == nil then Kingdoms.claim(p2, 2) end
 					local plot2Id = prof2.kingdom and prof2.kingdom.plotId
@@ -275,13 +273,13 @@ function Acceptance.run()
 						-- Second player must also carry the egg into their own pen.
 						r2.CFrame = CFrame.new(pen2 + Vector3.new(0, 3, 0))
 						task.wait(0.25)
-						secured = World.placeEgg(p2) and #prof2.eggs > eggsBefore
+						secured2 = World.placeEgg(p2) and #prof2.eggs > eggsBefore2
 					end
 				end
 			end
-			log("second-player-theft", stole and dropped and picked and transfers and secured,
-				"stole=" .. tostring(stole) .. " dropped=" .. tostring(dropped) .. " picked=" .. tostring(picked)
-				.. " pursuitTransferred=" .. tostring(transfers) .. " secured=" .. tostring(secured))
+			log("second-player-theft", stole2 and dropped and picked and transfers and secured2,
+				"stole=" .. tostring(stole2) .. " dropped=" .. tostring(dropped) .. " picked=" .. tostring(picked)
+				.. " pursuitTransferred=" .. tostring(transfers) .. " secured2=" .. tostring(secured2))
 		end
 		-- Kingdom Conquest between two rulers.
 		if prof1.kingdom == nil then Kingdoms.claim(p1, 1) end
@@ -291,30 +289,30 @@ function Acceptance.run()
 		local challengeId = nil
 		for id in Arena.conquestChallenges do challengeId = id end
 		local accepted = challengeId ~= nil and Arena.respond(p2, challengeId, true)
-		-- Wait for the conquest battle to exist, then force the enemy team down.
-		local battle = nil
+		-- Wait for the conquest battle2 to exist, then force the enemy team down.
+		local battle2 = nil
 		for _ = 1, 40 do
-			local battleId = Arena.playerBattle[p1.UserId]
-			battle = battleId and Arena.battles[battleId]
-			if battle then break end
+			local battleId2 = Arena.playerBattle[p1.UserId]
+			battle2 = battleId2 and Arena.battles[battleId2]
+			if battle2 then break end
 			task.wait(0.25)
 		end
-		local hadBattle = battle ~= nil
-		local roundAtKill = battle and battle.round or 0
-		if battle then
-			for _, f in battle.fighters[2].team do f.hp = 0 end
+		local hadBattle = battle2 ~= nil
+		local roundAtKill = battle2 and battle2.round or 0
+		if battle2 then
+			for _, f in battle2.fighters[2].team do f.hp = 0 end
 		end
 		-- Poll until the settlement moves trophies (or we run out of time).
 		local settled = false
 		for _ = 1, 40 do
 			if prof1.trophies ~= t1a or prof2.trophies ~= t2a then settled = true break end
-			if battle and not battle.finished then
-				for _, f in battle.fighters[2].team do f.hp = 0 end
+			if battle2 and not battle2.finished then
+				for _, f in battle2.fighters[2].team do f.hp = 0 end
 			end
 			task.wait(0.5)
 		end
 		log("conquest-2p", challenged and accepted and hadBattle and settled,
-			"challenge=" .. tostring(challenged) .. " accept=" .. tostring(accepted) .. " battle=" .. tostring(hadBattle)
+			"challenge=" .. tostring(challenged) .. " accept=" .. tostring(accepted) .. " battle2=" .. tostring(hadBattle)
 			.. " round=" .. roundAtKill .. " settled=" .. tostring(settled)
 			.. " trophies " .. t1a .. "/" .. t2a .. "->" .. prof1.trophies .. "/" .. prof2.trophies)
 	end

@@ -23,13 +23,11 @@ local Families = require(Shared.Families)
 local Species = require(Shared.Species)
 local Eggs = require(Shared.Eggs)
 local Rarities = require(Shared.Rarities)
-local Sizes = require(Shared.Sizes)
 local Util = require(Shared.Util)
 local Net = require(Shared.Net)
 
 local Build = require(script.Parent.Parent.World.Build)
 local TerrainService = require(script.Parent.Parent.World.Terrain)
-local AtmosphereService = require(script.Parent.Parent.World.Atmosphere)
 local Runtime = require(script.Parent.Runtime)
 local Inventory = require(script.Parent.Inventory)
 local Kingdoms = require(script.Parent.Kingdoms)
@@ -268,25 +266,25 @@ local function buildRegionProps(region: any, folder: Folder)
 		local kind = trees[(i - 1) % #trees + 1]
 		Build.tree(kind, folder, Vector3.new(x, y, z), region, rng, 0.8 + rng() * 0.7)
 	end
-	for i = 1, region.props.rocks do
+	for _ = 1, region.props.rocks do
 		local z = region.zStart + rng() * Config.REGION_LENGTH
 		local x = Regions.pathCenter(region.id, z) + (rng() - 0.5) * 2 * (Config.REGION_WIDTH * 0.5 - 60)
 		local y = Regions.heightAt(region.id, x, z)
 		Build.rockCluster(folder, Vector3.new(x, y, z), region, rng, 0.7 + rng() * 1.2)
 	end
-	for i = 1, region.props.crystals do
+	for _ = 1, region.props.crystals do
 		local z = region.zStart + rng() * Config.REGION_LENGTH
 		local x = Regions.pathCenter(region.id, z) + (rng() - 0.5) * 2 * (Config.REGION_WIDTH * 0.5 - 80)
 		local y = Regions.heightAt(region.id, x, z)
 		Build.crystalCluster(folder, Vector3.new(x, y, z), region, rng, 0.6 + rng() * 1.1)
 	end
-	for i = 1, math.max(6, math.floor(region.props.flowers / 6)) do
+	for _ = 1, math.max(6, math.floor(region.props.flowers / 6)) do
 		local z = region.zStart + rng() * Config.REGION_LENGTH
 		local x = Regions.pathCenter(region.id, z) + (rng() - 0.5) * t.pathWidth * 1.3
 		local y = Regions.heightAt(region.id, x, z)
 		Build.flowerPatch(folder, Vector3.new(x, y, z), region, rng, 5)
 	end
-	for i = 1, region.props.ruins do
+	for _ = 1, region.props.ruins do
 		local z = region.zStart + rng() * Config.REGION_LENGTH
 		local x = Regions.pathCenter(region.id, z) + (rng() - 0.5) * 2 * (Config.REGION_WIDTH * 0.4)
 		local y = Regions.heightAt(region.id, x, z)
@@ -532,13 +530,13 @@ function World.createNest(regionId: number, slot: number)
 		local r = 7 + rng() * 2
 		Build.cyl(model, CFrame.new(math.cos(a) * r, 0.8, math.sin(a) * r) * CFrame.Angles(0, -a, math.rad(80 + rng() * 14)), 9 + rng() * 4, 0.7, Color3.fromRGB(96, 72, 48), Enum.Material.Wood)
 	end
-	for i = 1, 9 do
+	for _ = 1, 9 do
 		local a = rng() * math.pi * 2
 		Build.ball(model, CFrame.new(math.cos(a) * (9 + rng() * 3), 0.5, math.sin(a) * (9 + rng() * 3)), Vector3.new(2 + rng() * 2, 1.2, 2 + rng() * 2), Color3.fromRGB(128, 122, 108):Lerp(Color3.fromRGB(88, 84, 74), rng()), Enum.Material.Rock)
 	end
 	Build.cyl(model, CFrame.new(0, 0.4, 0), 1.2, 22, Color3.fromRGB(74, 58, 40), Enum.Material.Ground)
 	-- Perch rocks for the guardian.
-	for i = 1, 3 do
+	for _ = 1, 3 do
 		local a = rng() * math.pi * 2
 		Build.ball(model, CFrame.new(math.cos(a) * 14, 1.2, math.sin(a) * 14), Vector3.new(5 + rng() * 3, 3 + rng() * 2, 5 + rng() * 3), Color3.fromRGB(104, 100, 92), Enum.Material.Rock)
 	end
@@ -627,7 +625,6 @@ function World.restockNest(nest: Nest, immediate: boolean)
 	local family = Families.get(nest.familyId)
 	local rng = Util.rng(nest.id .. "_" .. tostring(math.floor(now())))
 	local species = Species.randomForFamily(family.id, rng)
-	local design = Eggs.design(species.id)
 	local holder = nest.model:FindFirstChild("Eggs") :: Folder
 	local visual = buildEggVisual(holder, species.id)
 	visual:PivotTo(CFrame.new(nest.position + Vector3.new(0, 2.2, 0)))
@@ -1190,7 +1187,7 @@ end
 -- Carried eggs follow their carrier's hands as a pile. The pile slows the
 -- runner, and the moment they cross the region's safe line every egg is
 -- banked into their profile (World.bankCarried) and the guardian gives up.
-function World.updateCarriers(dt: number)
+function World.updateCarriers(_dt: number)
 	for userId, stack in pairs(World.carried) do
 		local player = Players:GetPlayerByUserId(userId)
 		local char = player and player.Character
