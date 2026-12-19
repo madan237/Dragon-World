@@ -1,0 +1,6 @@
+Game Started
+player at -3.89,16.80,-72.02
+== FROST CAST == snowEmitters=1 fireEmitters=0 sparkEmitters=6 invisibleAnchors=8
+capture: saved evidence/vfx_juice_frost.jpg - Captured the Client view.
+== EMBER CAST == emitters 12 -> 17, rising(ember)=5
+== CONSOLE == errors=0

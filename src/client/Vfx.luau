@@ -703,6 +703,85 @@ local function baseCast(position: Vector3, color: Color3)
 	Vfx.burst(position + Vector3.new(0, 3, 0), color, { count = 26, speedMin = 10, speedMax = 26 })
 end
 
+-- The juice ladder (docs/VFX_REFERENCES.md): after the main shape, fan smaller
+-- copies around the impact and leave ambient particles in the air, so an
+-- effect keeps living for a second instead of vanishing in one frame.
+
+-- Smaller bursts fanned around the epicentre.
+function Vfx.fan(position: Vector3, color: Color3, count: number?)
+	local n = count or 4
+	for i = 1, n do
+		local a = (i / n) * math.pi * 2
+		local off = Vector3.new(math.cos(a) * (2.5 + i * 0.6), 0.6 + (i % 2) * 1.2, math.sin(a) * (2.5 + i * 0.6))
+		task.delay((i - 1) * 0.035, function()
+			Vfx.burst(position + off, color, { count = 5, speedMin = 3, speedMax = 10, size = 0.7, lifetime = 0.4 })
+		end)
+	end
+end
+
+local AMBIENCE: { [string]: any } = {
+	snow = { texture = SPARK, rate = 14, speedMin = 0.5, speedMax = 2.0, accel = Vector3.new(0, -3.2, 0), size = 0.6, emission = 0.4 },
+	ember = { texture = FIRE, rate = 10, speedMin = 1.5, speedMax = 4.5, accel = Vector3.new(0, 3.5, 0), size = 0.8, emission = 1 },
+	arcane = { texture = SPARK, rate = 12, speedMin = 0.8, speedMax = 3.2, accel = Vector3.new(0, 1.8, 0), size = 0.8, emission = 1 },
+	wind = { texture = SPARK, rate = 16, speedMin = 8, speedMax = 16, accel = Vector3.new(0, 0, 0), size = 0.5, emission = 0.7 },
+	motes = { texture = SPARK, rate = 10, speedMin = 0.4, speedMax = 1.6, accel = Vector3.new(0, 1.2, 0), size = 0.6, emission = 1 },
+	dust = { texture = SMOKE, rate = 8, speedMin = 0.6, speedMax = 2.4, accel = Vector3.new(0, 0.8, 0), size = 1.4, emission = 0 },
+}
+
+-- Lingering ambience: snow drifting down, embers rising, arcane motes,
+-- sideways wind streaks or a low dust veil. Stops emitting after ~1 s and
+-- lets the live particles finish.
+function Vfx.ambience(position: Vector3, color: Color3, style: string?)
+	local spec = AMBIENCE[style or "motes"] or AMBIENCE.motes
+	local cf = CFrame.new(position + Vector3.new(0, 6, 0))
+	if style == "wind" then cf = cf * CFrame.Angles(0, math.rad(90), 0) end
+	local anchor = makePart(Workspace, Vector3.new(1, 1, 1), cf, color, Enum.Material.SmoothPlastic)
+	anchor.Transparency = 1
+	anchor.CanCollide = false
+	anchor.CanQuery = false
+	local em = Instance.new("ParticleEmitter")
+	em.Texture = spec.texture
+	em.Color = ColorSequence.new(color, color:Lerp(WHITE, 0.7))
+	em.LightEmission = spec.emission
+	em.LightInfluence = 0
+	em.Lifetime = NumberRange.new(1.2, 2.6)
+	em.Speed = NumberRange.new(spec.speedMin, spec.speedMax)
+	local spread = style == "wind" and 20 or 180
+	em.SpreadAngle = Vector2.new(spread, spread)
+	em.Acceleration = spec.accel
+	em.Rate = spec.rate
+	em.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, spec.size),
+		NumberSequenceKeypoint.new(0.6, spec.size * 0.7),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	em.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.25),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	em.ZOffset = 1
+	em.Parent = anchor
+	task.delay(1.1, function()
+		if em.Parent then em.Rate = 0 end
+	end)
+	Debris:AddItem(anchor, 4.2)
+end
+
+local AMBIENCE_STYLE: { [string]: string } = {
+	Ember = "ember",
+	Frost = "snow",
+	Tide = "snow",
+	Gale = "wind",
+	Shadow = "arcane",
+	Cosmos = "arcane",
+	Radiance = "motes",
+	Storm = "motes",
+	Crystal = "motes",
+	Verdant = "motes",
+	Venom = "motes",
+	Stone = "dust",
+}
+
 -- Element-flavoured ability cast, used by world escape powers and by
 -- Colosseum battle abilities. `opts.isLocal` adds the heavier screen effects
 -- (flash, shake, speed lines) only for the caster's own client.
@@ -843,6 +922,10 @@ function Vfx.power(powerId: string, position: Vector3, opts: { isLocal: boolean?
 		baseCast(position, color)
 	end
 
+	-- Last rung of the juice ladder: side fan + lingering ambience.
+	Vfx.fan(position, color, 4)
+	Vfx.ambience(position, color, power and AMBIENCE_STYLE[power.element] or "motes")
+
 	if isLocal then
 		Vfx.shakeAt(position, 0.32, 60, 0.26)
 	end
@@ -909,6 +992,8 @@ function Vfx.arenaFinish(p: any)
 	Vfx.burst(position + Vector3.new(0, 5, 0), color, { count = 60, speedMin = 14, speedMax = 40, size = 1.5 })
 	Vfx.lightning(position, color)
 	Vfx.lightning(position, color)
+	Vfx.fan(position, color, 6)
+	Vfx.ambience(position, color, "motes")
 	if Vfx.near(position, 200) then
 		Vfx.speedLines(color, 0.7)
 		Vfx.flash(color, 0.65, 0.4)

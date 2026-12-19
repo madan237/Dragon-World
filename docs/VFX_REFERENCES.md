@@ -68,11 +68,20 @@ sparkles per element, plus a fan of smaller shards around the main impact.
 
 ## What I'd do next (not built yet)
 
-1. `Vfx.ambience(position, color, style)` – one emitter set for frost / ember /
-   arcane / storm, called after elemental impacts and at hatch.
-2. A `Vfx.fan` helper: the main effect plus N smaller copies fanned around it.
+1. ~~`Vfx.ambience(position, color, style)` – one emitter set for frost / ember /
+   arcane / storm, called after elemental impacts and at hatch.~~ **Built** –
+   `Vfx.ambience` with snow / ember / arcane / wind / motes / dust styles,
+   wired into every `Vfx.power` cast (style chosen by element) and
+   `Vfx.arenaFinish`.
+2. ~~A `Vfx.fan` helper: the main effect plus N smaller copies fanned around it.~~
+   **Built** – `Vfx.fan` fans smaller bursts around the epicentre, used by
+   every power cast and the arena finish.
 3. A confined glitch layer (masked neon strips + flash) for Divine moments.
 4. Keep every effect previewed on a target rig and captured to `evidence/`.
+
+Evidence: `evidence/vfx_juice_audit.txt` (live counts: frost = 1 snow emitter +
+6 spark emitters + 8 anchors; ember = 5 rising emitters; 0 console errors),
+`evidence/vfx_juice_frost.jpg`.
 
 Honest limits: the references are composited 2D video effects and a paid
 asset library's preview; we render procedural parts and particles in Roblox,
