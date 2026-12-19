@@ -15,6 +15,7 @@ local Powers = require(Shared.Powers)
 local Util = require(Shared.Util)
 local Net = require(Shared.Net)
 local Build = require(script.Parent.Parent.World.Build)
+local Kingdoms = require(script.Parent.Kingdoms)
 local Runtime = require(script.Parent.Runtime)
 local Profiles = require(script.Parent.Parent.Data.Profiles)
 
@@ -178,35 +179,93 @@ function Arena.build()
 	local folder = Instance.new("Folder")
 	folder.Name = "DK_Arena"
 	folder.Parent = Workspace
-	local floor = Build.cyl(folder, CFrame.new(c), 8, 180, Color3.fromRGB(198, 164, 112), Enum.Material.Sandstone)
+	-- The sand oval: 260 studs across, wider than the old ring so titans
+	-- have room to circle each other.
+	local floor = Build.cyl(folder, CFrame.new(c), 8, 260, Color3.fromRGB(198, 164, 112), Enum.Material.Sandstone)
 	floor.CanCollide = true
 	floor.CanQuery = true
-	Build.cyl(folder, CFrame.new(c + Vector3.new(0, -3, 0)), 12, 220, Color3.fromRGB(120, 102, 84), Enum.Material.Rock)
-	for i = 0, 15 do
-		local a = i / 16 * math.pi * 2
-		local p = c + Vector3.new(math.cos(a) * 92, 0, math.sin(a) * 92)
-		Build.cyl(folder, CFrame.new(p + Vector3.new(0, 7, 0)), 14, 8, Color3.fromRGB(170, 152, 128), Enum.Material.Marble)
-		Build.glow(folder, CFrame.new(p + Vector3.new(0, 15, 0)), Vector3.new(2, 2, 2), (i % 2 == 0) and Color3.fromRGB(245, 196, 81) or Color3.fromRGB(177, 140, 255))
+	Build.cyl(folder, CFrame.new(c + Vector3.new(0, -3, 0)), 12, 305, Color3.fromRGB(120, 102, 84), Enum.Material.Rock)
+
+	-- Ancient amphitheatre: stepped stone stands, a colonnade and a covered
+	-- canopy ring, so spectators watch the beast battles from above.
+	local SEGMENTS = 28
+	local function ringCframe(radius: number, y: number, a: number): CFrame
+		return CFrame.new(c + Vector3.new(math.cos(a) * radius, y, math.sin(a) * radius)) * CFrame.Angles(0, -(a + math.pi / 2), 0)
 	end
+	local seatColors = {
+		Color3.fromRGB(196, 176, 140),
+		Color3.fromRGB(170, 152, 128),
+		Color3.fromRGB(146, 128, 106),
+	}
+	for tier = 1, 3 do
+		local radius = 130 + tier * 11
+		local y = 2 + tier * 5
+		for i = 0, SEGMENTS - 1 do
+			local a = i / SEGMENTS * math.pi * 2
+			Build.box(folder, ringCframe(radius, y, a), Vector3.new(21, 5, 13), seatColors[tier], Enum.Material.Marble)
+			-- Step face between tiers.
+			Build.box(folder, ringCframe(radius + 5.5, y - 2.5, a), Vector3.new(21, 5, 2), seatColors[tier]:Lerp(Color3.new(0.85, 0.8, 0.7), 0.4), Enum.Material.Marble)
+		end
+	end
+	-- Back wall and the pillars carrying the canopy.
+	for i = 0, SEGMENTS - 1 do
+		local a = i / SEGMENTS * math.pi * 2
+		Build.box(folder, ringCframe(168, 9, a), Vector3.new(22, 30, 6), Color3.fromRGB(184, 158, 120), Enum.Material.Limestone)
+		Build.cyl(folder, CFrame.new((ringCframe(164, 17, a)).Position), 34, 5, Color3.fromRGB(214, 196, 160), Enum.Material.Marble)
+		-- Hanging banner in alternating house colours.
+		local bannerColor = (i % 2 == 0) and Color3.fromRGB(178, 42, 48) or Color3.fromRGB(52, 96, 150)
+		Build.box(folder, ringCframe(161, 26, a), Vector3.new(9, 14, 0.6), bannerColor, Enum.Material.Fabric)
+		-- Torch braziers between pillars keep the ancient-arena read at night.
+		if i % 2 == 0 then
+			local torchPos = c + Vector3.new(math.cos(a) * 126, 10, math.sin(a) * 126)
+			Build.cyl(folder, CFrame.new(torchPos), 5, 3, Color3.fromRGB(96, 84, 70), Enum.Material.Metal)
+			Build.glow(folder, CFrame.new(torchPos + Vector3.new(0, 3.4, 0)), Vector3.new(2.4, 2.4, 2.4), Color3.fromRGB(255, 156, 64))
+		end
+	end
+	-- Canopy roof ring, tilted up toward the outside like an awning.
+	for i = 0, SEGMENTS - 1 do
+		local a = i / SEGMENTS * math.pi * 2
+		local cf = ringCframe(152, 38, a) * CFrame.Angles(math.rad(9), 0, 0)
+		Build.box(folder, cf, Vector3.new(34, 1.6, 34), Color3.fromRGB(140, 62, 54), Enum.Material.ClayRoofTiles)
+	end
+	-- Inner palisade between sand and seats.
 	for i = 0, 11 do
 		local a = i / 12 * math.pi * 2 + 0.26
-		local p = c + Vector3.new(math.cos(a) * 74, 0, math.sin(a) * 74)
-		Build.box(folder, CFrame.new(p + Vector3.new(0, 4, 0)) * CFrame.Angles(0, -a, 0), Vector3.new(16, 8, 5), Color3.fromRGB(120, 96, 76), Enum.Material.WoodPlanks)
+		local p = c + Vector3.new(math.cos(a) * 108, 0, math.sin(a) * 108)
+		Build.box(folder, CFrame.new(p + Vector3.new(0, 6, 0)) * CFrame.Angles(0, -(a + math.pi / 2), 0), Vector3.new(16, 12, 5), Color3.fromRGB(120, 96, 76), Enum.Material.WoodPlanks)
+	end
+	-- Beast cages flanking the gate: the "animals" the ancient crowds came for.
+	for side = -1, 1, 2 do
+		local cageAt = c + Vector3.new(side * 84, 0, 92)
+		Build.box(folder, CFrame.new(cageAt + Vector3.new(0, 7, 0)), Vector3.new(18, 14, 16), Color3.fromRGB(60, 52, 46), Enum.Material.Metal)
+		for k = -1, 1 do
+			Build.cyl(folder, CFrame.new(cageAt + Vector3.new(k * 6, 7, 8.2)), 14, 0.8, Color3.fromRGB(150, 140, 120), Enum.Material.Metal)
+		end
+		Build.glow(folder, CFrame.new(cageAt + Vector3.new(0, 6, 7.4)), Vector3.new(1.6, 1.6, 1.6), side < 0 and Color3.fromRGB(255, 96, 64) or Color3.fromRGB(150, 232, 255))
 	end
 	-- Throne dais with the Colosseum crown.
 	Build.cyl(folder, CFrame.new(c + Vector3.new(0, 2, -70)), 6, 40, Color3.fromRGB(140, 120, 96), Enum.Material.Marble)
 	Build.cyl(folder, CFrame.new(c + Vector3.new(0, 8, -70)), 8, 12, Color3.fromRGB(196, 176, 140), Enum.Material.Marble)
 	Build.ball(folder, CFrame.new(c + Vector3.new(0, 16, -70)), Vector3.new(8, 6, 8), Color3.fromRGB(245, 196, 81), Enum.Material.Neon)
 	Build.sign(folder, CFrame.new(c + Vector3.new(0, 24, -70)), Vector2.new(34, 5), "THE DRAGON COLOSSEUM", Color3.fromRGB(42, 36, 34), Color3.fromRGB(245, 196, 81))
-	-- Return portal.
-	local returnPart = Build.cyl(folder, CFrame.new(c + Vector3.new(0, 6, 96)), 10, 14, Color3.fromRGB(56, 239, 210), Enum.Material.ForceField)
-	returnPart.Transparency = 0.2
+
+	-- The Champion's Waygate: an arch of stone and gold around a swirling
+	-- portal that carries you back to your own compound.
+	local gate = c + Vector3.new(0, 0, 118)
+	for side = -1, 1, 2 do
+		Build.box(folder, CFrame.new(gate + Vector3.new(side * 8, 11, 0)), Vector3.new(4, 22, 4), Color3.fromRGB(206, 198, 180), Enum.Material.Marble)
+		Build.glow(folder, CFrame.new(gate + Vector3.new(side * 8, 22, 0)), Vector3.new(2, 2, 2), Color3.fromRGB(245, 196, 81))
+	end
+	Build.box(folder, CFrame.new(gate + Vector3.new(0, 23, 0)), Vector3.new(20, 3, 4), Color3.fromRGB(196, 176, 140), Enum.Material.Marble)
+	Build.sign(folder, CFrame.new(gate + Vector3.new(0, 26.5, 0)), Vector2.new(16, 2.4), "YOUR COMPOUND", Color3.fromRGB(42, 36, 34), Color3.fromRGB(245, 196, 81))
+	local returnPart = Build.cyl(folder, CFrame.new(gate + Vector3.new(0, 10, 0)), 18, 12, Color3.fromRGB(56, 239, 210), Enum.Material.ForceField)
+	returnPart.Transparency = 0.25
 	returnPart.CanCollide = false
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Return to Kingdom"
-	prompt.ObjectText = "Waygate"
+	prompt.ObjectText = "Champion's Waygate"
 	prompt.HoldDuration = 0.4
-	prompt.MaxActivationDistance = 14
+	prompt.MaxActivationDistance = 16
 	prompt.Parent = returnPart
 	prompt.Triggered:Connect(function(player)
 		Arena.leave(player)
@@ -489,8 +548,13 @@ function Arena.leave(player: Player)
 	end
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	-- Leaving the Colosseum returns you to your own compound when you hold
+	-- one; otherwise you land back at the hub gate.
+	local profile = Runtime.profile(player.UserId)
+	local plotId = profile and profile.kingdom and profile.kingdom.plotId
+	local pen = plotId and Kingdoms.penPosition(plotId)
 	if root then
-		root.CFrame = CFrame.new(Config.ARENA_RETURN)
+		root.CFrame = CFrame.new(pen or Config.ARENA_RETURN)
 	end
 	Net.send(player, Net.EV.BATTLE_END, { left = true })
 end

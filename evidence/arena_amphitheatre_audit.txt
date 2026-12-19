@@ -1,0 +1,5 @@
+== ARENA == parts=343 prompts=1 waygate=true action=Return to Kingdom
+capture: saved evidence/arena_amphitheatre.jpg - Captured the Client view.
+== INJECT == arena diag injected
+== ARENA DIAG == [ARENA-DIAG] pen= true landedDistToPen= 0
+== CONSOLE == errors=0
