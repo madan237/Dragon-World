@@ -191,16 +191,21 @@ Config.ICONS = {
 	water = "rbxassetid://109541670172969",
 }
 
--- Original SFX (assets/audio). Filled with asset ids once uploaded; an empty
--- id means that effect is silently skipped.
+-- Sound effects. Roblox client-bundled rbxasset:// sounds are used so the
+-- game has real audio with zero uploads or approvals; the original WAVs in
+-- assets/audio stay as source deliverables for when audio uploads are open.
+-- An empty id is a silent no-op.
 Config.SOUNDS = {
-	click = "",
-	open = "",
-	close = "",
-	coin = "",
-	reward = "",
-	hatch = "",
-	wobble = "",
+	click = "rbxasset://sounds/clickfast.wav",
+	open = "rbxasset://sounds/switch3.wav",
+	close = "rbxasset://sounds/swoosh.wav",
+	coin = "rbxasset://sounds/electronicpingshort.wav",
+	reward = "rbxasset://sounds/electronicpingshort.wav",
+	hatch = "rbxasset://sounds/victory.wav",
+	wobble = "rbxasset://sounds/action_jump_land.mp3",
+	power = "rbxasset://sounds/unsheath.wav",
+	roar = "rbxasset://sounds/bass.wav",
+	shatter = "rbxasset://sounds/impact_explosion_03.mp3",
 }
 
 -- Client VFX timings --------------------------------------------------------

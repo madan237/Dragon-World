@@ -58,7 +58,11 @@ src/
   height function; water/lava use voxel channels. Hub terrain is a designed
   plateau with a plaza, roads and flattened kingdom terraces.
 - Each region gets original props (trees, rocks, crystals, flowers, ruins),
-  a unique landmark, a visually marked safe line, and four nests.
+  a unique landmark, and four nests. The old safe line is gone: a stolen egg
+  stays in the carrier's hands through hub and wilderness until it is placed
+  in the owner's own fenced kingdom egg pen.
+- A 172-stud-tall perimeter wall (x ±412…±448, z −1362…+30,778) seals the
+  hub and all 15 regions so the outside is never visible and cannot be left.
 - Atmosphere (Atmosphere/Bloom/SunRays/ColorCorrection) shifts per region.
 
 ## Server authority

@@ -1,0 +1,12 @@
+# Live client sound audit (SoundService.DK_Sfx after Sfx.preload)
+10 sounds
+click -> rbxasset://sounds/clickfast.wav loaded=true len=0.29
+close -> rbxasset://sounds/swoosh.wav loaded=true len=0.43
+coin -> rbxasset://sounds/electronicpingshort.wav loaded=true len=0.72
+hatch -> rbxasset://sounds/victory.wav loaded=true len=1.31
+open -> rbxasset://sounds/switch3.wav loaded=true len=0.37
+power -> rbxasset://sounds/unsheath.wav loaded=true len=0.73
+reward -> rbxasset://sounds/electronicpingshort.wav loaded=true len=0.72
+roar -> rbxasset://sounds/bass.wav loaded=true len=1.01
+shatter -> rbxasset://sounds/impact_explosion_03.mp3 loaded=true len=2.59
+wobble -> rbxasset://sounds/action_jump_land.mp3 loaded=true len=0.26

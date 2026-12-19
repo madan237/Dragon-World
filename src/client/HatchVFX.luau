@@ -345,7 +345,7 @@ function HatchVFX.play(position: Vector3, speciesId: string)
 			run.shatterDone = true
 			egg:Destroy()
 			if run.sphere and run.sphere.Parent then run.sphere:Destroy() end
-			Sfx.play("reward", 0.6)
+			Sfx.play("shatter", 0.6)
 
 			local pos = run.baseCFrame.Position
 			-- Anime-style shatter: elemental pillar, crossing slashes, core

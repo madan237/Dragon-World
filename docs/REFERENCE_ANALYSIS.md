@@ -68,6 +68,27 @@ Still to do in later passes: landmark-scale set pieces per wilderness region,
 dragon name plates, richer market stalls, floating reward numbers, and a
 colourful device-emulated phone screenshot once a larger viewport is available.
 
+### Follow-up passes (19 Dec 2026)
+
+- **Egg pen flow** — the safe line was removed. Carried eggs stay visible in
+  the thief's hands through hub and wilderness; placement (`REQ.PLACE_EGG`,
+  pen prompt, HUD `PLACE`) is server-validated against the owner's pen bounds
+  (`Config.EGG_PEN`), and hatching requires the egg to be placed and the
+  player inside that pen. Placed eggs sit in straw nests with a Hatch prompt.
+- **Perimeter wall** — a massive crenellated wall (58 towers per side plus
+  corner towers) encloses the whole map so players see only the world and
+  cannot leave.
+- **Kingdoms** — enriched keep (warm stone, battlements, tiled roofs, framed
+  windows, gold gate, banners, treasury), longer two-row dragon display avenue
+  (caps 4 / 8 / 12 / 16 / 24 / 32), relocated habitats, continuous clipped
+  boundary hedges with plot-coloured blossoms, lanterns and flower tufts.
+- **HUD** — balanced lighting, spawn boards below the HUD rail, and a responsive
+  layout verified across 12 viewport/state combinations with zero overlaps and
+  all touch targets ≥44 px (`evidence/mobile_layout_audit.txt`).
+- **Audio** — real in-game SFX now use Roblox client-bundled `rbxasset://`
+  sounds (zero uploads); the original WAVs in `assets/audio` remain ready for
+  an uploaded bank once audio uploads are available.
+
 ## 5. How xQc used agents and models (Dec 8–14, 2026) — facts and method
 
 Sources: Dexerto, 11 Dec 2026 ("xQc is building a Roblox game with Claude and

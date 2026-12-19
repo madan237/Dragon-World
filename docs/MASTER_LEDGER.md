@@ -97,7 +97,7 @@ Legend of evidence
 | 8.3 | Random rocks, varied (not identical) trees | DONE | Per-instance RNG variation |
 | 8.4 | No straight rivers / empty plots / cloned dragon piles | DONE | Crooked path noise; furnished plots; per-species rigs |
 | 8.5 | No old jungle spawn or presentation-style UI | DONE | New hub and HUD |
-| 8.6 | Original Blender art (dragons/eggs/props/architecture/thumbnail) | PARTIAL | assets/blender sources + GLB exports; GLB kits imported into the place as MeshParts, 35 icons in the HUD, thumbnail rendered+uploaded. Original WAV audio still unuploaded (needs an approved upload directory) |
+| 8.6 | Original Blender art (dragons/eggs/props/architecture/thumbnail) | PARTIAL | assets/blender sources + GLB exports; 35 original icons and thumbnail uploaded to Roblox and used; original WAV audio remains in assets/audio as source. Live SFX now resolved with 10 Roblox client-bundled `rbxasset://` sounds loaded in Studio (evidence/sfx_audit.txt). GLB exports remain source deliverables; in-game dragons/props render from original procedural geometry |
 | 8.7 | Strong icons/typography/reward feedback | DONE | 35 original icons uploaded to Roblox and wired into the HUD (pills, quick rail, stats, sprint); rarity colors and reward popups. evidence/play_hud_icons.jpg |
 
 ## 9. Mobile-first UI
@@ -154,6 +154,7 @@ Omitted numbering rows are intentionally skipped.
 | 11.23 | Client→server request path | DONE | Fixed pre-existing bug: Net.request used FireClient from the client, so every HUD button request (steal, hatch, sprint, buy, claim) threw "FireClient can only be called from the server". Net.request is now direction-aware (FireServer on client); console clean, acceptance 16/17 PASS (multiplayer stage needs 2 clients) |
 | 11.24 | Egg pen flow + boundary wall + longer dragon avenue + HUD/visual overhaul | DONE | Carry-to-pen placement (`REQ.PLACE_EGG`, `EGG_PEN` prompt, `Kingdoms.penHook`), physical pen with 8 nests, hatch requires placed + in own pen (hatch_pulse at pen nest); perimeter wall; habitats relocated to `u=88 z {-110,-78,-46,64,96}`, display avenue lengthened, planters/ruins moved off them; enriched castle (roof/battlements/windows/banners/treasury), flower tufts, lanterns; lighting tuned (exposure −0.12, bloom 0.45/1.35, saturation 0.22, contrast 0.16); spawn boards repositioned below HUD; HUD 58px pills + 3×2 rail + PLACE/HATCH states. Verification: `./scripts/check.sh` 0 errors; Studio acceptance 16/17 PASS (single-client; multiplayer needs 2 clients); evidence v5_spawn.jpg, v5_castle_front.jpg, v5_plot_iso.jpg, v5_pen.jpg, v3_wall_inside.jpg |
 | 11.25 | Continuation tuning round (HUD collisions, plot hedges) | DONE | HUD layout now also recomputes on Divine banner visibility and root resize; compact (h<340) keeps the onboarding hint visible in the centre band, drops it under the Divine banner, and stacks max 1 toast (2 on normal); hint/toast/rail/action/cargo/stats verified non-overlapping across the 12 audited viewport/state combinations (evidence/mobile_layout_audit.txt); plot boundary hedges rebuilt from non-uniform Ball parts (which render as spheres) into continuous clipped hedges — box body + bright scalloped tops + plot-coloured neon blossoms; evidence v6_plot_iso.jpg, v6_hedge.jpg |
+| 11.26 | Live SFX wired and verified | DONE | `Config.SOUNDS` now maps 10 effects (click, open, close, coin, reward, hatch, wobble, power, roar, shatter) to Roblox client-bundled `rbxasset://sounds/...` assets — zero uploads, zero spend; `Effects.luau` uses power/roar/shatter instead of generic reward/click; live Studio client audit of `SoundService.DK_Sfx` after `Sfx.preload()` reports 10/10 `IsLoaded=true` with measured durations (evidence/sfx_audit.txt). Acceptance re-run after sync: 16/17 stages PASS (single-client; only `multiplayer` needs 2 clients) (evidence/acceptance_latest.txt) |
 
 ## 12. Final delivery
 | # | Deliverable | Status | Location |
@@ -181,10 +182,12 @@ Omitted numbering rows are intentionally skipped.
    test mode (started from the Studio UI; the MCP play tool only launches a
    single client). Both multiplayer stages now pass there - see
    evidence/acceptance_2p.txt.
-2. **Asset uploads**: UI icons were uploaded through Studio `upload_image`
-   and are used in the HUD. GLB models and WAV audio still have no verified
-   upload path, so dragons render from procedural geometry and those assets
-   remain source deliverables.
+2. **Asset uploads**: UI icons and the thumbnail were uploaded through Studio
+   (35 icons used in the HUD). GLB model exports still have no verified upload
+   path and remain source deliverables while dragons/props render from
+   original procedural geometry; live SFX use 10 Roblox client-bundled
+   `rbxasset://` sounds (verified loaded, `evidence/sfx_audit.txt`), with the
+   original WAVs kept in `assets/audio` as source.
 3. **Robux product**: none can exist until an experience is published; the
    treadmill speed-up remains plumbing only.
 4. **DataStore persistence** in Studio playtests depends on place API access.

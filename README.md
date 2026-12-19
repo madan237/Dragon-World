@@ -34,6 +34,13 @@ steal/pursuit, power casting, dragon display and Colosseum battles compose it
 shake and elemental dragon auras). World FX are distance-culled so mobile clients
 skip effects far from the camera.
 
+## Sound
+
+Sound effects come from `src/client/Sfx.luau` using Roblox client-bundled
+`rbxasset://` sounds (10 effects: UI click/open/close, coin/reward, hatch,
+wobble, power, roar, shatter) so audio works with zero uploads; the original
+WAVs in `assets/audio` are source deliverables for a future uploaded bank.
+
 ## Build from source
 
 Requires [Rojo](https://rojo.space) and [Wally](https://github.com/UpliftGames/wally):

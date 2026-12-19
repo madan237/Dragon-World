@@ -28,7 +28,7 @@ local function onFx(payload: any)
 		local localUse = payload.userId == localPlayer.UserId
 		if not localUse and not Vfx.near(pos, CULL) then return end
 		Vfx.power(payload.powerId, pos, { isLocal = localUse })
-		Sfx.play("reward", localUse and 0.5 or 0.2)
+		Sfx.play("power", localUse and 0.5 or 0.2)
 	elseif fx == "arena_clash" then
 		Vfx.arenaClash(payload)
 	elseif fx == "battle_power" then
@@ -41,7 +41,7 @@ local function onFx(payload: any)
 		return
 	elseif fx == "guardian_roar" then
 		Vfx.roar(pos)
-		Sfx.play("click", 0.25)
+		Sfx.play("roar", 0.3)
 	elseif fx == "egg_drop" then
 		if payload.reason == "caught" then
 			Vfx.clawImpact(pos)

@@ -1,7 +1,8 @@
 --!strict
--- Original sound effects (assets/audio). Every entry is optional: if an
--- asset id has not been uploaded yet, play() is a silent no-op, so the game
--- behaves identically with or without audio.
+-- Sound effects (Config.SOUNDS). Entries are optional: an empty id is a
+-- silent no-op, so the game behaves identically with or without audio.
+-- Current ids point at Roblox client-bundled rbxasset:// sounds (no upload
+-- needed); assets/audio holds the original WAVs for a future uploaded bank.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")

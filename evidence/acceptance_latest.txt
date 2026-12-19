@@ -1,0 +1,21 @@
+[Profiles] ProfileStore in mock mode (NoAccess): saves are in-memory only
+[DragonKingdom] world online: Dragon Kingdom v1.0.0
+[DragonKingdom] client ready (touch=false) with 0 rigs
+[ACCEPT] nest-exists            PASS  n1_1 family=mossmaw
+[ACCEPT] steal                  PASS  guardian=wake
+[ACCEPT] guardian-wakes         PASS  state=wake
+[ACCEPT] guardian-pursues       PASS  state=pursue
+[ACCEPT] capture-drops-egg      PASS  catches=1 guardian=sleep
+[ACCEPT] pickup-dropped         PASS  guardianTarget=true
+[ACCEPT] carry-past-old-line    PASS  carried=true eggs=0
+[ACCEPT] kingdom-claim          PASS  tier=1
+[ACCEPT] place-in-pen           PASS  outsideRejected=true placed=true egg=mossmaw_1
+[ACCEPT] hatch-at-pen           PASS  dragons=1 collection=1
+[ACCEPT] kingdom-upgrade        PASS  tier=2
+[ACCEPT] treadmill              PASS  points 0.0 -> 24.0 level=0
+[ACCEPT] income                 PASS  57400 -> 57400
+[ACCEPT] divine-realm           PASS  entered=true carried=true secured=true rejoinBlocked=true
+[ACCEPT] colosseum              PASS  round=3 reward=72
+[ACCEPT] sell-dragon            PASS  coins=57531
+[ACCEPT] multiplayer            FAIL  only 1 client(s) in this playtest
+[ACCEPT] done                   PASS  all stages executed
