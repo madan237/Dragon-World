@@ -1,2 +1,15 @@
-viewport=750x381 touch=true
-visible buttons=7 under44=0 outOfBounds=0
+# HUD responsive layout audit — Roblox Studio live client, worst-case HUD state
+# (cargo pill + action button + hint + optionally Divine banner + max toast stack visible)
+# overlaps = intersecting visible UI rects (checked against max 2-toast / 1-toast stacks)
+default 750x381: overlaps={} buttons=8 under44=0 oob=0 | topBar[10,8 730x58] rail[12,74 192x120] stats[257,237 236x74] cargo[185,199 380x38] sprint[606,211 132x44] action[606,155 132x52] hint[216,70 518x24] toasts[210,127 330x72]
+default+div 750x381: overlaps={} buttons=8 under44=0 oob=0 | topBar[10,8 730x58] rail[12,74 192x120] stats[257,237 236x74] cargo[185,199 380x38] sprint[606,211 132x44] action[606,155 132x52] divine[225,68 300x30] hint[216,102 368x22] toasts[210,127 330x72]
+compact 750x320: overlaps={} buttons=8 under44=0 oob=0 | topBar[10,8 730x58] rail[12,70 186x116] stats[12,240 236x74] cargo[185,196 380x38] sprint[606,268 132x44] action[606,212 132x52] hint[214,68 518x22] toasts[210,158 330x34]
+compact+div 750x320: overlaps={} buttons=8 under44=0 oob=0 | topBar[10,8 730x58] rail[12,70 186x116] stats[12,240 236x74] cargo[185,196 380x38] sprint[606,268 132x44] action[606,212 132x52] divine[315,68 260x30] hint[214,102 518x22] toasts[210,158 330x34]
+tiny 568x320: overlaps={} buttons=8 under44=0 oob=0 | topBar[10,8 548x58] rail[12,70 186x116] stats[12,240 236x74] cargo[160,196 248x38] sprint[424,268 132x44] action[424,212 132x52] hint[214,68 336x22] toasts[204,158 160x34]
+tiny+div 568x320: overlaps={} buttons=8 under44=0 oob=0 | topBar[10,8 548x58] rail[12,70 186x116] stats[12,240 236x74] cargo[160,196 248x38] sprint[424,268 132x44] action[424,212 132x52] divine[224,68 260x30] hint[214,102 336x22] toasts[204,158 160x34]
+narrow 420x740: overlaps={} buttons=8 under44=0 oob=0 | topBar[10,8 400x124] rail[12,166 128x184] stats[92,596 236x74] cargo[20,552 380x38] sprint[276,500 132x44] action[276,440 132x52] hint[16,136 388x24] toasts[16,390 388x34]
+narrow+div 420x740: overlaps={} buttons=8 under44=0 oob=0 | topBar[10,8 400x124] rail[12,206 128x184] stats[92,596 236x74] cargo[20,552 380x38] sprint[276,500 132x44] action[276,440 132x52] divine[16,136 388x34] hint[16,176 388x24] toasts[16,390 388x34]
+small 640x330: overlaps={} buttons=8 under44=0 oob=0 | topBar[10,8 620x58] rail[12,70 186x116] stats[12,250 236x74] cargo[160,206 320x38] sprint[496,278 132x44] action[496,222 132x52] hint[214,68 408x22] toasts[210,168 220x34]
+small+div 640x330: overlaps={} buttons=8 under44=0 oob=0 | topBar[10,8 620x58] rail[12,70 186x116] stats[12,250 236x74] cargo[160,206 320x38] sprint[496,278 132x44] action[496,222 132x52] divine[260,68 260x30] hint[214,102 408x22] toasts[210,168 220x34]
+tablet 1024x768: overlaps={} buttons=8 under44=0 oob=0 | topBar[10,8 1004x58] rail[12,74 192x120] stats[394,624 236x74] cargo[322,586 380x38] sprint[880,598 132x44] action[880,542 132x52] hint[216,70 792x24] toasts[302,514 420x72]
+tablet+div 1024x768: overlaps={} buttons=8 under44=0 oob=0 | topBar[10,8 1004x58] rail[12,74 192x120] stats[394,624 236x74] cargo[322,586 380x38] sprint[880,598 132x44] action[880,542 132x52] divine[362,68 300x30] hint[216,102 642x22] toasts[302,514 420x72]

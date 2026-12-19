@@ -675,11 +675,21 @@ local function buildPlotBase(root: Instance, plot: any, index: number)
 		box(f, CFrame.new(stepX - towardRoad * i * 2.6, GROUND + 0.2 + i * 0.28, center.Z), Vector3.new(3, 0.6 + i * 0.28, 44), STONE_WARM, Enum.Material.Limestone)
 	end
 	box(f, CFrame.new(center.X + towardRoad * 70, GROUND + 0.35, center.Z), Vector3.new(96, 0.7, 14), STONE_WARM, Enum.Material.Cobblestone)
-	-- Boundary hedges and low walls.
+	-- Boundary hedges: continuous scalloped clipped hedges (a dark body with
+	-- bright rounded tops and plot-coloured blossoms), so the lawn edges read
+	-- as kept garden. Built from boxes plus uniform-diameter spheres because
+	-- non-uniform Ball parts render as a sphere rather than an ellipsoid.
 	for _, dz in { -124, 124 } do
 		for i = -4, 4 do
-			local x = center.X + i * 24
-			Build.ball(f, CFrame.new(x, GROUND + 2.4, center.Z + dz), Vector3.new(16, 6, 8), LEAF_DARK, Enum.Material.LeafyGrass)
+			local x = center.X + i * 22
+			local hz = center.Z + dz
+			box(f, CFrame.new(x, GROUND + 2.1, hz), Vector3.new(22, 4.2, 8.4), LEAF_DARK, Enum.Material.LeafyGrass)
+			Build.ball(f, CFrame.new(x, GROUND + 4.1, hz), Vector3.new(7.8, 7.8, 7.8), LEAF, Enum.Material.LeafyGrass)
+			local bloom = ((i % 2 == 0) and plot.a or plot.b)
+			local inward = dz < 0 and 3.4 or -3.4
+			for k = -1, 1 do
+				Build.ball(f, CFrame.new(x + k * 5.2, GROUND + 6.5 + (k == 0 and 0.8 or 0), hz + inward), Vector3.new(1.5, 1.5, 1.5), bloom, Enum.Material.Neon)
+			end
 		end
 	end
 	railing(f, center + Vector3.new(towardRoad * 118, 2.4, -126), center + Vector3.new(towardRoad * 118, 2.4, 126), STONE_WARM)

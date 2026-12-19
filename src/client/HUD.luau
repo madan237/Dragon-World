@@ -83,6 +83,7 @@ local sprintButton: TextButton
 local actionButton: TextButton
 local actionButtonLabel: TextLabel
 local guardianVignette: Frame
+local compactUi = false
 
 local TOAST_COLORS = { good = GREEN, bad = RED, info = TEAL }
 local toastSeq = 0
@@ -583,6 +584,9 @@ function HUD.build()
 		-- Short landscape windows (small Studio viewports, split-screen) use a
 		-- compact arrangement so the rail, stats and action buttons never overlap.
 		local compact = (not narrow) and h < 340
+		-- On very short or portrait layouts only one toast is shown at once so
+		-- the feed stays inside its clear band.
+		compactUi = compact or narrow
 		local topH = narrow and (PILL_H * 2 + 8) or PILL_H
 		topBar.Size = UDim2.new(1, -20, 0, topH)
 		topGrid.CellSize = narrow and UDim2.new(0.5, -4, 0, PILL_H) or UDim2.new(0.25, -6, 0, PILL_H)
@@ -597,52 +601,68 @@ function HUD.build()
 			rail.Size = UDim2.fromOffset(128, 184)
 			divineBanner.Position = UDim2.new(0.5, 0, 0, topBottom + 4)
 			divineBanner.Size = UDim2.new(1, -32, 0, 34)
+			hintLabel.Visible = true
 			hintLabel.Position = UDim2.fromOffset(16, topBottom + (divine and 44 or 4))
 			rail.Position = UDim2.fromOffset(12, topBottom + (divine and 74 or 34))
-			sprintButton.Position = UDim2.new(1, -144, 1, -186)
-			actionButton.Position = UDim2.new(1, -144, 1, -244)
+			-- Portrait fallback: stack cargo, sprint and action above the
+			-- bottom-centre stats card (and above each other) so nothing
+			-- overlaps on a narrow screen.
+			sprintButton.Position = UDim2.new(1, -144, 1, -240)
+			actionButton.Position = UDim2.new(1, -144, 1, -300)
 			stats.Position = UDim2.new(0.5, 0, 1, -70)
 			stats.AnchorPoint = Vector2.new(0.5, 1)
+			toastFrame.Position = UDim2.new(0.5, 0, 1, -316)
+			toastFrame.Size = UDim2.new(1, -32, 0, 40)
+			cargoFrame.Size = UDim2.new(0, math.clamp(w - 24, 180, 380), 0, 38)
+			cargoFrame.Position = UDim2.new(0.5, 0, 1, -188)
 		elseif compact then
 			railGrid.CellSize = UDim2.fromOffset(60, 56)
 			railGrid.FillDirectionMaxCells = 3
 			rail.Size = UDim2.fromOffset(186, 116)
 			divineBanner.Position = UDim2.new(0.5, 70, 0, topBottom + 2)
 			divineBanner.Size = UDim2.fromOffset(260, 30)
-			hintLabel.Position = UDim2.fromOffset(214, topBottom + 2)
-			hintLabel.Size = UDim2.new(1, -372, 0, 22)
-			hintLabel.Visible = false
+			-- Compact screens still show the onboarding hint: it sits in the
+			-- clear centre band between the rail and the action buttons, and
+			-- drops below the Divine banner while that banner is up.
+			hintLabel.Visible = true
+			hintLabel.Position = UDim2.fromOffset(214, topBottom + (divine and 36 or 2))
+			hintLabel.Size = UDim2.new(1, -232, 0, 22)
 			rail.Position = UDim2.fromOffset(12, topBottom + 4)
 			sprintButton.Position = UDim2.new(1, -144, 1, -52)
 			actionButton.Position = UDim2.new(1, -144, 1, -108)
 			stats.Position = UDim2.new(0, 12, 1, -6)
 			stats.AnchorPoint = Vector2.new(0, 1)
+			toastFrame.Position = UDim2.new(0.5, 0, 1, -128)
+			toastFrame.Size = UDim2.new(1, -32, 0, 40)
+			-- Keep the cargo pill clear of the right-hand action column.
+			cargoFrame.Size = UDim2.new(0, math.clamp(w - 320, 220, 380), 0, 38)
+			cargoFrame.Position = UDim2.new(0.5, 0, 1, -124)
 		else
 			railGrid.CellSize = UDim2.fromOffset(62, 58)
 			railGrid.FillDirectionMaxCells = 3
 			rail.Size = UDim2.fromOffset(192, 120)
-			divineBanner.Position = UDim2.new(0.5, 0, 0, topBottom + 4)
-			divineBanner.Size = UDim2.fromOffset(300, 34)
+			divineBanner.Position = UDim2.new(0.5, 0, 0, topBottom + 2)
+			divineBanner.Size = UDim2.fromOffset(300, 30)
 			-- Keep the hint clear of the left rail and, while the Divine banner
 			-- is up, below it and short of the right-hand action button.
 			hintLabel.Visible = true
-			hintLabel.Position = UDim2.fromOffset(216, topBottom + 4 + (divine and 38 or 0))
-			hintLabel.Size = divine and UDim2.new(1, -382, 0, 24) or UDim2.new(1, -232, 0, 24)
+			hintLabel.Position = UDim2.fromOffset(216, topBottom + (divine and 36 or 4))
+			hintLabel.Size = divine and UDim2.new(1, -382, 0, 22) or UDim2.new(1, -232, 0, 24)
 			rail.Position = UDim2.fromOffset(12, topBottom + 8)
 			sprintButton.Position = UDim2.new(1, -144, 1, -170)
 			actionButton.Position = UDim2.new(1, -144, 1, -226)
 			stats.Position = UDim2.new(0.5, 0, 1, -70)
 			stats.AnchorPoint = Vector2.new(0.5, 1)
+			toastFrame.Position = UDim2.new(0.5, 0, 1, -182)
+			toastFrame.Size = UDim2.new(1, -32, 0, 80)
+			cargoFrame.Size = UDim2.new(0, math.clamp(w - 24, 180, 380), 0, 38)
+			cargoFrame.Position = UDim2.new(0.5, 0, 1, -182)
 		end
 		panelCard.Size = narrow and UDim2.new(0.94, 0, 0.9, 0) or UDim2.new(0.92, 0, 0.88, 0)
-		-- Toast / cargo / stats stack upward from the bottom edge, clear of
-		-- the rail on the left and the action buttons on the right.
-		toastFrame.Position = UDim2.new(0.5, 0, 1, compact and -110 or -182)
-		toastFrame.Size = UDim2.new(1, -32, 0, compact and 72 or 120)
-		cargoFrame.Position = UDim2.new(0.5, 0, 1, compact and -104 or -140)
 	end
 	HUD.layout = layout
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 	layout()
 
 	HUD.refreshAll()
@@ -967,10 +987,13 @@ function HUD.toast(message: string, kind: string?)
 		if s.X > 0 and s.Y > 0 then w, h = s.X, s.Y end
 	end
 	-- Landscape: keep toasts in the clear centre column between the left rail
-	-- and the right-hand action buttons.
-	local holderW = (w > h) and math.clamp(w - 420, 180, 420) or math.clamp(w - 32, 180, 420)
-	-- Keep the feed short: at most three toasts, oldest first out, so a burst of
-	-- events cannot grow the stack up over the rail on short landscape screens.
+	-- and the right-hand action buttons. The minimum width keeps that column
+	-- clear of the rail even on a 568-wide split view.
+	local holderW = (w > h) and math.clamp(w - 420, 160, 420) or math.clamp(w - 32, 160, 420)
+	-- Keep the feed short: at most two toasts on normal screens and one on very
+	-- short ones, oldest first out, so a burst of events cannot grow the stack
+	-- up over the hint or the rail.
+	local maxToasts = compactUi and 1 or 2
 	local shown = 0
 	local oldest: GuiObject? = nil
 	for _, child in toastFrame:GetChildren() do
@@ -979,7 +1002,7 @@ function HUD.toast(message: string, kind: string?)
 			if not oldest or child.LayoutOrder < oldest.LayoutOrder then oldest = child end
 		end
 	end
-	if shown >= 3 and oldest then oldest:Destroy() end
+	if shown >= maxToasts and oldest then oldest:Destroy() end
 	toastSeq += 1
 	local holder = new("Frame", { Size = UDim2.fromOffset(holderW, 34), BackgroundColor3 = CARD, BackgroundTransparency = 0.15, LayoutOrder = toastSeq }, toastFrame)
 	corner(17, holder)
