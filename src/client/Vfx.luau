@@ -915,6 +915,8 @@ function Vfx.power(powerId: string, position: Vector3, opts: { isLocal: boolean?
 		Vfx.burst(top, violet, { count = 40, speedMin = 8, speedMax = 26, size = 1.3 })
 		Vfx.coreFlash(top, pink, 6, 0.32)
 		Vfx.lightning(position, violet, { dist = 5 })
+		-- Warping space itself: the brief tear is the signature of this power.
+		Vfx.realityTear(position, violet)
 		if isLocal then Vfx.speedLines(violet, 0.5) end
 	else
 		Vfx.slash(top, dir, color, { radius = 9.5, width = 3.4, span = math.rad(150), sweep = 1.6 })
@@ -932,6 +934,36 @@ function Vfx.power(powerId: string, position: Vector3, opts: { isLocal: boolean?
 end
 
 -- Colosseum -------------------------------------------------------------------
+
+-- Reality tear: the glitch reference (docs/VFX_REFERENCES.md #1) cut down to
+-- its essence - a handful of angular neon slabs that flicker in and jump
+-- sideways around the subject, then a white snap-back flash. Deliberately
+-- few parts: this is punctuation, not a screen full of noise.
+function Vfx.realityTear(position: Vector3, color: Color3)
+	local center = position + Vector3.new(0, 5, 0)
+	for i = 1, 8 do
+		local w = 1.5 + math.random() * 5
+		local h = 0.18 + math.random() * 0.35
+		local off = Vector3.new((math.random() - 0.5) * 12, (math.random() - 0.5) * 12, (math.random() - 0.5) * 12)
+		local cf = CFrame.new(center + off) * CFrame.Angles(math.random() * 3, math.random() * 3, math.random() * 3)
+		local slab = makePart(Workspace, Vector3.new(w, h, 0.18), cf, i % 3 == 0 and WHITE or color, Enum.Material.Neon)
+		slab.Transparency = math.random() * 0.3
+		slab.CanCollide = false
+		slab.CanQuery = false
+		local life = 0.08 + math.random() * 0.18
+		Debris:AddItem(slab, life + 0.35)
+		task.delay(life, function()
+			if not slab.Parent then return end
+			-- Jump sideways, then vanish: the classic displaced-frame read.
+			slab.CFrame += Vector3.new((math.random() - 0.5) * 6, 0, (math.random() - 0.5) * 2)
+			TweenService:Create(slab, TweenInfo.new(0.12), { Transparency = 1 }):Play()
+		end)
+	end
+	task.delay(0.22, function()
+		Vfx.coreFlash(center, WHITE, 7, 0.22)
+		Vfx.ring(position + Vector3.new(0, 1, 0), color, 7, { duration = 0.6, grow = 4 })
+	end)
+end
 
 function Vfx.arenaClash(p: any)
 	local impact = p.position

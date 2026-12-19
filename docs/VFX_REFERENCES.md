@@ -76,7 +76,10 @@ sparkles per element, plus a fan of smaller shards around the main impact.
 2. ~~A `Vfx.fan` helper: the main effect plus N smaller copies fanned around it.~~
    **Built** – `Vfx.fan` fans smaller bursts around the epicentre, used by
    every power cast and the arena finish.
-3. A confined glitch layer (masked neon strips + flash) for Divine moments.
+3. ~~A confined glitch layer (masked neon strips + flash) for Divine moments.~~
+   **Built** – `Vfx.realityTear`: eight angular neon slabs flicker and jump
+   sideways, then snap back with a white flash and a ring; fired by the
+   Cosmos warp power.
 4. Keep every effect previewed on a target rig and captured to `evidence/`.
 
 Evidence: `evidence/vfx_juice_audit.txt` (live counts: frost = 1 snow emitter +

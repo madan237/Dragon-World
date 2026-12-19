@@ -1,0 +1,4 @@
+player at 1.53,16.8,-76.65
+== COSMOS WARP == tearSlabs=12 neonParts 1360 -> 1398
+capture: saved evidence/vfx_reality_tear.jpg - Captured the Client view.
+== CONSOLE == errors=0

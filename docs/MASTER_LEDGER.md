@@ -166,6 +166,8 @@ Omitted numbering rows are intentionally skipped.
 | 11.35 | VFX juice ladder from the reference clips | DONE | `docs/VFX_REFERENCES.md` analyses the three clips (AE glitch stack Mask→HyperGlitch→FlashGlow→Film Emulator; pixelfx's category/recolour/target-preview/draft-render-look-refine workflow; the ice-spike tutorial's silhouette→fan→climax→ambience ladder). New in `src/client/Vfx.luau`: `Vfx.fan` (smaller bursts fanned around the impact) and `Vfx.ambience` (snow / ember / arcane / wind / motes / dust), called by every `Vfx.power` cast with the style chosen by element, plus `Vfx.arenaFinish`. Live: frost cast = 1 snow emitter + 6 spark emitters + 8 anchors; ember cast = 5 rising emitters; 0 console errors. Evidence: evidence/vfx_juice_audit.txt, evidence/vfx_juice_frost.jpg |
 | 11.36 | Lint cleanup to zero warnings | DONE | Removed unused services/requires/params/dead helpers and simplified UDim2 constructors across 20 files until `selene` reports **0 errors, 0 warnings, 0 parse errors** for the whole of `src/` (was 71 warnings). Re-ran the full acceptance after the cleanup: 19/20 PASS (only `multiplayer`, which needs a second client), HUD run elements all present, 0 console errors. |
 
+| 11.37 | Reality-tear glitch layer | DONE | `Vfx.realityTear` in `src/client/Vfx.luau`: eight angular neon slabs flicker around the subject and jump sideways before vanishing, then a white core flash and ring snap reality back - the glitch reference reduced to its essence and kept cheap (no full-screen noise). Fired by the Cosmos warp power. Live: 12 thin neon tear parts created on cast, 0 console errors. Evidence: evidence/vfx_reality_tear_audit.txt, evidence/vfx_reality_tear.jpg |
+
 
 ## 12. Final delivery
 | # | Deliverable | Status | Location |
