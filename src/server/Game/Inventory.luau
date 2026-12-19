@@ -7,7 +7,6 @@ local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local Eggs = require(Shared.Eggs)
 local Species = require(Shared.Species)
-local Sizes = require(Shared.Sizes)
 local Upgrades = require(Shared.Upgrades)
 local Util = require(Shared.Util)
 local Net = require(Shared.Net)

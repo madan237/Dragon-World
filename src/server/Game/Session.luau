@@ -5,13 +5,11 @@
 local Players = game:GetService("Players")
 local MarketplaceService = game:GetService("MarketplaceService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Util = require(Shared.Util)
-local Eggs = require(Shared.Eggs)
 local Powers = require(Shared.Powers)
 local Profiles = require(script.Parent.Parent.Data.Profiles)
 local Runtime = require(script.Parent.Runtime)

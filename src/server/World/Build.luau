@@ -219,7 +219,7 @@ function Build.palm(parent: Instance, pos: Vector3, region: any, rng: () -> numb
 		local c = colors[(i % #colors) + 1]
 		Build.ball(parent, CFrame.new(top + v3(math.cos(a) * len * 0.45, -0.3, math.sin(a) * len * 0.45)) * CFrame.Angles(0, -a, math.rad(-18)), v3(len, 0.4 * scale, 1.8 * scale), c, Enum.Material.LeafyGrass)
 	end
-	for i = 1, 3 do
+	for _ = 1, 3 do
 		local a = rng() * math.pi * 2
 		Build.ball(parent, CFrame.new(top + v3(math.cos(a) * 1.2, -0.5, math.sin(a) * 1.2)), v3(1.1, 1.1, 1.1) * scale, Color3.fromRGB(120, 82, 44), Enum.Material.Wood)
 	end
@@ -242,7 +242,7 @@ function Build.blossom(parent: Instance, pos: Vector3, region: any, rng: () -> n
 	local h = (7 + rng() * 6) * scale
 	Build.cyl(parent, CFrame.new(pos + v3(0, h * 0.5, 0)), h, 1.2 * scale, trunkColor, Enum.Material.Wood)
 	Build.canopy(parent, pos + v3(0, h + 1.2 * scale, 0), 5.4 * scale, { colors[2], colors[4], colors[1] }, rng, 4, Enum.Material.LeafyGrass)
-	for i = 1, 10 do
+	for _ = 1, 10 do
 		local a = rng() * math.pi * 2
 		local r = (2 + rng() * 4) * scale
 		Build.ball(parent, CFrame.new(pos + v3(math.cos(a) * r, h + 1 + rng() * 4 * scale, math.sin(a) * r)), v3(0.5, 0.5, 0.5) * scale, Color3.fromHex(region.palette.accent), Enum.Material.Neon)
@@ -273,7 +273,7 @@ function Build.deadTree(parent: Instance, pos: Vector3, region: any, rng: () -> 
 	local c = bone and Color3.fromRGB(206, 196, 170) or Color3.fromHex(region.palette.rock):Lerp(Color3.fromRGB(60, 48, 38), 0.6)
 	local h = (10 + rng() * 8) * scale
 	Build.cyl(parent, CFrame.new(pos + v3(0, h * 0.5, 0)), h, 1.1 * scale, c, bone and Enum.Material.Sandstone or Enum.Material.Wood)
-	for i = 1, 5 do
+	for _ = 1, 5 do
 		local a = rng() * math.pi * 2
 		local up = h * (0.5 + rng() * 0.45)
 		Build.cyl(parent, CFrame.new(pos + v3(math.cos(a) * 1.8, up, math.sin(a) * 1.8)) * CFrame.Angles(0, -a, math.rad(52)), (3 + rng() * 4) * scale, 0.42 * scale, c, bone and Enum.Material.Sandstone or Enum.Material.Wood)
@@ -322,7 +322,7 @@ function Build.rockCluster(parent: Instance, pos: Vector3, region: any, rng: () 
 	local base = Color3.fromHex(region.palette.rock)
 	local moss = Color3.fromHex(region.palette.foliage)
 	local n = count or (3 + math.floor(rng() * 4))
-	for i = 1, n do
+	for _ = 1, n do
 		local r = (1.2 + rng() * 3.2) * scale
 		local c = base:Lerp(Color3.new(1, 1, 1), rng() * 0.12)
 		local p = Build.ball(parent, CFrame.new(pos + v3((rng() - 0.5) * 5 * scale, r * 0.35, (rng() - 0.5) * 5 * scale)) * CFrame.Angles(rng() * 3, rng() * 3, rng() * 3), v3(r * 2.2, r * 1.1, r * 1.8), c, Enum.Material.Rock)
@@ -377,7 +377,7 @@ function Build.ruinCluster(parent: Instance, pos: Vector3, region: any, rng: () 
 	if region.biome == "snow" or region.biome == "titan" then mat = Enum.Material.Marble end
 	if region.biome == "shadow" then mat = Enum.Material.Slate end
 	local c = Color3.fromHex(region.palette.rock):Lerp(Color3.fromRGB(222, 214, 192), 0.45)
-	for i = 1, 3 do
+	for _ = 1, 3 do
 		local h = (4 + rng() * 9) * scale
 		local a = rng() * math.pi * 2
 		local p = pos + v3(math.cos(a) * rng() * 8 * scale, 0, math.sin(a) * rng() * 8 * scale)

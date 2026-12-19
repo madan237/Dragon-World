@@ -112,7 +112,7 @@ function TerrainService.generateHub(): Folder
 	local sx, sz = 226, 340
 	local minX, minZ = -452, -1360
 	local region = Region3.new(Vector3.new(minX, HUB_BOTTOM, minZ), Vector3.new(minX + sx * 4, HUB_TOP, minZ + sz * 4)):ExpandToGrid(4)
-	local mats, occ, liquid = makeColumnArrays(sx, 10, sz)
+	local mats, occ = makeColumnArrays(sx, 10, sz)
 	local pathMaterial = Enum.Material.Cobblestone
 	for x = 1, sx do
 		local wx = minX + (x - 0.5) * 4
@@ -148,7 +148,7 @@ function TerrainService.generateHub(): Folder
 	return folder
 end
 
-local function materialAt(region: any, x: number, z: number, height: number, slope: number, localZ: number, pathDistance: number, waterLevel: number): Enum.Material
+local function materialAt(region: any, x: number, _z: number, height: number, slope: number, localZ: number, pathDistance: number, waterLevel: number): Enum.Material
 	local mats = BIOME_MATERIALS[region.biome] or BIOME_MATERIALS.meadow
 	if pathDistance < region.terrain.pathWidth * 0.5 + 5 then
 		return mats.path
@@ -175,7 +175,6 @@ function TerrainService.generateRegion(regionId: number): boolean
 	local terrainRegion = Region3.new(Vector3.new(minX, REGION_BOTTOM, minZ), Vector3.new(minX + sx * 4, REGION_TOP, minZ + sz * 4)):ExpandToGrid(4)
 	local mats, occ, liquid = makeColumnArrays(sx, yCells, sz)
 	local waterLevel = region.terrain.waterLevel
-	local pathWidth = region.terrain.pathWidth
 	local hasWater = region.terrain.water or region.terrain.coast
 
 	for x = 1, sx do

@@ -291,9 +291,9 @@ for _, family in Families.Divine do
 end
 
 function Families.get(id: string): Family
-	local f = Families.ById[id]
-	if not f then error("Unknown family: " .. tostring(id)) end
-	return f
+	local fam = Families.ById[id]
+	if not fam then error("Unknown family: " .. tostring(id)) end
+	return fam
 end
 
 function Families.forRegion(regionId: number): { Family }

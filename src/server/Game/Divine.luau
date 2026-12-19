@@ -12,7 +12,6 @@ local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local Families = require(Shared.Families)
 local Species = require(Shared.Species)
-local Util = require(Shared.Util)
 local Net = require(Shared.Net)
 local Build = require(script.Parent.Parent.World.Build)
 local Runtime = require(script.Parent.Runtime)
@@ -83,7 +82,7 @@ function Divine.build()
 		Divine.leave(player)
 	end)
 	-- Pedestals for eggs.
-	for i, spot in EGG_SPOTS do
+	for _, spot in EGG_SPOTS do
 		Build.cyl(folder, CFrame.new(spot + Vector3.new(0, 1.4, 0)), 2.8, 9, Color3.fromRGB(210, 202, 232), Enum.Material.Marble)
 		Build.glow(folder, CFrame.new(spot + Vector3.new(0, 4.6, 0)), Vector3.new(1.2, 1.2, 1.2), Color3.fromRGB(255, 240, 166))
 	end

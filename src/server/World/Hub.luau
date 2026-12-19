@@ -50,10 +50,6 @@ local function box(parent: Instance, cf: CFrame, size: Vector3, color: Color3, m
 	return Build.box(parent, cf, size, color, material)
 end
 
-local function trim(parent: Instance, cf: CFrame, size: Vector3, material: Enum.Material?)
-	return Build.box(parent, cf, size, STONE_WARM, material or Enum.Material.Limestone)
-end
-
 local function signBoard(parent: Instance, cf: CFrame, width: number, height: number, text: string, bg: Color3, fg: Color3, font: Enum.Font?): BasePart
 	-- The text sits on the board's Front face (local -Z). Pass a cf whose
 	-- LookVector points at the viewer, or use CFrame.lookAt(pos, pos + dir).
@@ -697,7 +693,7 @@ local function buildEggPen(f: Instance, center: Vector3, towardRoad: number, plo
 	end)
 end
 
-local function buildPlotBase(root: Instance, plot: any, index: number)
+local function buildPlotBase(root: Instance, plot: any, _index: number)
 	local f = Instance.new("Folder")
 	f.Name = "Plot" .. plot.id
 	f.Parent = root

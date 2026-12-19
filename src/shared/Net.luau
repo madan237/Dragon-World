@@ -3,7 +3,6 @@
 -- request; the server validates the sender, distance and rate before acting.
 -- Server -> client messages use `kind` + payload tables.
 
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Remotes = require(script.Parent.Remotes)
 

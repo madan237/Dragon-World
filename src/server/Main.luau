@@ -12,7 +12,6 @@ local Regions = require(Shared.Regions)
 local Net = require(Shared.Net)
 
 local Profiles = require(script.Parent.Data.Profiles)
-local Runtime = require(script.Parent.Game.Runtime)
 local TerrainService = require(script.Parent.World.Terrain)
 local Hub = require(script.Parent.World.Hub)
 local AtmosphereService = require(script.Parent.World.Atmosphere)

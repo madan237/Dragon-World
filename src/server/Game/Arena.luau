@@ -213,7 +213,7 @@ function Arena.build()
 	end)
 end
 
-function Arena.stageFighter(speciesId: string, position: Vector3, facing: Vector3): Model
+function Arena.stageFighter(speciesId: string, position: Vector3, _facing: Vector3): Model
 	local sp = Species.get(speciesId)
 	local model = Instance.new("Model")
 	model.Name = sp.name

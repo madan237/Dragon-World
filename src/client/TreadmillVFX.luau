@@ -48,7 +48,7 @@ local function startLines()
 	linesGui = gui
 
 	local w = gui.AbsoluteSize.X > 0 and gui.AbsoluteSize.X or 1200
-	for i = 1, VFX.TREADMILL_LINES do
+	for _ = 1, VFX.TREADMILL_LINES do
 		local f = Instance.new("Frame")
 		f.AnchorPoint = Vector2.new(0, 0.5)
 		f.Size = UDim2.fromOffset(60 + math.random() * 90, 2)
