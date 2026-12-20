@@ -1,0 +1,4 @@
+== server workspace: parts=7831 models=18 lights=165
+== client: frames=180 avgFps=60.0 p95FrameMs=17.3 worstMs=17.9 parts=4879 particleEmitters=8 memoryMB=4508
+== loaded region folders=2
+== CONSOLE == errors=0
