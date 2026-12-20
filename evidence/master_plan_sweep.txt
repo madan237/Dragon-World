@@ -1,0 +1,5 @@
+== HUB STRUCTURES == Kingdoms, Shell
+== WILDERNESS == nests=8 guardians=8 eggs=7 rarities=[Common,Rare,Uncommon] nestAttrs=[]
+== CONSOLE == errors=0
+== DATA SWEEP (Edit mode) ==
+regions=15 contiguous=true routeLength=30720 | species=300 families=60 sizes=6 | Common=24 Uncommon=48 Rare=70 Epic=72 Legendary=44 Mythical=26 Elemental=12 Divine=4

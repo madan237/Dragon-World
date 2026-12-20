@@ -172,6 +172,8 @@ Omitted numbering rows are intentionally skipped.
 
 | 11.39 | Grand Colosseum: covered amphitheatre and kingdom waygate | DONE | `Arena.build` rebuilt: the sand oval is 260 studs across (was 180) over a 305-stud base, ringed by three stepped marble stand tiers, a 28-segment back wall with marble columns, house banners and torch braziers, a continuous tilted clay-tile canopy ring overhead, an inner palisade, two caged "beasts" flanking the gate with glowing eyes, and the throne dais. The return portal is now the **Champion's Waygate** - a marble-and-gold arch signed "YOUR COMPOUND" around a ForceField portal that teleports you to your own kingdom pen (hub gate if you have no kingdom), instead of always dumping you at the hub. Live: DK_Arena 343 parts, 1 prompt ("Return to Kingdom"), injected-context check `pen=true landedDistToPen=0`, 0 console errors. Frame evidence/arena_amphitheatre.jpg; evidence/arena_amphitheatre_audit.txt |
 
+| 11.40 | Master-plan sweep | DONE | Re-checked the directive's measurable claims against the actual data and a live session: 15 regions contiguous over **30,720 studs**; **300 species** in **60 families**, 6 size classes, all 8 rarities populated (Common 24, Uncommon 48, Rare 70, Epic 72, Legendary 44, Mythical 26, Elemental 12, Divine 4); live wilderness at spawn = 8 nests, 8 guardians, 7 restocked eggs with 3 rarities; hub root built with Kingdoms + Shell; 0 console errors. Evidence: evidence/master_plan_sweep.txt |
+
 
 ## 12. Final delivery
 | # | Deliverable | Status | Location |
