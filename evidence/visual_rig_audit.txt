@@ -1,0 +1,18 @@
+edit inject: injected
+Game Started
+server inject: ok
+[RIGTEST] clientMeshParts=0
+[RIGTEST] rig drake species=mossmaw_1 ok=true mesh=true parts=1 err=
+[RIGTEST] rig wyvern species=emberwing_1 ok=true mesh=true parts=1 err=
+[RIGTEST] rig serpent species=dewtail_1 ok=true mesh=true parts=1 err=
+[RIGTEST] rig golem species=moltenmaw_1 ok=true mesh=true parts=1 err=
+[RIGTEST] rig gryphon species=sunfeather_1 ok=true mesh=true parts=1 err=
+[RIGTEST] rig wolf species=canopystalker_1 ok=true mesh=false parts=33 err=
+[RIGTEST] CLIENT_DONE
+[RIGTEST] onBelt=true treadPos=-354, 12.399999618530273, -396
+[RIGTEST] meshPart=true pos=-354, 17.149999618530273, -396 size=10.399999618530273, 11.600000381469727, 28.600000381469727
+[RIGTEST] SERVER_DONE
+saved evidence/visual_dragons.jpg - Captured the Client view.
+saved evidence/visual_treadmill.jpg - Captured the Client view.
+saved evidence/visual_treadmill_runner.jpg - Captured the Client view.
+console errors: 0

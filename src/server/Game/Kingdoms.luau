@@ -14,6 +14,7 @@ local Species = require(Shared.Species)
 local Eggs = require(Shared.Eggs)
 local Util = require(Shared.Util)
 local Net = require(Shared.Net)
+local Models = require(Shared.Models)
 
 local Build = require(script.Parent.Parent.World.Build)
 local Runtime = require(script.Parent.Runtime)
@@ -200,6 +201,21 @@ local GOLD = Color3.fromRGB(245, 196, 81)
 local INK = Color3.fromRGB(42, 36, 34)
 
 local function tower(parent: Instance, pos: Vector3, height: number, radius: number, roofColor: Color3, tier: number)
+	-- Sculpted keep tower (cream stone, arched glowing windows, conical roof and
+	-- gold star finial) replaces the cylinder + cone stack when available.
+	local sculpted = Models.create("castle")
+	if sculpted then
+		local native = Models.assetSize("castle") or Vector3.new(10.4, 26, 10.4)
+		local targetW = radius * 2.3
+		local fittedH = targetW / native.X * native.Y
+		local baseY = pos.Y - 0.6
+		sculpted.Size = Vector3.new(targetW, fittedH, targetW * (native.Z / native.X))
+		sculpted.CFrame = CFrame.new(pos.X, baseY + fittedH * 0.5, pos.Z)
+		sculpted.Color = Models.tintFor(roofColor, 0.16)
+		sculpted.Parent = parent
+		Build.glow(parent, CFrame.new(pos.X, baseY + fittedH + 1.2, pos.Z), Vector3.new(1.1, 1.1, 1.1), GOLD)
+		return
+	end
 	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, height * 0.5, 0)), height, radius, STONE, Enum.Material.Limestone)
 	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, height + 0.6, 0)), 1.2, radius * 1.18, STONE_DARK, Enum.Material.Limestone)
 	-- crenellations
@@ -218,11 +234,23 @@ local function tower(parent: Instance, pos: Vector3, height: number, radius: num
 	end
 end
 
-local function habitat(parent: Instance, pos: Vector3, _index: number, tier: number, color: Color3)
+local function habitat(parent: Instance, pos: Vector3, index: number, tier: number, color: Color3, facingYaw: number?)
 	local height = 4 + tier
 	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, height * 0.5, 0)), height, 14, STONE_DARK, Enum.Material.Limestone)
 	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, height + 0.2, 0)), 0.8, 15.4, GOLD, Enum.Material.Metal)
 	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, height + 0.4, 0)), 0.4, 12.4, Color3.fromRGB(54, 160, 178), Enum.Material.Glass)
+	-- Sculpted resident dragon perched on the roost (alternating sets so the
+	-- row reads as a menagerie); fallback is the original silhouette.
+	local setName = (index % 2 == 0) and "dragon_c" or "dragon_e"
+	local resident = Models.dragon(
+		parent,
+		CFrame.new(pos + Vector3.new(0, height + 0.55, 0)) * CFrame.Angles(0, facingYaw or 0, 0),
+		0.52 + tier * 0.055,
+		setName,
+		Models.tintFor(color, 0.45),
+		"Roost"
+	)
+	if resident then return end
 	-- little resident silhouette
 	local h = 5 + tier * 0.7
 	Build.ball(parent, CFrame.new(pos + Vector3.new(0, height + h * 0.4, 0)), Vector3.new(3.4, 2.6, 3.4), color:Lerp(STONE, 0.2), Enum.Material.SmoothPlastic)
@@ -246,8 +274,11 @@ local function hatchery(parent: Instance, pos: Vector3, _tier: number, slots: nu
 		Build.cyl(parent, CFrame.new(p + Vector3.new(0, 0.6, 0)), 1.2, 4.6, STONE_DARK, Enum.Material.Limestone)
 		if eggs[i] then
 			local design = Eggs.design(eggs[i])
-			Build.ball(parent, CFrame.new(p + Vector3.new(0, 2.2, 0)), Vector3.new(2.6, 3.4, 2.6), design.shellColor, Enum.Material.Marble)
-			Build.glow(parent, CFrame.new(p + Vector3.new(0, 4.2, 0)), Vector3.new(0.7, 0.7, 0.7), design.accentColor)
+			local sculpted = Models.egg(parent, p + Vector3.new(0, 1.1, 0), 3.5, Models.tintFor(design.shellColor, 0.42), false)
+			if not sculpted then
+				Build.ball(parent, CFrame.new(p + Vector3.new(0, 2.2, 0)), Vector3.new(2.6, 3.4, 2.6), design.shellColor, Enum.Material.Marble)
+			end
+			Build.glow(parent, CFrame.new(p + Vector3.new(0, 4.6, 0)), Vector3.new(0.7, 0.7, 0.7), design.accentColor)
 		end
 	end
 end
@@ -258,31 +289,56 @@ local function treadmillStation(parent: Instance, pos: Vector3, tier: number, _p
 	model.Parent = parent
 	local up = Upgrades.treadmill(tier)
 	local beltColor = Color3.fromRGB(58, 54, 58)
-	Build.box(model, CFrame.new(pos + Vector3.new(0, 1.3, 0)), Vector3.new(30, 2, 12), STONE_DARK, Enum.Material.Metal)
-	-- Collidable belt deck: its top face sits flush with the moving slats so a
-	-- runner actually stands ON the belt (top surface = pos.Y + 3.0).
-	Build.part({
-		name = "BeltDeck",
-		size = Vector3.new(26, 1.0, 9),
-		cf = CFrame.new(pos + Vector3.new(0, 2.5, 0)),
-		color = beltColor,
-		material = Enum.Material.Rubber,
-		collide = true,
-		query = true,
-	}, model)
-	for s = -1, 1, 2 do
-		Build.box(model, CFrame.new(pos + Vector3.new(0, 4, s * 4.9)), Vector3.new(28, 1.2, 0.6), Color3.fromHex(up.trim), Enum.Material.Metal)
+	local sculpted = Models.create("treadmill")
+	if sculpted then
+		-- Sculpted treadmill: wooden/gold side rails, sloped slat belt and a
+		-- glowing rune console. Native mesh is long on Z with the console at one
+		-- end, so it is yawed +90° to run along X with the console on -X (the
+		-- side the runner faces).
+		sculpted.Name = "SculptedTreadmill"
+		sculpted.Size = Vector3.new(10.4, 11.6, 28.6)
+		sculpted.CFrame = CFrame.new(pos + Vector3.new(0, 4.75, 0)) * CFrame.Angles(0, -math.pi * 0.5, 0)
+		sculpted.Parent = model
+		-- Invisible collidable belt deck keeps the gameplay surface identical
+		-- (top = pos.Y + 3.0) regardless of the sculpted art.
+		Build.part({
+			name = "BeltDeck",
+			size = Vector3.new(26, 1.0, 9),
+			cf = CFrame.new(pos + Vector3.new(0, 2.5, 0)),
+			color = beltColor,
+			material = Enum.Material.Rubber,
+			collide = true,
+			query = true,
+			transparency = 1,
+		}, model)
+		Build.glow(model, CFrame.new(pos + Vector3.new(-13.6, 9.6, 0)), Vector3.new(1.3, 1.3, 1.3), GOLD)
+	else
+		Build.box(model, CFrame.new(pos + Vector3.new(0, 1.3, 0)), Vector3.new(30, 2, 12), STONE_DARK, Enum.Material.Metal)
+		-- Collidable belt deck: its top face sits flush with the moving slats so a
+		-- runner actually stands ON the belt (top surface = pos.Y + 3.0).
+		Build.part({
+			name = "BeltDeck",
+			size = Vector3.new(26, 1.0, 9),
+			cf = CFrame.new(pos + Vector3.new(0, 2.5, 0)),
+			color = beltColor,
+			material = Enum.Material.Rubber,
+			collide = true,
+			query = true,
+		}, model)
+		for s = -1, 1, 2 do
+			Build.box(model, CFrame.new(pos + Vector3.new(0, 4, s * 4.9)), Vector3.new(28, 1.2, 0.6), Color3.fromHex(up.trim), Enum.Material.Metal)
+		end
+		-- console and banner
+		Build.cyl(model, CFrame.new(pos + Vector3.new(-15, 6, 0)), 10, 1.2, STONE_DARK, Enum.Material.Metal)
+		Build.box(model, CFrame.new(pos + Vector3.new(-15, 11.4, 0)) * CFrame.Angles(0, 0, math.rad(-12)), Vector3.new(6, 3.4, 5), INK, Enum.Material.Metal)
+		Build.glow(model, CFrame.new(pos + Vector3.new(-14, 11.4, 2.4)), Vector3.new(1.2, 1.2, 0.4), GOLD)
+		-- moving belt slats
+		for i = -6, 6 do
+			Build.box(model, CFrame.new(pos + Vector3.new(i * 1.9, 2.9, 0)), Vector3.new(1.7, 0.2, 8.6), (i % 2 == 0) and beltColor:Lerp(Color3.new(1, 1, 1), 0.06) or beltColor, Enum.Material.Rubber)
+		end
 	end
-	-- console and banner
-	Build.cyl(model, CFrame.new(pos + Vector3.new(-15, 6, 0)), 10, 1.2, STONE_DARK, Enum.Material.Metal)
-	Build.box(model, CFrame.new(pos + Vector3.new(-15, 11.4, 0)) * CFrame.Angles(0, 0, math.rad(-12)), Vector3.new(6, 3.4, 5), INK, Enum.Material.Metal)
-	Build.glow(model, CFrame.new(pos + Vector3.new(-14, 11.4, 2.4)), Vector3.new(1.2, 1.2, 0.4), GOLD)
 	Build.banner(model, pos + Vector3.new(-19, 0, -6), Color3.fromHex(up.trim), GOLD, 13)
 	Build.sign(model, CFrame.new(pos + Vector3.new(0, 9.4, -6.4)) * CFrame.Angles(0, math.pi, 0), Vector2.new(20, 3), string.upper(up.name) .. "  ·  SPEED +" .. tostring(math.floor(up.rate * 10) / 10), GOLD, INK)
-	-- moving belt slats
-	for i = -6, 6 do
-		Build.box(model, CFrame.new(pos + Vector3.new(i * 1.9, 2.9, 0)), Vector3.new(1.7, 0.2, 8.6), (i % 2 == 0) and beltColor:Lerp(Color3.new(1, 1, 1), 0.06) or beltColor, Enum.Material.Rubber)
-	end
 	-- training prompt: hops the runner onto the belt (or pauses when training)
 	local promptPart = Build.box(model, CFrame.new(pos + Vector3.new(0, 4.4, 7.4)), Vector3.new(6, 3, 0.6), Color3.fromHex(up.trim), Enum.Material.Metal)
 	local prompt = Instance.new("ProximityPrompt")

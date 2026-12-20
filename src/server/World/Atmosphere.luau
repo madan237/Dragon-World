@@ -40,31 +40,45 @@ function AtmosphereService.init()
 	Lighting.FogEnd = 7000
 	Lighting.FogColor = hex("#D8ECFF")
 
+	-- Skybox: the classic six-face sky gives the horizon real clouds and a
+	-- gradient instead of a flat cyan void, and makes the sun rays read.
+	local sky = ensure("Sky", "DK_Sky") :: Sky
+	sky.SkyboxBk = "rbxasset://textures/sky/sky512_bk.tex"
+	sky.SkyboxDn = "rbxasset://textures/sky/sky512_dn.tex"
+	sky.SkyboxFt = "rbxasset://textures/sky/sky512_ft.tex"
+	sky.SkyboxLf = "rbxasset://textures/sky/sky512_lf.tex"
+	sky.SkyboxRt = "rbxasset://textures/sky/sky512_rt.tex"
+	sky.SkyboxUp = "rbxasset://textures/sky/sky512_up.tex"
+	sky.SunAngularSize = 14
+	sky.MoonAngularSize = 10
+	sky.StarCount = 0
+	sky.CelestialBodiesShown = true
+
 	-- Clear candy-blue sky: thin atmosphere, almost no haze so colours stay
 	-- saturated at distance the way the reference build does.
 	local atm = ensure("Atmosphere", "DK_Atmosphere") :: Atmosphere
-	atm.Density = 0.14
+	atm.Density = 0.16
 	atm.Offset = 0.12
 	atm.Color = hex("#C9E4FF")
 	atm.Decay = hex("#9FC6F2")
-	atm.Glare = 0.25
-	atm.Haze = 0.45
+	atm.Glare = 0.3
+	atm.Haze = 0.55
 
 	-- Balanced bloom: high enough threshold that white dragon bodies stay
 	-- crisp, low enough that gold trim, runes and star flares glow cleanly.
 	local bloom = ensure("BloomEffect", "DK_Bloom") :: BloomEffect
-	bloom.Intensity = 0.5
-	bloom.Size = 20
-	bloom.Threshold = 1.45
+	bloom.Intensity = 0.55
+	bloom.Size = 22
+	bloom.Threshold = 1.4
 
 	local rays = ensure("SunRaysEffect", "DK_SunRays") :: SunRaysEffect
-	rays.Intensity = 0.05
+	rays.Intensity = 0.08
 	rays.Spread = 0.9
 
 	local cc = ensure("ColorCorrectionEffect", "DK_Grade") :: ColorCorrectionEffect
 	cc.Brightness = 0
-	cc.Contrast = 0.16
-	cc.Saturation = 0.22
+	cc.Contrast = 0.18
+	cc.Saturation = 0.18
 	cc.TintColor = hex("#FFF9F0")
 
 	local blur = ensure("DepthOfFieldEffect", "DK_Depth") :: DepthOfFieldEffect

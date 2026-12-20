@@ -57,22 +57,24 @@ end
 -- real-world colours; the reference look is saturated toy-box green and warm
 -- sand, so every material used by the hub and regions is recoloured once.
 local TERRAIN_PALETTE: { [Enum.Material]: Color3 } = {
-	[Enum.Material.Grass] = Color3.fromRGB(104, 208, 76),
-	[Enum.Material.LeafyGrass] = Color3.fromRGB(84, 200, 70),
-	[Enum.Material.Ground] = Color3.fromRGB(228, 190, 122),
-	[Enum.Material.Cobblestone] = Color3.fromRGB(238, 218, 170),
-	[Enum.Material.Pavement] = Color3.fromRGB(244, 228, 186),
-	[Enum.Material.Sand] = Color3.fromRGB(252, 224, 150),
-	[Enum.Material.Sandstone] = Color3.fromRGB(244, 198, 122),
-	[Enum.Material.Rock] = Color3.fromRGB(166, 154, 140),
-	[Enum.Material.Slate] = Color3.fromRGB(126, 114, 128),
-	[Enum.Material.Mud] = Color3.fromRGB(158, 116, 78),
-	[Enum.Material.Snow] = Color3.fromRGB(246, 250, 255),
-	[Enum.Material.Glacier] = Color3.fromRGB(196, 228, 248),
-	[Enum.Material.Basalt] = Color3.fromRGB(92, 80, 92),
-	[Enum.Material.Granite] = Color3.fromRGB(172, 156, 146),
-	[Enum.Material.Limestone] = Color3.fromRGB(244, 228, 184),
-	[Enum.Material.Marble] = Color3.fromRGB(252, 246, 232),
+	-- Richer, less neon greens; warmer earth and deeper water so props and
+	-- characters pop against the ground instead of washing into it.
+	[Enum.Material.Grass] = Color3.fromRGB(80, 148, 72),
+	[Enum.Material.LeafyGrass] = Color3.fromRGB(64, 124, 64),
+	[Enum.Material.Ground] = Color3.fromRGB(212, 174, 114),
+	[Enum.Material.Cobblestone] = Color3.fromRGB(226, 204, 158),
+	[Enum.Material.Pavement] = Color3.fromRGB(238, 222, 182),
+	[Enum.Material.Sand] = Color3.fromRGB(240, 212, 148),
+	[Enum.Material.Sandstone] = Color3.fromRGB(230, 186, 116),
+	[Enum.Material.Rock] = Color3.fromRGB(156, 146, 134),
+	[Enum.Material.Slate] = Color3.fromRGB(118, 108, 124),
+	[Enum.Material.Mud] = Color3.fromRGB(146, 106, 72),
+	[Enum.Material.Snow] = Color3.fromRGB(244, 248, 255),
+	[Enum.Material.Glacier] = Color3.fromRGB(188, 222, 244),
+	[Enum.Material.Basalt] = Color3.fromRGB(88, 76, 90),
+	[Enum.Material.Granite] = Color3.fromRGB(164, 148, 140),
+	[Enum.Material.Limestone] = Color3.fromRGB(236, 220, 178),
+	[Enum.Material.Marble] = Color3.fromRGB(248, 242, 230),
 }
 
 local paletteApplied = false
@@ -86,11 +88,24 @@ function TerrainService.applyPalette()
 		end)
 	end
 	pcall(function()
-		Terrain.WaterColor = Color3.fromRGB(62, 196, 232)
-		Terrain.WaterTransparency = 0.12
-		Terrain.WaterWaveSize = 0.1
+		Terrain.WaterColor = Color3.fromRGB(44, 152, 196)
+		Terrain.WaterTransparency = 0.08
+		Terrain.WaterWaveSize = 0.12
 		Terrain.WaterWaveSpeed = 6
-		Terrain.WaterReflectance = 0.12
+		Terrain.WaterReflectance = 0.18
+	end)
+	-- Soft cumulus layer for depth against the skybox.
+	pcall(function()
+		local clouds = Terrain:FindFirstChildOfClass("Clouds")
+		if not clouds then
+			clouds = Instance.new("Clouds")
+			;(clouds :: Clouds).Parent = Terrain
+		end
+		local c = clouds :: Clouds
+		c.Coverage = 8.4
+		c.Density = 0.45
+		c.Color = Color3.fromRGB(255, 252, 246)
+		c.Enabled = true
 	end)
 end
 

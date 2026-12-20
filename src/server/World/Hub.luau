@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Build = require(script.Parent.Build)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Util = require(ReplicatedStorage.Shared.Util)
+local Models = require(ReplicatedStorage.Shared.Models)
 
 local Hub = {}
 
@@ -172,6 +173,16 @@ end
 
 local function candyTree(parent: Instance, pos: Vector3, scale: number?)
 	local s = scale or 1
+	-- Sculpted broadleaf mesh (trunk, roots and layered canopy) first; the
+	-- procedural candy tree below is the fallback when the mesh is unavailable.
+	local sculpted = Models.place("tree", parent, pos, 15.81 * s * 0.78, math.random() * math.pi * 2, Models.tintFor(LEAF, 0.16))
+	if sculpted then
+		for i = 1, 4 do
+			local a = i * 1.7
+			Build.ball(parent, CFrame.new(pos + Vector3.new(math.cos(a) * 2.6 * s, 6.4 * s + (i % 2) * 0.8 * s, math.sin(a) * 2.6 * s)), Vector3.new(0.95, 0.95, 0.95) * s, FLOWER_COLORS[(i % #FLOWER_COLORS) + 1], Enum.Material.Neon)
+		end
+		return
+	end
 	local trunkH = 5.5 * s
 	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, trunkH * 0.5, 0)), trunkH, 1.5 * s, Color3.fromRGB(150, 92, 48), Enum.Material.Wood)
 	local crown = pos + Vector3.new(0, trunkH + 3.2 * s, 0)
@@ -223,6 +234,13 @@ local function bigEgg(parent: Instance, pos: Vector3, color: Color3, scale: numb
 	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 0.6, 0)), 1.2, 13 * s, STONE_DARK, Enum.Material.Limestone)
 	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 1.5, 0)), 0.6, 10 * s, STONE, Enum.Material.Marble)
 	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 1.95, 0)), 0.3, 12 * s, GOLD, Enum.Material.Metal)
+	-- Sculpted celestial egg on the plinth; procedural egg is the fallback.
+	local sculpted = Models.egg(parent, pos + Vector3.new(0, 2.1, 0), 10.4 * s, Models.tintFor(color, 0.36), false)
+	if sculpted then
+		sculpted.Reflectance = 0.08
+		Build.glow(parent, CFrame.new(pos + Vector3.new(0, 14.6 * s, 0)), Vector3.new(1.2, 1.2, 1.2), color)
+		return
+	end
 	Build.ball(parent, CFrame.new(pos + Vector3.new(0, 7.4 * s, 0)), Vector3.new(6.4, 8.8, 6.4) * s, color, Enum.Material.Marble)
 	for i = 1, 5 do
 		local a = i * 1.3
@@ -237,6 +255,20 @@ local function dragonStatue(parent: Instance, pos: Vector3, facing: number, ston
 	box(parent, cf * CFrame.new(0, 1, 0), Vector3.new(16, 2, 16), STONE_DARK, Enum.Material.Slate)
 	box(parent, cf * CFrame.new(0, 2.6, 0), Vector3.new(12, 1.4, 12), stone, Enum.Material.Marble)
 	box(parent, cf * CFrame.new(0, 3.55, 0), Vector3.new(9.6, 0.7, 9.6), GOLD, Enum.Material.Metal)
+
+	-- Sculpted marble dragon statue (celestial mesh strongly tinted toward the
+	-- marble colour) rising from the plinth, with glowing accent eyes.
+	local statue = Models.dragon(parent, cf * CFrame.new(0, 3.9, 0) * CFrame.Angles(0, math.pi, 0), 2.55, "dragon_c", stone:Lerp(Color3.new(1, 1, 1), 0.15), "Statue")
+	if statue then
+		for _, p in statue:GetChildren() do
+			if p:IsA("MeshPart") then
+				p.Material = Enum.Material.Marble
+			end
+		end
+		Build.glow(parent, cf * CFrame.new(0, 17.4, 5.4), Vector3.new(1.4, 1.4, 1.4), accent)
+		Build.glow(parent, cf * CFrame.new(0, 6.0, 4.6), Vector3.new(1.9, 1.9, 1.9), accent)
+		return
+	end
 
 	-- Uniform-diameter spheres only: Roblox renders non-uniform Ball parts as
 	-- a sphere sized on the smallest axis, so every body form uses one size.
@@ -384,6 +416,27 @@ local function buildBoundaryWall(root: Instance)
 		for k = 0, 64 do
 			local z = z0 + 6 + k * 19
 			slab(CFrame.new(xc, TOP + 14, z), Vector3.new(THICK + 12, 16, 10), STONE, Enum.Material.Limestone)
+		end
+	end
+
+	-- Heraldic banners and pilasters along the inner face of the side walls so
+	-- the massive perimeter reads as a decorated kingdom wall instead of a
+	-- blank slab.
+	local bannerCols = { CORAL, Color3.fromRGB(150, 108, 232), TEAL, GOLD }
+	for _, sx in { -1, 1 } do
+		local faceX = sx * (WALL_X - THICK * 0.5 - 4.2)
+		local k = 0
+		for z = -160, -1280, -112 do
+			k += 1
+			local c = bannerCols[(k % #bannerCols) + 1]
+			-- pilaster column
+			slab(CFrame.new(sx * (WALL_X - THICK * 0.5 - 5), 62, z + 56), Vector3.new(8, 132, 14), STONE, Enum.Material.Limestone)
+			slab(CFrame.new(sx * (WALL_X - THICK * 0.5 - 6), 131, z + 56), Vector3.new(12, 6, 18), GOLD, Enum.Material.Metal)
+			-- hanging banner with gold rod and glowing sigil
+			slab(CFrame.new(faceX, 84, z), Vector3.new(1.2, 54, 26), c, Enum.Material.Fabric)
+			slab(CFrame.new(faceX, 112, z), Vector3.new(2.2, 3.4, 31), GOLD, Enum.Material.Metal)
+			slab(CFrame.new(faceX - sx * 0.9, 86, z), Vector3.new(0.8, 14, 14), GOLD, Enum.Material.Neon)
+			slab(CFrame.new(faceX, 52, z), Vector3.new(1.6, 7, 29), STONE_DARK, Enum.Material.Limestone)
 		end
 	end
 

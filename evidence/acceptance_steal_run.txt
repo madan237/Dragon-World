@@ -13,11 +13,11 @@
 [ACCEPT] hatch-at-pen           PASS  dragons=1 collection=1
 [ACCEPT] kingdom-upgrade        PASS  tier=2
 [ACCEPT] treadmill-off-belt     PASS  refused away from belt
-[ACCEPT] treadmill              PASS  points 1.2 -> 25.2 level=0 runSpeed=6.0
+[ACCEPT] treadmill              PASS  points 1.1 -> 25.1 level=0 runSpeed=6.0
 [ACCEPT] treadmill-step-off     PASS  runSpeed=0
 [ACCEPT] income                 PASS  58400 -> 58400
 [ACCEPT] divine-realm           PASS  entered=true carried=true secured=true rejoinBlocked=true
-[ACCEPT] colosseum              PASS  round=4 reward=76
+[ACCEPT] colosseum              PASS  round=3 reward=76
 [ACCEPT] sell-dragon            PASS  coins=58535
 [ACCEPT] multiplayer            FAIL  only 1 client(s) in this playtest
 [ACCEPT] done                   PASS  all stages executed

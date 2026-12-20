@@ -1,0 +1,12 @@
+Game Started
+inject: ok
+[V2] plotCenter=-310, 12.399999618530273, -430
+[V2] nestPos=-80.30651092529297, 13.902055740356445, 128.9808807373047 shell=MeshPart shellPos=-164.9825439453125, 20.295270919799805, 260
+[V2] meshParts DK_MeshProbePart=1 Handle=1 Head=1 LeftFoot=1 LeftHand=1 LeftLowerArm=1 LeftLowerLeg=1 LeftUpperArm=1 LeftUpperLeg=1 LowerTorso=1 RightFoot=1 RightHand=1 RightLowerArm=1 RightLowerLeg=1 RightUpperArm=1 RightUpperLeg=1 SculptedTreadmill=1 Shell=9 UpperTorso=1 body=4 castle=5 crystal=4 egg=9 head=4 tail=4 tree=64 wingL=4 wingR=4
+[V2] DONE
+saved evidence/visual_hub.jpg - Captured the Client view.
+saved evidence/visual_plot.jpg - Captured the Client view.
+saved evidence/visual_hatchery.jpg - Captured the Client view.
+saved evidence/visual_nest_egg.jpg - Captured the Client view.
+console errors: 0
+Game Stopped

@@ -187,6 +187,8 @@ Omitted numbering rows are intentionally skipped.
 
 | 11.47 | Treadmill: train only while running ON the belt | DONE | Fixed the "trains while off the treadmill" bug. `Kingdoms` now exposes `treadmillStandPosition(plotId)` (the belt stand CFrame facing the console), `isOnTreadmill(plotId, pos)` (strict belt bounds) and `treadmillRunSpeed(tier)` (6 -> 18.6 studs/s across tiers 1-8). The belt deck is a real collidable surface (`BeltDeck`, top flush with the slats at treadmillPos.Y + 3.0) so the runner actually stands on it. `startTraining` refuses anyone not on the belt; stepping onto your own belt auto-starts training, snaps/holds the runner at belt centre facing the console (WalkSpeed 0 while grounded, air control restored mid-jump so jumping hops off), and the next tick after leaving the belt ends training and restores movement. The prompt hops the runner from beside the belt onto it; an explicit pause stays paused until they step off and back on. Belt scroll speed and the `TreadmillSpeed` attribute follow the treadmill tier; `TreadmillVFX` plays a Movement-priority run-in-place track (`AdjustSpeed` scaled by tier; also fixes the latent `SpeedScale`/read-only `Speed` bug and reconnects pacing after a pause). Live audit: off-belt start refused, on-belt auto-start with WalkSpeed 0 / dist 0.00 / +4.8 pts in 2 s, step-off stops + restores WalkSpeed 16, prompt hop, pause and re-step-on all pass, run track at 1.38x tier-1, 0 console errors. Acceptance 22 PASS (single-client; only the 2-client multiplayer stage is expected to need a second client). Evidence: evidence/treadmill_fix_audit.txt, evidence/treadmill_training.jpg |
 
+| 11.48 | Visual detail pass: sculpted Studio-generated meshes + sky/lighting/terrain | DONE | Replaced the boxy primary visuals with 16 original Studio-generated mesh/texture assets loaded at runtime via `AssetService:CreateMeshPartAsync` (free Studio tools, zero spend, nothing uploaded from outside) behind a new strict-typed `src/shared/Models.luau` registry with pcall fallback to the original procedural builders. **Dragons** (`Render.luau`): 9 of 12 body plans (drake, wyvern, gryphon, serpent, leviathan, hydra, golem, wolf, tortoise) now use 4 sculpted multi-part sets (celestial `dragon_c`, emerald `dragon_e`, coiled `dragon_serpent`, crystal `dragon_golem`) with animated wing flap, tail sway, head nod, body bob/bank/pitch, species tint, and all celestial trim (sparks, core, tail wisp trail, rarity light, aura) preserved; remaining plans keep procedural rigs. **World**: 64 sculpted broadleaf trees + biome crystals (`Build.luau`), 9 sculpted eggs in nests/hatcheries/hub (`World.luau`, `Kingdoms.luau`, `Hub.luau`), sculpted castle towers on kingdom keeps/roosts (`Kingdoms.luau`), sculpted treadmill aligned to the belt/console with the gameplay `BeltDeck` collider unchanged (`Kingdoms.luau`), hub big eggs and a marble dragon statue (`Hub.luau`), heraldic banners + pilasters + glowing sigils along the hub perimeter wall. **Atmosphere**: six-face `Sky` skybox with clouds, tuned Atmosphere/Bloom/SunRays/ColorCorrection, Terrain `Clouds` layer, richer less-neon terrain palette and deeper water. **Live audit**: server 134 MeshParts (64 trees, 9 eggs, 5 castle towers, 5 dragon sets, 4 crystals, 1 treadmill); client rig test 5/5 mesh rigs ok + procedural fallback (wolf 33 parts, later mapped), 0 console errors; runner stands on the sculpted treadmill belt while training; acceptance 22 PASS / 1 expected 2-client multiplayer. Loose generation models and probe scripts removed from the Studio place. Evidence: evidence/visual_detail_audit.txt, evidence/visual_rig_audit.txt, evidence/visual_hub.jpg, evidence/visual_plot.jpg, evidence/visual_dragons.jpg, evidence/visual_treadmill.jpg, evidence/visual_treadmill_runner.jpg, evidence/visual_hatchery.jpg, evidence/visual_nest_egg.jpg |
+
 
 ## 12. Final delivery
 | # | Deliverable | Status | Location |
@@ -214,12 +216,15 @@ Omitted numbering rows are intentionally skipped.
    test mode (started from the Studio UI; the MCP play tool only launches a
    single client). Both multiplayer stages now pass there - see
    evidence/acceptance_2p.txt.
-2. **Asset uploads**: UI icons and the thumbnail were uploaded through Studio
-   (35 icons used in the HUD). GLB model exports still have no verified upload
-   path and remain source deliverables while dragons/props render from
-   original procedural geometry; live SFX use 19 Studio-verified Creator
-   Store roles (`src/shared/SoundBank.luau`, nothing uploaded), with the
-   original WAVs kept in `assets/audio` as source.
+2. **Asset uploads**: UI icons, the thumbnail and 16 sculpted mesh/texture assets
+   (trees, crystals, eggs, castle tower, treadmill, 4 dragon sets) were generated
+   and published to the account through Studio's built-in AI tools and are
+   loaded at runtime by asset ID via `AssetService:CreateMeshPartAsync`
+   (`src/shared/Models.luau`, procedural fallback for anything unavailable).
+   External GLB exports (`assets/dragon_egg`) still have no upload path and stay
+   source deliverables. Live SFX use 31 Studio-verified Creator Store roles
+   (`src/shared/SoundBank.luau`, nothing uploaded), with the original WAVs kept
+   in `assets/audio` as source.
 3. **Robux product**: none can exist until an experience is published; the
    optional transparent treadmill developer-product receipt path is implemented
    and audited (evidence/robux_plumbing_audit.txt) with `Config.ROBUX_PRODUCTS.treadmill = 0`

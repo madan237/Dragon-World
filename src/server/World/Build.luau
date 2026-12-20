@@ -4,6 +4,9 @@
 
 local Build = {}
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Models = require(ReplicatedStorage.Shared.Models)
+
 local function v3(x: number, y: number, z: number): Vector3
 	return Vector3.new(x, y, z)
 end
@@ -129,6 +132,18 @@ end
 
 function Build.broadleaf(parent: Instance, pos: Vector3, region: any, rng: () -> number, scale: number)
 	local colors = Build.clusterColors(region)
+	-- Sculpted broadleaf mesh first: one textured MeshPart replaces the trunk,
+	-- roots, canopy balls and pods, and reads far better at any distance.
+	local size = scale * (0.85 + rng() * 0.3)
+	local sculpted = Models.place("tree", parent, pos, 15.81 * size, rng() * math.pi * 2, Models.tintFor(colors[1], 0.3))
+	if sculpted then
+		-- Keep the occasional glowing seed pod under the canopy for biome colour.
+		if rng() > 0.72 then
+			local a = rng() * math.pi * 2
+			Build.ball(parent, CFrame.new(pos + v3(math.cos(a) * 2.4 * size, 3.4 * size, math.sin(a) * 2.4 * size)), v3(0.9, 1.1, 0.9) * size, colors[4], Enum.Material.Neon)
+		end
+		return
+	end
 	local trunkColor = Color3.fromHex(region.palette.rock):Lerp(Color3.fromRGB(95, 62, 38), 0.55)
 	local h = (8 + rng() * 8) * scale
 	local lean = CFrame.Angles((rng() - 0.5) * 0.08, 0, (rng() - 0.5) * 0.08)
@@ -335,6 +350,13 @@ end
 
 function Build.crystalCluster(parent: Instance, pos: Vector3, region: any, rng: () -> number, scale: number, count: number?)
 	local colors = Build.clusterColors(region)
+	-- Sculpted crystal mesh first, tinted to the biome accent.
+	local size = scale * (0.85 + rng() * 0.55)
+	local sculpted = Models.place("crystal", parent, pos + v3(0, -0.4 * size, 0), 7.0 * size, rng() * math.pi * 2, Models.tintFor(colors[4], 0.5))
+	if sculpted then
+		Build.glow(parent, CFrame.new(pos + v3(0, 1.4 * size, 0)), v3(1.2, 1.2, 1.2) * scale, colors[4])
+		return
+	end
 	local n = count or (4 + math.floor(rng() * 5))
 	for i = 1, n do
 		local a = rng() * math.pi * 2

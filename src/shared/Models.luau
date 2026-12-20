@@ -1,0 +1,235 @@
+--!strict
+-- Sculpted model registry. Every entry is a Studio-generated mesh + hand-painted
+-- texture published to this experience's account (free Studio AI tools, zero
+-- spend, nothing uploaded from outside). Models are loaded at runtime through
+-- AssetService:CreateMeshPartAsync and cached as unparented templates so the
+-- first use pays the yield and every later copy is an instant Clone().
+--
+-- Every helper fails soft (returns nil) so callers can fall back to the original
+-- procedural part geometry when a mesh cannot be fetched.
+
+local AssetService = game:GetService("AssetService")
+
+local Models = {}
+
+type AssetDef = {
+	mesh: string,
+	texture: string,
+	size: Vector3,
+}
+
+export type DragonPartSpec = {
+	key: string,
+	offset: Vector3,
+	size: Vector3,
+}
+
+export type DragonSpec = {
+	body: DragonPartSpec,
+	head: DragonPartSpec,
+	wingL: DragonPartSpec?,
+	wingR: DragonPartSpec?,
+	tail: DragonPartSpec,
+	wingPivot: Vector3,
+	tailPivot: Vector3,
+	headPivot: Vector3,
+	scale: number,
+}
+
+local ASSETS: { [string]: AssetDef } = {
+	tree = { mesh = "rbxassetid://107599414996830", texture = "rbxassetid://139087985505511", size = Vector3.new(13.96, 15.81, 14.0) },
+	castle = { mesh = "rbxassetid://94537907766926", texture = "rbxassetid://97361058353263", size = Vector3.new(10.40, 26.0, 10.44) },
+	treadmill = { mesh = "rbxassetid://114482426863497", texture = "rbxassetid://126153170142066", size = Vector3.new(7.65, 9.63, 11.0) },
+	egg = { mesh = "rbxassetid://104329269793117", texture = "rbxassetid://84802984761055", size = Vector3.new(4.0, 3.89, 3.99) },
+	rune_egg = { mesh = "rbxassetid://99951792057142", texture = "rbxassetid://120244157066803", size = Vector3.new(1.53, 1.91, 1.51) },
+	crystal = { mesh = "rbxassetid://89095707410062", texture = "rbxassetid://126347987359925", size = Vector3.new(4.94, 7.0, 4.97) },
+
+	-- Celestial dragon set (blue-violet, crowned, wing-horned).
+	dragon_c_body = { mesh = "rbxassetid://113678494731517", texture = "rbxassetid://137939372574523", size = Vector3.new(2.392, 5.463, 3.36) },
+	dragon_c_head = { mesh = "rbxassetid://70371636162193", texture = "rbxassetid://111032423803862", size = Vector3.new(1.876, 2.233, 2.147) },
+	dragon_c_wingL = { mesh = "rbxassetid://72339812204585", texture = "rbxassetid://126520927250645", size = Vector3.new(4.734, 4.913, 2.435) },
+	dragon_c_wingR = { mesh = "rbxassetid://80882757756188", texture = "rbxassetid://112645269907317", size = Vector3.new(4.73, 4.933, 2.428) },
+	dragon_c_tail = { mesh = "rbxassetid://83709715852289", texture = "rbxassetid://79090642852138", size = Vector3.new(3.581, 3.075, 5.364) },
+
+	-- Emerald dragon set (friendly upright drake).
+	dragon_e_body = { mesh = "rbxassetid://101365889337310", texture = "rbxassetid://125818710922667", size = Vector3.new(4.419, 6.339, 4.576) },
+	dragon_e_head = { mesh = "rbxassetid://122775471818377", texture = "rbxassetid://134995520653190", size = Vector3.new(2.738, 2.729, 3.177) },
+	dragon_e_wingL = { mesh = "rbxassetid://81166654085798", texture = "rbxassetid://73430616131419", size = Vector3.new(3.974, 3.509, 1.763) },
+	dragon_e_wingR = { mesh = "rbxassetid://80290089316665", texture = "rbxassetid://74158587285466", size = Vector3.new(3.99, 3.513, 1.766) },
+	dragon_e_tail = { mesh = "rbxassetid://113561357490501", texture = "rbxassetid://133110054394847", size = Vector3.new(3.571, 2.327, 4.707) },
+
+	-- Coiled serpentine dragon set (jade/gold, wingless, dorsal fins).
+	dragon_s_body = { mesh = "rbxassetid://106926624046823", texture = "rbxassetid://123674608452993", size = Vector3.new(5.51, 6.40, 5.95) },
+	dragon_s_head = { mesh = "rbxassetid://94115911578681", texture = "rbxassetid://91453465939850", size = Vector3.new(1.98, 2.43, 1.71) },
+	dragon_s_tail = { mesh = "rbxassetid://91137241188537", texture = "rbxassetid://129495652400677", size = Vector3.new(2.59, 1.03, 0.96) },
+
+	-- Crystal-stone dragon set (violet crystal plates on grey rock, wingless).
+	dragon_g_body = { mesh = "rbxassetid://111698488874851", texture = "rbxassetid://87247359147190", size = Vector3.new(5.59, 6.27, 4.61) },
+	dragon_g_head = { mesh = "rbxassetid://124868495914876", texture = "rbxassetid://132034403775245", size = Vector3.new(3.92, 3.56, 3.34) },
+	dragon_g_tail = { mesh = "rbxassetid://82511318265204", texture = "rbxassetid://80652273586692", size = Vector3.new(4.12, 2.97, 5.10) },
+}
+
+-- Offsets are model-local studs with the model's ground plane at y = 0 and the
+-- dragon facing -Z (the same convention as the procedural rigs).
+Models.DRAGONS = {
+	dragon_e = {
+		body = { key = "dragon_e_body", offset = Vector3.new(0.01, 3.16, -1.23), size = ASSETS.dragon_e_body.size },
+		head = { key = "dragon_e_head", offset = Vector3.new(0.02, 6.62, -1.69), size = ASSETS.dragon_e_head.size },
+		wingL = { key = "dragon_e_wingL", offset = Vector3.new(-2.53, 4.94, -1.03), size = ASSETS.dragon_e_wingL.size },
+		wingR = { key = "dragon_e_wingR", offset = Vector3.new(2.56, 4.94, -1.02), size = ASSETS.dragon_e_wingR.size },
+		tail = { key = "dragon_e_tail", offset = Vector3.new(-0.70, 1.49, 1.19), size = ASSETS.dragon_e_tail.size },
+		wingPivot = Vector3.new(0, 5.0, -1.1),
+		tailPivot = Vector3.new(0, 2.5, 0.5),
+		headPivot = Vector3.new(0, 5.4, -1.4),
+		scale = 0.82,
+	},
+	dragon_c = {
+		body = { key = "dragon_c_body", offset = Vector3.new(0.02, 2.72, -1.69), size = ASSETS.dragon_c_body.size },
+		head = { key = "dragon_c_head", offset = Vector3.new(0.02, 6.10, -2.21), size = ASSETS.dragon_c_head.size },
+		wingL = { key = "dragon_c_wingL", offset = Vector3.new(-2.51, 5.51, -2.40), size = ASSETS.dragon_c_wingL.size },
+		wingR = { key = "dragon_c_wingR", offset = Vector3.new(2.54, 5.52, -2.39), size = ASSETS.dragon_c_wingR.size },
+		tail = { key = "dragon_c_tail", offset = Vector3.new(-0.98, 1.52, 0.96), size = ASSETS.dragon_c_tail.size },
+		wingPivot = Vector3.new(0, 4.7, -1.5),
+		tailPivot = Vector3.new(0, 2.4, 0.4),
+		headPivot = Vector3.new(0, 4.8, -1.7),
+		scale = 0.9,
+	},
+	dragon_serpent = {
+		body = { key = "dragon_s_body", offset = Vector3.new(0.02, 3.20, 0.01), size = ASSETS.dragon_s_body.size },
+		head = { key = "dragon_s_head", offset = Vector3.new(0.04, 5.79, -1.08), size = ASSETS.dragon_s_head.size },
+		tail = { key = "dragon_s_tail", offset = Vector3.new(0.48, 1.80, 2.19), size = ASSETS.dragon_s_tail.size },
+		wingPivot = Vector3.new(0, 3.8, -0.5),
+		tailPivot = Vector3.new(0, 2.6, 1.5),
+		headPivot = Vector3.new(0, 4.6, -0.8),
+		scale = 0.82,
+	},
+	dragon_golem = {
+		body = { key = "dragon_g_body", offset = Vector3.new(0.02, 3.14, -1.26), size = ASSETS.dragon_g_body.size },
+		head = { key = "dragon_g_head", offset = Vector3.new(0.02, 6.22, -2.01), size = ASSETS.dragon_g_head.size },
+		tail = { key = "dragon_g_tail", offset = Vector3.new(0.02, 1.93, 1.15), size = ASSETS.dragon_g_tail.size },
+		wingPivot = Vector3.new(0, 3.8, -0.5),
+		tailPivot = Vector3.new(0, 2.6, 0.4),
+		headPivot = Vector3.new(0, 5.4, -1.6),
+		scale = 0.82,
+	},
+} :: { [string]: DragonSpec }
+
+local templates: { [string]: any } = {}
+
+local function buildTemplate(key: string): MeshPart?
+	local def = ASSETS[key]
+	if not def then return nil end
+	local ok, res = pcall(function()
+		return AssetService:CreateMeshPartAsync(def.mesh, {
+			CollisionFidelity = Enum.CollisionFidelity.Box,
+			RenderFidelity = Enum.RenderFidelity.Automatic,
+		})
+	end)
+	if not ok or not res then return nil end
+	local meshPart = res :: MeshPart
+	pcall(function()
+		meshPart.TextureID = def.texture
+	end)
+	meshPart.Name = key
+	meshPart.Anchored = true
+	meshPart.CanCollide = false
+	meshPart.CanQuery = false
+	meshPart.CanTouch = false
+	meshPart.CastShadow = true
+	meshPart.Size = def.size
+	meshPart.Parent = nil
+	return meshPart
+end
+
+-- Returns a fresh MeshPart for a registered key, or nil when unavailable.
+function Models.create(key: string): MeshPart?
+	local cached = templates[key]
+	if cached == false then return nil end
+	if cached == nil then
+		local built = buildTemplate(key)
+		if not built then
+			templates[key] = false
+			return nil
+		end
+		templates[key] = built
+		cached = built
+	end
+	local copy = (cached :: MeshPart):Clone()
+	copy.Anchored = true
+	copy.CanCollide = false
+	copy.CanQuery = false
+	copy.CanTouch = false
+	return copy
+end
+
+function Models.assetSize(key: string): Vector3?
+	local def = ASSETS[key]
+	return def and def.size or nil
+end
+
+-- Assemble a sculpted dragon from a set ("dragon_e", "dragon_c", ...) as static
+-- anchored parts under `parent`, rooted at `cf`, scaled by `scale`. Returns the
+-- model (with a "body" MeshPart child) or nil if the set is unavailable.
+function Models.dragon(parent: Instance, cf: CFrame, scale: number, setName: string, tint: Color3?, namePrefix: string?): Model?
+	local spec = Models.DRAGONS[setName]
+	if not spec then return nil end
+	local model = Instance.new("Model")
+	model.Name = (namePrefix or "Dragon") .. "_" .. setName
+	local list: { any } = {
+		{ "body", spec.body },
+		{ "head", spec.head },
+		{ "tail", spec.tail },
+	}
+	if spec.wingL then table.insert(list, { "wingL", spec.wingL }) end
+	if spec.wingR then table.insert(list, { "wingR", spec.wingR }) end
+	for _, entry in list do
+		local part = Models.create(entry[2].key)
+		if not part then
+			model:Destroy()
+			return nil
+		end
+		part.Name = entry[1]
+		part.Size = entry[2].size * scale
+		part.CFrame = cf * CFrame.new(entry[2].offset * scale)
+		if tint then part.Color = tint end
+		part.Parent = model
+	end
+	model.Parent = parent
+	return model
+end
+
+-- Place a single mesh upright with its base resting on `pos`, scaled uniformly
+-- so its height is `height` studs. Returns nil if the mesh is unavailable.
+function Models.place(key: string, parent: Instance, pos: Vector3, height: number, yaw: number?, tint: Color3?): MeshPart?
+	local part = Models.create(key)
+	local def = ASSETS[key]
+	if not part or not def then return nil end
+	local scale = height / def.size.Y
+	part.Size = def.size * scale
+	part.CFrame = CFrame.new(pos + Vector3.new(0, height * 0.5, 0)) * CFrame.Angles(0, yaw or 0, 0)
+	if tint then part.Color = tint end
+	part.Parent = parent
+	return part
+end
+
+-- Place a sculpted egg with its base at `bottomCenter`, `height` studs tall.
+function Models.egg(parent: Instance, bottomCenter: Vector3, height: number, tint: Color3?, runeStyle: boolean?): MeshPart?
+	local key = runeStyle and "rune_egg" or "egg"
+	local part = Models.create(key)
+	local def = ASSETS[key]
+	if not part or not def then return nil end
+	local scale = height / def.size.Y
+	part.Size = def.size * scale
+	part.CFrame = CFrame.new(bottomCenter + Vector3.new(0, height * 0.5, 0)) * CFrame.Angles(0, math.rad(18), 0)
+	if tint then part.Color = tint end
+	part.Parent = parent
+	return part
+end
+
+-- Soften a strong colour so it can multiply a painted texture without
+-- muddying the artwork: 0 = untouched texture, 1 = fully tinted.
+function Models.tintFor(color: Color3, amount: number): Color3
+	return Color3.new(1, 1, 1):Lerp(color, math.clamp(amount, 0, 1))
+end
+
+return Models

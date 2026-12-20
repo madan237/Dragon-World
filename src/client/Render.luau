@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Rarities = require(Shared.Rarities)
 local Species = require(Shared.Species)
+local Models = require(Shared.Models)
 local Vfx = require(script.Parent.Vfx)
 
 local GOLD = Color3.fromRGB(255, 214, 120)
@@ -66,6 +67,17 @@ type Plan = {
 	extras: { string },
 }
 
+type MeshRig = {
+	setName: string,
+	scale: number,
+	spec: Models.DragonSpec,
+	body: MeshPart,
+	head: MeshPart,
+	wingL: MeshPart?,
+	wingR: MeshPart?,
+	tail: MeshPart,
+}
+
 type Rig = {
 	root: BasePart,
 	model: Model,
@@ -73,6 +85,7 @@ type Rig = {
 	scale: number,
 	plan: Plan,
 	parts: { [string]: BasePart },
+	mesh: MeshRig?,
 	wings: { BasePart },
 	tail: { BasePart },
 	legs: { BasePart },
@@ -136,7 +149,165 @@ local function put(rig: Rig, key: string, target: CFrame)
 	if p then p.CFrame = target end
 end
 
+-- Body plans that use the sculpted Studio-generated dragon meshes. The mesh is
+-- split into body / head / wings / tail, so it animates with the same wing-beat
+-- clock, tail wave and head look as the procedural rigs.
+local MESH_BODIES: { [string]: boolean } = {
+	drake = true,
+	wyvern = true,
+	gryphon = true,
+	serpent = true,
+	leviathan = true,
+	hydra = true,
+	golem = true,
+	wolf = true,
+	tortoise = true,
+}
+
 local poseRig: (Rig, number, number) -> ()
+
+local function buildMeshRig(rig: Rig, model: Model, sp: any, tier: number, s: number, celColor: Color3): boolean
+	local setName = "dragon_e"
+	if sp.body == "serpent" or sp.body == "leviathan" or sp.body == "hydra" then
+		setName = "dragon_serpent"
+	elseif sp.body == "golem" or sp.body == "wolf" or sp.body == "tortoise" then
+		setName = "dragon_golem"
+	elseif tier >= 5 or (sp.globalIndex % 4 == 0) then
+		setName = "dragon_c"
+	end
+	local spec = Models.DRAGONS[setName]
+	if not spec then return false end
+	local ms = spec.scale * s
+	local tint = Models.tintFor(sp.colors.primary, 0.42)
+	local body = Models.create(spec.body.key)
+	local head = Models.create(spec.head.key)
+	local tail = Models.create(spec.tail.key)
+	local wingL = spec.wingL and Models.create(spec.wingL.key) or nil
+	local wingR = spec.wingR and Models.create(spec.wingR.key) or nil
+	if not body or not head or not tail then
+		if body then body:Destroy() end
+		if head then head:Destroy() end
+		if tail then tail:Destroy() end
+		if wingL then wingL:Destroy() end
+		if wingR then wingR:Destroy() end
+		return false
+	end
+	local function setup(p: MeshPart, partSpec: Models.DragonPartSpec, name: string)
+		p.Name = name
+		p.Size = partSpec.size * ms
+		p.Color = tint
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = true
+		p.Parent = model
+	end
+	setup(body, spec.body, "meshBody")
+	setup(head, spec.head, "meshHead")
+	setup(tail, spec.tail, "meshTail")
+	if wingL and spec.wingL then setup(wingL, spec.wingL, "meshWingL") end
+	if wingR and spec.wingR then setup(wingR, spec.wingR, "meshWingR") end
+	rig.mesh = {
+		setName = setName,
+		scale = ms,
+		spec = spec,
+		body = body,
+		head = head,
+		wingL = wingL,
+		wingR = wingR,
+		tail = tail,
+	}
+	-- Celestial trim rides on the sculpted parts: sparks on chest, tail and
+	-- wing tips, a warm gold core on the chest and a light for high rarities.
+	rig.parts.core = part(model, "core", Vector3.new(0.55, 0.55, 0.55) * s, sp.colors.accent, Enum.Material.Neon, Enum.PartType.Ball)
+	attachSpark(body, celColor, 1 + tier * 0.6, 0.7 + tier * 0.06)
+	attachSpark(tail, celColor, 0.8 + tier * 0.4, 0.55 + tier * 0.05)
+	if tier >= 3 then
+		if wingL then attachSpark(wingL, WHITE_GOLD, 1 + tier * 0.3, 0.6) end
+		if wingR then attachSpark(wingR, WHITE_GOLD, 1 + tier * 0.3, 0.6) end
+	end
+	if tier >= 4 then
+		attachSpark(head, GOLD, 0.8 + tier * 0.25, 0.5)
+	end
+	if tier >= 5 then
+		local light = Instance.new("PointLight")
+		light.Name = "DK_CelestialLight"
+		light.Color = GOLD
+		light.Brightness = 0.45 + tier * 0.16
+		light.Range = 7 + tier
+		light.Shadows = false
+		light.Parent = body
+	end
+	-- Gold energy wisp trail from the tail tip.
+	local tipZ = spec.tail.size.Z * 0.42 * ms
+	local a0 = Instance.new("Attachment")
+	a0.Position = Vector3.new(0, 0, tipZ)
+	a0.Parent = tail
+	local a1 = Instance.new("Attachment")
+	a1.Position = Vector3.new(0, 0, tipZ + 0.9 * s)
+	a1.Parent = tail
+	local tr = Instance.new("Trail")
+	tr.Name = "DK_TailWisp"
+	tr.Attachment0 = a0
+	tr.Attachment1 = a1
+	tr.Color = ColorSequence.new(GOLD, sp.colors.accent)
+	tr.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.25),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	tr.Lifetime = 0.3
+	tr.MinLength = 0
+	tr.WidthScale = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(1, 0.1),
+	})
+	tr.Parent = tail
+	return true
+end
+
+local function poseMeshRig(rig: Rig, cf: CFrame, pitch: number, bank: number, t: number, fp: number, e: number, squash: number, bob: number, s: number)
+	local m = rig.mesh
+	if not m then return end
+	local ms = m.scale
+	local spec = m.spec
+	local meshBase = cf * CFrame.Angles(pitch, 0, bank * 0.85) * CFrame.new(0, 0.25 * s + bob, 0)
+	local function around(pivotLocal: Vector3, rot: CFrame, offset: Vector3): CFrame
+		local p = pivotLocal * ms
+		return meshBase * CFrame.new(p) * rot * CFrame.new(offset * ms - p)
+	end
+	local breathe = math.sin(t * 1.35 + rig.phase)
+	m.body.CFrame = meshBase * CFrame.new(spec.body.offset * ms) * CFrame.Angles(0, 0, breathe * 0.02)
+	local idle = 1 - 0.55 * e
+	local nod = math.sin(fp - 0.7) * 0.05 * (0.35 + e) + math.sin(t * 2.1 + rig.phase) * 0.03
+	local lookYaw = math.sin(t * 0.85 + rig.phase * 1.7) * 0.14 * idle + bank * 0.3
+	m.head.CFrame = around(spec.headPivot, CFrame.Angles(nod * 0.8 + pitch * 0.25, lookYaw, -bank * 0.22), spec.head.offset)
+	local up = math.sin(fp)
+	local upStroke = 0.5 + 0.5 * math.sin(fp - 0.35)
+	local flapAmp = 0.16 + e * 0.55 + squash * 0.12
+	local flap = 0.08 + up * flapAmp * (1 - 0.35 * squash)
+	local sweep = 0.05 + 0.15 * e * upStroke + squash * 0.32
+	if m.wingL and spec.wingL then
+		m.wingL.CFrame = around(Vector3.new(-spec.wingPivot.X, spec.wingPivot.Y, spec.wingPivot.Z), CFrame.Angles(0, sweep, -flap), spec.wingL.offset)
+	end
+	if m.wingR and spec.wingR then
+		m.wingR.CFrame = around(spec.wingPivot, CFrame.Angles(0, -sweep, flap), spec.wingR.offset)
+	end
+	local swim = t * (1.9 + e * 3.2) + rig.phase
+	local tailYaw = math.sin(swim) * (0.14 + 0.16 * e) + bank * 0.35
+	local tailLift = (-0.04 - 0.1 * e) + math.sin(swim * 0.85 + 1.1) * (0.06 + 0.06 * e) + pitch * 0.3
+	m.tail.CFrame = around(spec.tailPivot, CFrame.Angles(tailLift, tailYaw, 0), spec.tail.offset)
+	put(
+		rig,
+		"core",
+		meshBase
+			* CFrame.new(
+				0,
+				spec.body.offset.Y * ms,
+				(spec.body.offset.Z - spec.body.size.Z * 0.5 - 0.05) * ms
+			)
+	)
+end
 
 function Render.buildRig(root: BasePart, speciesId: string, scale: number, pursuing: boolean?): Rig?
 	local sp = Species.ById[speciesId]
@@ -162,6 +333,7 @@ function Render.buildRig(root: BasePart, speciesId: string, scale: number, pursu
 		scale = s,
 		plan = plan,
 		parts = {},
+		mesh = nil,
 		wings = {},
 		tail = {},
 		legs = {},
@@ -179,6 +351,13 @@ function Render.buildRig(root: BasePart, speciesId: string, scale: number, pursu
 		yawRate = 0,
 		lastFwd = Vector3.new(0, 0, -1),
 	}
+	local tier = Rarities.get(sp.rarity).tier
+	local celColor = GOLD:Lerp(c.accent, 0.35)
+	local usedMesh = false
+	if MESH_BODIES[sp.body] then
+		usedMesh = buildMeshRig(rig, model, sp, tier, s, celColor)
+	end
+	if not usedMesh then
 	local M = Enum.Material.SmoothPlastic
 	-- torso
 	local torso = part(model, "torso", Vector3.new(3.2, 2.6, 5.2) * s * plan.torso, c.primary, M)
@@ -284,8 +463,6 @@ function Render.buildRig(root: BasePart, speciesId: string, scale: number, pursu
 	-- Celestial trim: star sparkles on chest, paw and wing tips, a warm gold
 	-- core, a flowing tail wisp and (high rarity) a soft light. Rarity sets
 	-- the intensity, so a Common glints and a Divine burns.
-	local tier = Rarities.get(sp.rarity).tier
-	local celColor = GOLD:Lerp(c.accent, 0.35)
 	rig.parts.core = part(model, "core", Vector3.new(0.55, 0.55, 0.55) * s, c.accent, Enum.Material.Neon, Enum.PartType.Ball)
 	attachSpark(torso, celColor, 1 + tier * 0.6, 0.7 + tier * 0.06)
 	attachSpark(rig.parts.tailtip, celColor, 0.8 + tier * 0.4, 0.55 + tier * 0.05)
@@ -334,6 +511,7 @@ function Render.buildRig(root: BasePart, speciesId: string, scale: number, pursu
 		})
 		tr.Parent = rig.parts.tailtip
 	end
+	end -- procedural rigs
 	Render.rigs[root] = rig
 	-- Elemental aura particles around every dragon rig (destroyed with the
 	-- root). Arena fighters and the hatch reveal burn brightest.
@@ -444,6 +622,12 @@ poseRig = function(rig: Rig, t: number, dt: number)
 	local bob = (math.sin(fp - 1.15) * (0.16 + 0.45 * e) + breathe * 0.10 * (1 - 0.4 * e)) * s
 
 	local base = cf * CFrame.Angles(pitch, 0, bank * 0.85) * CFrame.new(0, 1.2 * s + bob, 0)
+
+	-- Sculpted mesh rigs animate their body / head / wings / tail directly.
+	if rig.mesh then
+		poseMeshRig(rig, cf, pitch, bank, t, fp, e, squash, bob, s)
+		return
+	end
 
 	-- 3. Torso, belly, spikes ------------------------------------------------
 	put(rig, "torso", base)

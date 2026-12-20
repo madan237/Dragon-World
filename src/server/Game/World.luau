@@ -25,6 +25,7 @@ local Eggs = require(Shared.Eggs)
 local Rarities = require(Shared.Rarities)
 local Util = require(Shared.Util)
 local Net = require(Shared.Net)
+local Models = require(Shared.Models)
 
 local Build = require(script.Parent.Parent.World.Build)
 local TerrainService = require(script.Parent.Parent.World.Terrain)
@@ -376,11 +377,22 @@ local function buildEggVisual(parent: Instance, speciesId: string): Model
 	elseif tier >= 5 then
 		shellMaterial = Enum.Material.Marble
 	end
-	local body = Build.ball(model, CFrame.new(0, h * 0.5, 0), Vector3.new(w, h, w), design.shellColor, shellMaterial)
-	body.Name = "Shell"
-	if tier >= 5 then body.Reflectance = 0.14 end
+	-- Sculpted egg mesh first (rune-banded for low tiers, celestial for Epic+),
+	-- tinted with the species shell colour so every species stays distinct.
+	local sculpted = Models.egg(model, Vector3.zero, h, Models.tintFor(design.shellColor, 0.42), tier < 4)
+	local body: BasePart
+	if sculpted then
+		body = sculpted
+		body.Name = "Shell"
+		if tier >= 5 then body.Reflectance = 0.14 end
+	else
+		local ball = Build.ball(model, CFrame.new(0, h * 0.5, 0), Vector3.new(w, h, w), design.shellColor, shellMaterial)
+		ball.Name = "Shell"
+		if tier >= 5 then ball.Reflectance = 0.14 end
+		body = ball
+	end
 	-- Trim: polished colour bands low, neon gold rune bands high.
-	for i = 1, design.bandCount do
+	for i = 1, (sculpted and 0 or design.bandCount) do
 		local y = h * (i / (design.bandCount + 1))
 		local bandColor
 		if tier >= 4 then
@@ -397,8 +409,8 @@ local function buildEggVisual(parent: Instance, speciesId: string): Model
 		}, model)
 		band.Name = "Band"
 	end
-	-- Rune studs around the shell for Rare and above.
-	if tier >= 3 then
+	-- Rune studs around the shell for Rare and above (procedural fallback only).
+	if tier >= 3 and not sculpted then
 		for i = 1, 4 do
 			local a = i / 4 * math.pi * 2
 			local rune = Build.part({
@@ -410,7 +422,7 @@ local function buildEggVisual(parent: Instance, speciesId: string): Model
 			rune.Name = "Rune"
 		end
 	end
-	for i = 1, math.min(5, design.spotCount) do
+	for i = 1, (sculpted and 0 or math.min(5, design.spotCount)) do
 		local a = (i / 5) * math.pi * 2
 		Build.ball(model, CFrame.new(math.cos(a) * w * 0.42, h * 0.45 + math.sin(a * 1.7) * h * 0.24, math.sin(a) * w * 0.42), Vector3.new(w * 0.14, w * 0.14, w * 0.14), design.accentColor, Enum.Material.Neon)
 	end
