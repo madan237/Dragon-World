@@ -107,9 +107,9 @@ local function route(player: Player, kind: string, data: any)
 	elseif kind == Net.REQ.DISPLAY_DRAGON or kind == Net.REQ.DISPLAY_TOGGLE then
 		Inventory.displayDragon(player, data.uid)
 	elseif kind == Net.REQ.TRAIN_START then
-		Kingdoms.startTraining(player)
+		Kingdoms.toggleTraining(player)
 	elseif kind == Net.REQ.TRAIN_STOP then
-		Kingdoms.stopTraining(player)
+		Kingdoms.pauseTraining(player)
 	elseif kind == Net.REQ.BUY_TREADMILL then
 		Kingdoms.buyTreadmill(player)
 	elseif kind == Net.REQ.CLAIM_KINGDOM then
@@ -308,7 +308,15 @@ function Session.start()
 						end
 						Session.stamina[player.UserId] = stamina
 						local speed = sprinting and math.max(base, Config.SPRINT_SPEED * mult) or base
-						humanoid.WalkSpeed = speed
+						if Kingdoms.isTraining(player) then
+							-- Held on the treadmill belt: no walking, but jumping
+							-- keeps air control so the runner can hop off.
+							local state = humanoid:GetState()
+							local airborne = state == Enum.HumanoidStateType.Jumping or state == Enum.HumanoidStateType.Freefall
+							humanoid.WalkSpeed = airborne and base or 0
+						else
+							humanoid.WalkSpeed = speed
+						end
 					end
 				end
 			end)

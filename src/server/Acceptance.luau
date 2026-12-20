@@ -198,14 +198,25 @@ function Acceptance.run()
 	local upgraded = Kingdoms.upgrade(player)
 	log("kingdom-upgrade", upgraded and plot.tier >= 2, "tier=" .. tostring(plot.tier))
 
-	-- Treadmill training
+	-- Treadmill training: only counts while standing on the belt; stepping
+	-- off stops it. Start away from the belt must be refused.
+	local stand = Kingdoms.treadmillStandPosition(plot.id)
 	root.CFrame = CFrame.new(plot.center + Vector3.new(0, 6, 0))
-	Kingdoms.startTraining(player)
+	local startedOffBelt = Kingdoms.startTraining(player)
+	log("treadmill-off-belt", startedOffBelt == false and (player:GetAttribute("TreadmillSpeed") or 0) == 0, "refused away from belt")
+	if stand then root.CFrame = stand end
+	task.wait(0.4) -- let the character land on the belt deck
 	local ptsBefore = profile.speedPoints
+	local startedOnBelt = Kingdoms.startTraining(player)
 	for _ = 1, 20 do
 		Kingdoms.trainTick(0.5)
 	end
-	log("treadmill", profile.speedPoints > ptsBefore, string.format("points %.1f -> %.1f level=%d", ptsBefore, profile.speedPoints, profile.speedLevel))
+	local runSpeed = player:GetAttribute("TreadmillSpeed") or 0
+	log("treadmill", startedOnBelt and profile.speedPoints > ptsBefore and runSpeed > 0, string.format("points %.1f -> %.1f level=%d runSpeed=%.1f", ptsBefore, profile.speedPoints, profile.speedLevel, runSpeed))
+	-- Step off the belt: the next tick must end training.
+	root.CFrame = CFrame.new(plot.center + Vector3.new(0, 6, 0))
+	Kingdoms.trainTick(0.5)
+	log("treadmill-step-off", (player:GetAttribute("TreadmillSpeed") or 0) == 0 and not Kingdoms.isTraining(player), "runSpeed=" .. tostring(player:GetAttribute("TreadmillSpeed")))
 	Kingdoms.stopTraining(player)
 
 	-- Income

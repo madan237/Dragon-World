@@ -31,9 +31,11 @@ type PlotState = {
 	folder: Model,
 	court: Model?,
 	treadmill: Model?,
+	treadmillPos: Vector3?,
 	belt: { BasePart },
 	beltOffset: number,
 	trainers: { [number]: number },
+	suppressed: { [number]: boolean },
 	hatchery: { [number]: string },
 }
 
@@ -48,6 +50,58 @@ Kingdoms.penHook = nil :: any
 local GROUND = 12.4 -- center terrace top
 -- Per-player timestamp of the last treadmill stats broadcast (throttled).
 local statsSentAt: { [number]: number } = {}
+
+-- Treadmill geometry. The belt deck runs along local X with the console at the
+-- -X end; the runner stands on the belt facing the console. Belt slats top out
+-- at treadmillPos.Y + 3.0, so a standing HumanoidRootPart sits 6 studs above
+-- treadmillPos (root is 3 studs above the feet).
+local BELT_HALF_X = 12.2
+local BELT_HALF_Z = 4.2
+local BELT_STAND = Vector3.new(2, 6.0, 0)
+local BELT_FACING = Vector3.new(-1, 0, 0)
+local BELT_MIN_Y = 4.4 -- root must be at/above belt-top standing height
+local BELT_MAX_Y = 9.2 -- higher means jumping/teleported off
+
+local function treadmillStandCFrame(plot: PlotState): CFrame
+	local p = plot.treadmillPos or (plot.center + Vector3.new(0, 0, 0))
+	local stand = p + BELT_STAND
+	return CFrame.lookAt(stand, stand + BELT_FACING)
+end
+
+-- World CFrame where a runner stands on the plot's treadmill belt, facing the
+-- console. Returns nil for an unknown plot.
+function Kingdoms.treadmillStandPosition(plotId: number): CFrame?
+	local plot = Kingdoms.plots[plotId]
+	if not plot or not plot.treadmillPos then return nil end
+	return treadmillStandCFrame(plot)
+end
+
+-- True only when a world position is actually on the treadmill belt (not just
+-- somewhere on the compound). Training is gated on this.
+function Kingdoms.isOnTreadmill(plotId: number, pos: Vector3): boolean
+	local plot = Kingdoms.plots[plotId]
+	if not plot or not plot.treadmillPos then return false end
+	if typeof(pos) ~= "Vector3" then return false end
+	local rel = pos - plot.treadmillPos
+	return math.abs(rel.X) <= BELT_HALF_X
+		and math.abs(rel.Z) <= BELT_HALF_Z
+		and rel.Y >= BELT_MIN_Y
+		and rel.Y <= BELT_MAX_Y
+end
+
+-- Run speed (studs/sec) the belt drives while training: faster with every
+-- treadmill upgrade. Tier 1 = 6, tier 8 = 18.6.
+function Kingdoms.treadmillRunSpeed(tier: number): number
+	local t = math.clamp(math.floor(tonumber(tier) or 1), 1, Config.TREADMILL_TIERS)
+	return 6 + (t - 1) * 1.8
+end
+
+function Kingdoms.isTraining(player: Player): boolean
+	local profile = Runtime.profile(player.UserId)
+	if not profile or not profile.kingdom then return false end
+	local plot = Kingdoms.plots[profile.kingdom.plotId]
+	return plot ~= nil and plot.trainers[player.UserId] ~= nil
+end
 
 local function towardRoadOf(plotId: number): number
 	return (plotId <= 3) and 1 or -1
@@ -205,7 +259,17 @@ local function treadmillStation(parent: Instance, pos: Vector3, tier: number, _p
 	local up = Upgrades.treadmill(tier)
 	local beltColor = Color3.fromRGB(58, 54, 58)
 	Build.box(model, CFrame.new(pos + Vector3.new(0, 1.3, 0)), Vector3.new(30, 2, 12), STONE_DARK, Enum.Material.Metal)
-	Build.box(model, CFrame.new(pos + Vector3.new(0, 2.6, 0)), Vector3.new(26, 0.5, 9), beltColor, Enum.Material.Rubber)
+	-- Collidable belt deck: its top face sits flush with the moving slats so a
+	-- runner actually stands ON the belt (top surface = pos.Y + 3.0).
+	Build.part({
+		name = "BeltDeck",
+		size = Vector3.new(26, 1.0, 9),
+		cf = CFrame.new(pos + Vector3.new(0, 2.5, 0)),
+		color = beltColor,
+		material = Enum.Material.Rubber,
+		collide = true,
+		query = true,
+	}, model)
 	for s = -1, 1, 2 do
 		Build.box(model, CFrame.new(pos + Vector3.new(0, 4, s * 4.9)), Vector3.new(28, 1.2, 0.6), Color3.fromHex(up.trim), Enum.Material.Metal)
 	end
@@ -219,7 +283,7 @@ local function treadmillStation(parent: Instance, pos: Vector3, tier: number, _p
 	for i = -6, 6 do
 		Build.box(model, CFrame.new(pos + Vector3.new(i * 1.9, 2.9, 0)), Vector3.new(1.7, 0.2, 8.6), (i % 2 == 0) and beltColor:Lerp(Color3.new(1, 1, 1), 0.06) or beltColor, Enum.Material.Rubber)
 	end
-	-- training prompt (server-side prompt triggers training)
+	-- training prompt: hops the runner onto the belt (or pauses when training)
 	local promptPart = Build.box(model, CFrame.new(pos + Vector3.new(0, 4.4, 7.4)), Vector3.new(6, 3, 0.6), Color3.fromHex(up.trim), Enum.Material.Metal)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Train"
@@ -398,6 +462,7 @@ function Kingdoms.rebuild(plotId: number)
 	-- Treadmill
 	if plot.treadmill then plot.treadmill:Destroy() end
 	local treadmillPos = center + Vector3.new(-side * 44, 0, 34)
+	plot.treadmillPos = treadmillPos
 	plot.treadmill = treadmillStation(folder, treadmillPos, plot.treadmillTier, plotId)
 	plot.belt = {}
 	plot.beltOrigin = treadmillPos + Vector3.new(0, 2.9, 0)
@@ -549,9 +614,11 @@ function Kingdoms.init()
 			folder = nil,
 			court = nil,
 			treadmill = nil,
+			treadmillPos = nil,
 			belt = {},
 			beltOffset = 0,
 			trainers = {},
+			suppressed = {},
 			hatchery = {},
 		}
 		-- Claim pedestal in front of the ruin.
@@ -708,6 +775,36 @@ function Kingdoms.buyTreadmill(player: Player): boolean
 	return true
 end
 
+local function characterParts(player: Player): (Model?, BasePart?, Humanoid?)
+	local char = player.Character
+	if not char then return nil, nil, nil end
+	local root = char:FindFirstChild("HumanoidRootPart")
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	return char, (root and root:IsA("BasePart")) and root or nil, hum
+end
+
+local function isAirborne(hum: Humanoid): boolean
+	local state = hum:GetState()
+	return state == Enum.HumanoidStateType.Jumping or state == Enum.HumanoidStateType.Freefall
+end
+
+-- Put the character on the belt facing the console and hold them there while
+-- they run in place (the Session speed loop keeps WalkSpeed at 0 while
+-- training; air control is restored mid-jump so jumping hops off the belt).
+local function holdOnBelt(player: Player, plot: PlotState)
+	local _, root, hum = characterParts(player)
+	if not root then return end
+	local cf = treadmillStandCFrame(plot)
+	root.CFrame = cf
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.AssemblyAngularVelocity = Vector3.zero
+	if hum then
+		hum.AutoRotate = false
+		hum.WalkSpeed = 0
+	end
+	player:SetAttribute("TreadmillSpeed", Kingdoms.treadmillRunSpeed(plot.treadmillTier))
+end
+
 function Kingdoms.toggleTraining(player: Player)
 	local profile = Runtime.profile(player.UserId)
 	if not profile or not profile.kingdom then
@@ -717,25 +814,47 @@ function Kingdoms.toggleTraining(player: Player)
 	local plot = Kingdoms.plots[profile.kingdom.plotId]
 	if not plot or plot.ownerUserId ~= player.UserId then return end
 	if plot.trainers[player.UserId] then
-		plot.trainers[player.UserId] = nil
-		player:SetAttribute("TreadmillSpeed", 0)
-		Profiles.markDirty(player.UserId)
-		Net.send(player, Net.EV.TOAST, { text = "Training paused.", kind = "info" })
+		Kingdoms.pauseTraining(player)
+		Net.send(player, Net.EV.TOAST, { text = "Training paused. Step off and back on to train again.", kind = "info" })
+		return
+	end
+	local _, root = characterParts(player)
+	if not root or not plot.treadmillPos then return end
+	if not Kingdoms.isOnTreadmill(plot.id, root.Position) then
+		-- The prompt sits beside the belt: hop the runner up onto it.
+		if (root.Position - plot.treadmillPos).Magnitude > 40 then
+			Net.send(player, Net.EV.TOAST, { text = "Step onto the treadmill belt to train.", kind = "info" })
+			return
+		end
+		root.CFrame = treadmillStandCFrame(plot)
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+	end
+	plot.suppressed[player.UserId] = nil
+	if Kingdoms.startTraining(player) then
+		local up = Upgrades.treadmill(plot.treadmillTier)
+		Net.send(player, Net.EV.TOAST, { text = "Training on the " .. up.name .. "! Press E or jump to hop off.", kind = "good" })
 	else
-		plot.trainers[player.UserId] = os.clock()
-		player:SetAttribute("TreadmillSpeed", 6)
-		Net.send(player, Net.EV.TOAST, { text = "Training! Keep near the treadmill.", kind = "good" })
+		Net.send(player, Net.EV.TOAST, { text = "Step onto the treadmill belt to train.", kind = "info" })
 	end
 end
 
+-- Starts training only if the runner is actually standing on their own
+-- treadmill belt. Returns false (and starts nothing) anywhere else.
 function Kingdoms.startTraining(player: Player): boolean
 	local profile = Runtime.profile(player.UserId)
 	if not profile or not profile.kingdom then return false end
 	local plot = Kingdoms.plots[profile.kingdom.plotId]
 	if not plot or plot.ownerUserId ~= player.UserId then return false end
-	if plot.trainers[player.UserId] then return true end
+	local _, root = characterParts(player)
+	if not root or not plot.treadmillPos then return false end
+	if not Kingdoms.isOnTreadmill(plot.id, root.Position) then return false end
+	if plot.trainers[player.UserId] then
+		player:SetAttribute("TreadmillSpeed", Kingdoms.treadmillRunSpeed(plot.treadmillTier))
+		return true
+	end
 	plot.trainers[player.UserId] = os.clock()
-	player:SetAttribute("TreadmillSpeed", 6)
+	holdOnBelt(player, plot)
 	return true
 end
 
@@ -745,8 +864,27 @@ function Kingdoms.stopTraining(player: Player)
 	if not profile or not profile.kingdom then return end
 	local plot = Kingdoms.plots[profile.kingdom.plotId]
 	if not plot then return end
-	plot.trainers[player.UserId] = nil
+	if plot.trainers[player.UserId] then
+		plot.trainers[player.UserId] = nil
+		Profiles.markDirty(player.UserId)
+	end
 	player:SetAttribute("TreadmillSpeed", 0)
+	local _, _, hum = characterParts(player)
+	if hum then
+		hum.WalkSpeed = Runtime.speed(profile)
+		hum.AutoRotate = true
+	end
+end
+
+-- Explicit pause while standing on the belt: stay paused until the player
+-- steps off and back on (or presses Train again).
+function Kingdoms.pauseTraining(player: Player)
+	local profile = Runtime.profile(player.UserId)
+	if not profile or not profile.kingdom then return end
+	local plot = Kingdoms.plots[profile.kingdom.plotId]
+	if not plot then return end
+	plot.suppressed[player.UserId] = true
+	Kingdoms.stopTraining(player)
 end
 
 function Kingdoms.displayPosition(plotId: number, slot: number): Vector3?
@@ -770,9 +908,11 @@ end
 
 function Kingdoms.trainTick(dt: number)
 	for _, plot in Kingdoms.plots do
-		-- Belt animation: slats scroll and wrap along the belt.
+		local runSpeed = Kingdoms.treadmillRunSpeed(plot.treadmillTier)
+		-- Belt animation: slats scroll and wrap along the belt, faster with
+		-- every treadmill upgrade and faster still while someone runs on it.
 		if plot.belt and #plot.belt > 0 and plot.beltOrigin then
-			local speed = (#plot.trainers > 0) and 6 or 0.6
+			local speed = (next(plot.trainers) ~= nil) and runSpeed or 0.6
 			plot.beltOffset = (plot.beltOffset + dt * speed) % 2.4
 			for i, slat in plot.belt do
 				if slat.Parent then
@@ -781,52 +921,75 @@ function Kingdoms.trainTick(dt: number)
 				end
 			end
 		end
+		-- Only runners still standing on the belt keep training.
 		for userId in pairs(plot.trainers) do
 			local player = Players:GetPlayerByUserId(userId)
 			local profile = Runtime.profile(userId)
-			local char = player and player.Character
-			local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local _, root, hum = nil, nil, nil
+			if player then _, root, hum = characterParts(player) end
 			if not player or not profile or not root then
 				plot.trainers[userId] = nil
 				if player then player:SetAttribute("TreadmillSpeed", 0) end
-			elseif (root.Position - plot.center).Magnitude > 150 then
-				plot.trainers[userId] = nil
-				player:SetAttribute("TreadmillSpeed", 0)
-				Net.send(player, Net.EV.TOAST, { text = "You left the treadmill.", kind = "info" })
 			else
-				player:SetAttribute("TreadmillSpeed", 6)
-				local rate = Upgrades.trainRate(plot.treadmillTier)
-				local gain = rate * dt
-				profile.speedPoints += gain
-				profile.strengthPoints += gain * 0.7
-				local need = Config.TRAIN_POINTS_PER_LEVEL
-				local leveled = false
-				while profile.speedPoints >= need and profile.speedLevel < Config.MAX_STAT_LEVEL do
-					profile.speedPoints -= need
-					profile.speedLevel += 1
-					leveled = true
+				local rel = root.Position - (plot.treadmillPos or plot.center)
+				local offBelt = math.abs(rel.X) > BELT_HALF_X or math.abs(rel.Z) > BELT_HALF_Z or rel.Y < BELT_MIN_Y
+				if offBelt then
+					Kingdoms.stopTraining(player)
+					Net.send(player, Net.EV.TOAST, { text = "You stepped off the treadmill. Training paused.", kind = "info" })
+				else
+					player:SetAttribute("TreadmillSpeed", runSpeed)
+					-- Mid-jump the runner gets air control back so they can hop
+					-- off the belt; no points accrue while airborne.
+					local airborne = hum ~= nil and isAirborne(hum)
+					if not airborne then
+						local rate = Upgrades.trainRate(plot.treadmillTier)
+						local gain = rate * dt
+						profile.speedPoints += gain
+						profile.strengthPoints += gain * 0.7
+						local need = Config.TRAIN_POINTS_PER_LEVEL
+						local leveled = false
+						while profile.speedPoints >= need and profile.speedLevel < Config.MAX_STAT_LEVEL do
+							profile.speedPoints -= need
+							profile.speedLevel += 1
+							leveled = true
+						end
+						while profile.strengthPoints >= need and profile.strengthLevel < Config.MAX_STAT_LEVEL do
+							profile.strengthPoints -= need
+							profile.strengthLevel += 1
+							leveled = true
+						end
+						if leveled then Profiles.markDirty(userId) end
+						-- Progress is broadcast at 5 Hz instead of every Heartbeat.
+						local clock = os.clock()
+						if clock - (statsSentAt[userId] or 0) >= 0.2 then
+							statsSentAt[userId] = clock
+							Net.send(player, Net.EV.STATS, {
+								speedLevel = profile.speedLevel,
+								strengthLevel = profile.strengthLevel,
+								speedPoints = math.floor(profile.speedPoints),
+								strengthPoints = math.floor(profile.strengthPoints),
+								need = need,
+							})
+						end
+					end
 				end
-				while profile.strengthPoints >= need and profile.strengthLevel < Config.MAX_STAT_LEVEL do
-					profile.strengthPoints -= need
-					profile.strengthLevel += 1
-					leveled = true
-				end
-				if leveled then Profiles.markDirty(userId) end
-				local humanoid = char and char:FindFirstChildOfClass("Humanoid")
-				if humanoid then
-					humanoid.WalkSpeed = Config.WALK_SPEED + profile.speedLevel * Config.SPEED_PER_LEVEL
-				end
-				-- Progress is broadcast at 5 Hz instead of every Heartbeat.
-				local clock = os.clock()
-				if clock - (statsSentAt[userId] or 0) >= 0.2 then
-					statsSentAt[userId] = clock
-					Net.send(player, Net.EV.STATS, {
-						speedLevel = profile.speedLevel,
-						strengthLevel = profile.strengthLevel,
-						speedPoints = math.floor(profile.speedPoints),
-						strengthPoints = math.floor(profile.strengthPoints),
-						need = need,
-					})
+			end
+		end
+		-- Stepping onto your own belt starts training automatically; stepping
+		-- off clears an explicit pause so the next step-on trains again.
+		if plot.ownerUserId then
+			for _, player in Players:GetPlayers() do
+				if player.UserId == plot.ownerUserId and not plot.trainers[player.UserId] then
+					local _, root, _ = characterParts(player)
+					local onBelt = root ~= nil and plot.treadmillPos ~= nil and Kingdoms.isOnTreadmill(plot.id, root.Position)
+					if onBelt and not plot.suppressed[player.UserId] then
+						if Kingdoms.startTraining(player) then
+							local up = Upgrades.treadmill(plot.treadmillTier)
+							Net.send(player, Net.EV.TOAST, { text = "Training on the " .. up.name .. "! Jump or press E to hop off.", kind = "good" })
+						end
+					elseif not onBelt then
+						plot.suppressed[player.UserId] = nil
+					end
 				end
 			end
 		end

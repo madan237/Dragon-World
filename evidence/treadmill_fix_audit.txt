@@ -1,0 +1,19 @@
+Game Started
+inject: injected
+clientTracks: treadmillSpeed=6 tracks=[http://www.roblox.com/asset/?id=507766388@1.00@Enum.AnimationPriority.Core, rbxassetid://114302219876492@1.00@Enum.AnimationPriority.Idle, rbxassetid://507767714@1.38@Enum.AnimationPriority.Movement]
+cam: -340.00,23.40,-379.00|-352.00,17.90,-396.00
+capture: saved /Users/madanmn/Documents/ChatGPT/ai training/Dragon-World/evidence/treadmill_training.jpg - Captured the Client view.
+[TREADMILL_AUDIT] claim true
+[TREADMILL_AUDIT] plot 1 treadmillPos -354, 12.399999618530273, -396 standPos -352, 18.399999618530273, -396 standLook -1, 0, 0
+[TREADMILL_AUDIT] beltDeck true collide true deckTopY 15.399999618530273
+[TREADMILL_AUDIT] runSpeedTiers 6 11.4 18.6
+[TREADMILL_AUDIT] offBeltStart refused=true attr=nil training=false
+[TREADMILL_AUDIT] onBelt training=true attr=6 walkSpeed=0 distToStand=0.00 onBelt=true
+[TREADMILL_AUDIT] after2s training=true attr=6 walkSpeed=0 distToStand=0.00 gain=4.8 autoRotate=false
+[TREADMILL_AUDIT] stepOff training=false attr=0 walkSpeed=16 expectedWalk=16 autoRotate=true
+[TREADMILL_AUDIT] promptToggle training=true attr=6 distToStand=0.00
+[TREADMILL_AUDIT] pauseOnBelt training=false attr=0 walkSpeed=16
+[TREADMILL_AUDIT] stepBackOn training=true attr=6 distToStand=0.00
+[TREADMILL_AUDIT] FINAL training=true charPos=-352, 18.3984375, -396
+[TREADMILL_AUDIT] DONE
+consoleErrors=0

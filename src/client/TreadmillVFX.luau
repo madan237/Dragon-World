@@ -24,6 +24,7 @@ local linesGui: ScreenGui? = nil
 local lines: { Frame } = {}
 local lineConn: RBXScriptConnection? = nil
 local paceConn: RBXScriptConnection? = nil
+local connectPace: () -> ()
 local trails: { Trail } = {}
 local footAtts: { Attachment } = {}
 local footConns: { RBXScriptConnection } = {}
@@ -119,6 +120,44 @@ local function makeTrail(foot: BasePart, color: ColorSequence, lightEmission: nu
 	table.insert(trails, trail)
 end
 
+local RUN_ANIM_R15 = "rbxassetid://507767714"
+local RUN_ANIM_R6 = "rbxassetid://180426354"
+local runAnim: Animation? = nil
+local runTrack: AnimationTrack? = nil
+
+-- Run in place on the belt: the server holds WalkSpeed at 0 while training, so
+-- the default animate script never plays its run loop. This Movement-priority
+-- track overrides the idle pose and speeds up with the treadmill tier.
+local function stopRunTrack()
+	if runTrack then
+		local t = runTrack
+		runTrack = nil
+		pcall(function() t:Stop(0.15) end)
+	end
+	if runAnim then runAnim:Destroy(); runAnim = nil end
+end
+
+local function startRunTrack(char: Model)
+	stopRunTrack()
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local animator = hum and hum:FindFirstChildOfClass("Animator")
+	if not hum or not animator then return end
+	local anim = Instance.new("Animation")
+	anim.AnimationId = (hum.RigType == Enum.HumanoidRigType.R15) and RUN_ANIM_R15 or RUN_ANIM_R6
+	local ok, track = pcall(function()
+		return animator:LoadAnimation(anim)
+	end)
+	if not ok or not track then
+		anim:Destroy()
+		return
+	end
+	runAnim = anim
+	runTrack = track
+	track.Looped = true
+	track.Priority = Enum.AnimationPriority.Movement
+	track:Play(0.12)
+end
+
 local function applyCharacter(char: Model)
 	clearTrails()
 	local humanoid = char:WaitForChild("Humanoid", 8)
@@ -134,36 +173,45 @@ local function applyCharacter(char: Model)
 		end
 	end
 	for _, t in trails do t.Enabled = speed > 0 end
+	if speed > 0 then
+		startRunTrack(char)
+		connectPace()
+	end
+end
 
-	-- Run-animation pace scales with treadmill speed (checked periodically
-	-- because animation tracks restart).
-	if paceConn then paceConn:Disconnect(); paceConn = nil end
+-- Attribute wiring ---------------------------------------------------------
+
+-- Run-animation pace scales with the treadmill speed attribute. Connected
+-- whenever training is active (re-connected after every pause, not just on
+-- character spawn) and disconnected when speed drops to 0.
+function connectPace()
+	if paceConn then return end
 	paceConn = RunService.Heartbeat:Connect(function()
 		if speed <= 0 then return end
-		local hum = char:FindFirstChildOfClass("Humanoid")
+		local char = localPlayer.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
 		if not hum then return end
 		local scale = math.clamp(1 + speed / 16, 1, 2.2)
+		if runTrack then runTrack:AdjustSpeed(scale) end
 		for _, track in hum:GetPlayingAnimationTracks() do
 			local n = string.lower(track.Animation.Name)
 			if string.find(n, "run") or string.find(n, "walk") or string.find(n, "sprint") then
-				track.SpeedScale = scale
+				track:AdjustSpeed(scale)
 			end
 		end
 	end)
 end
 
--- Attribute wiring ---------------------------------------------------------
-
 local function resetPace()
 	local char = localPlayer.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if not hum then return end
-	-- paceConn is disconnected when the treadmill stops, so undo its SpeedScale
+	-- paceConn is disconnected when the treadmill stops, so undo its playback speed
 	-- boost here or the run/walk tracks stay sped up forever.
 	for _, track in hum:GetPlayingAnimationTracks() do
 		local n = string.lower(track.Animation.Name)
 		if string.find(n, "run") or string.find(n, "walk") or string.find(n, "sprint") then
-			track.SpeedScale = 1
+			track:AdjustSpeed(1)
 		end
 	end
 end
@@ -172,8 +220,12 @@ local function update()
 	local on = speed > 0
 	if on then
 		startLines()
+		connectPace()
+		local char = localPlayer.Character
+		if char then startRunTrack(char) end
 	else
 		stopLines()
+		stopRunTrack()
 	end
 	for _, t in trails do t.Enabled = on end
 	if not on and paceConn then
