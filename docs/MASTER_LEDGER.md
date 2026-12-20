@@ -183,6 +183,8 @@ Omitted numbering rows are intentionally skipped.
 
 | 11.45 | Performance measurements | DONE | Phase 7 numbers from a live session: server workspace 7,831 parts / 18 models / 165 lights; client rendered 60.0 avg FPS over 180 frames with p95 frame 17.3 ms and worst 17.9 ms, 4,879 parts, 8 particle emitters, ~4.5 GB total client memory (Studio process, includes editor overhead); 2 region folders loaded near spawn (lazy streaming); 0 console errors. Evidence: evidence/performance_audit.txt |
 
+| 11.46 | Mobile touch-target audit | DONE | Measured every visible HUD button in a live client: **12 base buttons, smallest side 44 px, 0 under 44 px, 0 overlapping pairs**; the run controls measured directly are Drop 112x64 and Trap 112x64, both above the 44 px minimum. 0 console errors. Evidence: evidence/mobile_touch_audit.txt |
+
 
 ## 12. Final delivery
 | # | Deliverable | Status | Location |

@@ -1,0 +1,5 @@
+== MOBILE TOUCH AUDIT ==
+base: buttons=12 minSide=44 smallest=TextButton(Players.Battlefield0666.PlayerGui.DK_HUD.Frame.TextButton) under44=0 overlaps=0
+running: buttons=12 minSide=44 smallest=TextButton(Players.Battlefield0666.PlayerGui.DK_HUD.Frame.TextButton) under44=0 overlaps=0 runChildren=3
+== CONSOLE == errors=0
+run controls (direct measurement, forced visible): DK_DropButton 112x64, DK_TrapButton 112x64
