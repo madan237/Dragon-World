@@ -176,6 +176,8 @@ Omitted numbering rows are intentionally skipped.
 
 | 11.41 | Full 2-client acceptance: 21/21 PASS | DONE | A real Studio test with 2 clients (Player1, Player2) and `DKAutoTest` set ran the whole harness: every stage passed, including the two that need a second player - `second-player-theft PASS stole=true dropped=true picked=true pursuitTransferred=true secured2=true` and `conquest-2p PASS challenge=true accept=true battle2=true round=1 settled=true trophies 0/0->34/0`. No stage failed. Evidence: evidence/acceptance_2p.txt |
 
+| 11.42 | Divine Realm arrival reveal | DONE | Entering the Secret Divine Realm now plays a cinematic instead of only a toast: `Vfx.divineReveal` opens a reality tear, floods a 90-stud gold pillar with expanding rings, a 60-particle burst, core flash, motes and a screen flash with speed lines, and `Effects` layers the power + reward stingers. The server sends a targeted `divine_reveal` FX event to the visitor on entry. Live: handler created 15 neon parts, capture shows the pillar and radial speed lines, 0 console errors; acceptance `divine-realm` stage still PASS after the change. Frame evidence/divine_reveal.jpg; evidence/divine_reveal_audit.txt |
+
 
 ## 12. Final delivery
 | # | Deliverable | Status | Location |

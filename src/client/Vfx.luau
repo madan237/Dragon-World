@@ -933,6 +933,23 @@ function Vfx.power(powerId: string, position: Vector3, opts: { isLocal: boolean?
 	end
 end
 
+-- Arrival show for the Secret Divine Realm: a reality tear opens, gold light
+-- floods the landing point, and a slow ambience settles behind the player.
+function Vfx.divineReveal(position: Vector3)
+	local gold = Color3.fromRGB(255, 226, 130)
+	local white = Color3.fromRGB(255, 250, 235)
+	Vfx.realityTear(position + Vector3.new(0, 2, 0), Color3.fromRGB(200, 170, 255))
+	Vfx.pillar(position, gold, 90, 7, 1.6)
+	Vfx.ring(position + Vector3.new(0, 1, 0), gold, 10, { duration = 1.3, grow = 6, thickness = 0.7 })
+	Vfx.ring(position + Vector3.new(0, 3, 0), white, 6, { duration = 1.5, grow = 5 })
+	Vfx.burst(position + Vector3.new(0, 4, 0), gold, { count = 60, speedMin = 12, speedMax = 34, size = 1.4 })
+	Vfx.burst(position + Vector3.new(0, 2, 0), white, { count = 30, speedMin = 6, speedMax = 18, size = 1.0 })
+	Vfx.coreFlash(position + Vector3.new(0, 4, 0), gold, 9, 0.5)
+	Vfx.ambience(position, gold, "motes")
+	Vfx.flash(white, 0.6, 0.5)
+	Vfx.speedLines(gold, 0.7)
+end
+
 -- Colosseum -------------------------------------------------------------------
 
 -- Reality tear: the glitch reference (docs/VFX_REFERENCES.md #1) cut down to

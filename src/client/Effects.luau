@@ -81,6 +81,10 @@ local function onFx(payload: any)
 		if payload.userId == localPlayer.UserId then
 			Sfx.play("reward", 0.7)
 		end
+	elseif fx == "divine_reveal" then
+		Vfx.divineReveal(pos)
+		Sfx.play("power", 0.7)
+		Sfx.play("reward", 0.55)
 	elseif fx == "dragon_display" then
 		Vfx.dragonDisplay(pos, payload.speciesId)
 	elseif fx == "hatch_pulse" then

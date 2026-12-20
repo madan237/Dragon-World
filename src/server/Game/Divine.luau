@@ -191,6 +191,9 @@ function Divine.enter(player: Player): boolean
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if root then
 		root.CFrame = CFrame.new(RETURN_SPOT + Vector3.new(6, 8, 10))
+		-- Arrival reveal: the client opens a tear, floods gold light in and
+		-- plays the power stinger. Purely cosmetic, sent to the visitor only.
+		Net.send(player, Net.EV.FX, { kind = "divine_reveal", position = root.Position })
 	end
 	Runtime.toast(player, "You step into the Secret Divine Realm.", "good")
 	return true
