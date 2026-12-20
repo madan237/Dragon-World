@@ -8,6 +8,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
+local Elements = require(Shared.Elements)
+local Powers = require(Shared.Powers)
 local Net = require(Shared.Net)
 local Sfx = require(script.Parent.Sfx)
 local Vfx = require(script.Parent.Vfx)
@@ -29,6 +31,12 @@ local function onFx(payload: any)
 		if not localUse and not Vfx.near(pos, CULL) then return end
 		Vfx.power(payload.powerId, pos, { isLocal = localUse })
 		Sfx.play("power", localUse and 0.5 or 0.2)
+		-- Each element has its own cast voice on top of the shared power hit.
+		local power = Powers.ById[payload.powerId]
+		local element = power and Elements.ById[power.element]
+		if element then
+			Sfx.play("cast_" .. string.lower(element.id), localUse and 0.6 or 0.28)
+		end
 	elseif fx == "arena_clash" then
 		Vfx.arenaClash(payload)
 	elseif fx == "battle_power" then

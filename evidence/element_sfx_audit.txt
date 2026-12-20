@@ -1,0 +1,3 @@
+== SOUND BANK == roles=31 takes=72 loaded=72 missing=[]
+== ELEMENT CASTS == cast_ember=true:len 0.60 cast_frost=true:len 2.56 cast_storm=true:len 0.89 cast_cosmos=true:len 1.03
+== CONSOLE == errors=0
