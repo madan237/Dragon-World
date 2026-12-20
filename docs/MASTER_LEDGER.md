@@ -174,6 +174,8 @@ Omitted numbering rows are intentionally skipped.
 
 | 11.40 | Master-plan sweep | DONE | Re-checked the directive's measurable claims against the actual data and a live session: 15 regions contiguous over **30,720 studs**; **300 species** in **60 families**, 6 size classes, all 8 rarities populated (Common 24, Uncommon 48, Rare 70, Epic 72, Legendary 44, Mythical 26, Elemental 12, Divine 4); live wilderness at spawn = 8 nests, 8 guardians, 7 restocked eggs with 3 rarities; hub root built with Kingdoms + Shell; 0 console errors. Evidence: evidence/master_plan_sweep.txt |
 
+| 11.41 | Full 2-client acceptance: 21/21 PASS | DONE | A real Studio test with 2 clients (Player1, Player2) and `DKAutoTest` set ran the whole harness: every stage passed, including the two that need a second player - `second-player-theft PASS stole=true dropped=true picked=true pursuitTransferred=true secured2=true` and `conquest-2p PASS challenge=true accept=true battle2=true round=1 settled=true trophies 0/0->34/0`. No stage failed. Evidence: evidence/acceptance_2p.txt |
+
 
 ## 12. Final delivery
 | # | Deliverable | Status | Location |
