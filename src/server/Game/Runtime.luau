@@ -54,7 +54,11 @@ function Runtime.reward(player: Player, coins: number, text: string)
 end
 
 function Runtime.speed(profile): number
-	return Config.WALK_SPEED + (profile.speedLevel or 0) * Config.SPEED_PER_LEVEL
+	local base = Config.WALK_SPEED + (profile.speedLevel or 0) * Config.SPEED_PER_LEVEL
+	if (tonumber(profile.speedBoostUntil) or 0) > os.time() then
+		base *= (Config.STARTER_PACK_SPEED_MULTIPLIER or 2)
+	end
+	return base
 end
 
 return Runtime

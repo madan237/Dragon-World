@@ -19,6 +19,7 @@ local Models = require(Shared.Models)
 local Build = require(script.Parent.Parent.World.Build)
 local Runtime = require(script.Parent.Runtime)
 local Profiles = require(script.Parent.Parent.Data.Profiles)
+local Products = require(script.Parent.Products)
 
 local Kingdoms = {}
 
@@ -47,6 +48,8 @@ Kingdoms.onHatch = nil :: any
 -- "Place Egg Here" prompt (carried egg first, else an unplaced inventory egg).
 Kingdoms.hatchHook = nil :: any
 Kingdoms.penHook = nil :: any
+-- Hook set by Session for AnalyticsService onboarding funnel events.
+Kingdoms.onUpgrade = nil :: ((Player) -> ())?
 
 local GROUND = 12.4 -- center terrace top
 -- Per-player timestamp of the last treadmill stats broadcast (throttled).
@@ -121,9 +124,11 @@ local function penCenter(plot: PlotState): Vector3
 end
 
 -- Pen capacity grows with the kingdom tier: a starter compound holds 4 eggs,
--- then 6, then the full ring of 8.
+-- then 6, then the full ring of 8 (+2 with the Extra Slots gamepass).
 local function penSlots(plot: PlotState): number
-	return math.clamp(2 + (plot.tier or 1) * 2, 4, EGG_PEN.slots)
+	local owner = plot.ownerUserId and Runtime.player(plot.ownerUserId) or nil
+	local bonus = Products.extraDragonSlots(owner)
+	return math.clamp(2 + (plot.tier or 1) * 2 + bonus, 4, EGG_PEN.slots + bonus)
 end
 
 -- Ground position of the fenced egg pen for a plot.
@@ -533,7 +538,8 @@ function Kingdoms.rebuild(plotId: number)
 	-- row / 32 dragons), stretching the dragon quarter instead of crowding it.
 	plot.displayMarkers = {}
 	local display = profile and profile.displayed or {}
-	local displayCount = Upgrades.kingdom(tier).display
+	local owner = plot.ownerUserId and Runtime.player(plot.ownerUserId) or nil
+	local displayCount = Upgrades.kingdom(tier).display + Products.extraDragonSlots(owner)
 	local perRow = math.max(1, math.ceil(displayCount / 2))
 	local spacing = 11
 	local span = (perRow - 1) * spacing
@@ -554,6 +560,9 @@ function Kingdoms.rebuild(plotId: number)
 				if d.uid == uid then
 					marker:SetAttribute("SpeciesId", d.speciesId)
 					marker:SetAttribute("DragonName", d.name or Species.get(d.speciesId).name)
+					if d.mutation then
+						marker:SetAttribute("Mutation", d.mutation)
+					end
 				end
 			end
 		end
@@ -622,16 +631,29 @@ function Kingdoms.rebuild(plotId: number)
 			Build.cyl(folder, CFrame.new(pos + Vector3.new(0, 0.2, 0)), 0.5, 8.4, Color3.fromRGB(255, 214, 104), Enum.Material.WoodPlanks)
 			Build.cyl(folder, CFrame.new(pos + Vector3.new(0, 0.5, 0)), 0.3, 6.4, Color3.fromRGB(214, 162, 72), Enum.Material.WoodPlanks)
 			local design = Eggs.design(egg.speciesId)
-			local shell = Build.ball(folder, CFrame.new(pos + Vector3.new(0, 2.2, 0)), Vector3.new(3.6, 4.5, 3.6), design.shellColor, Enum.Material.Marble)
+			local mutInfo = Eggs.mutationInfo(egg.mutation)
+			local shellColor = mutInfo and design.shellColor:Lerp(Color3.fromHex(mutInfo.colorHex), 0.45) or design.shellColor
+			local shell = Build.ball(folder, CFrame.new(pos + Vector3.new(0, 2.2, 0)), Vector3.new(3.6, 4.5, 3.6), shellColor, Enum.Material.Marble)
 			shell.Name = "PlacedEgg"
+			if mutInfo then
+				shell:SetAttribute("Mutation", egg.mutation)
+				local hl = Instance.new("Highlight")
+				hl.Name = "MutationHighlight"
+				hl.FillColor = Color3.fromHex(mutInfo.colorHex)
+				hl.FillTransparency = 0.62
+				hl.OutlineColor = Color3.fromHex(mutInfo.outlineHex)
+				hl.OutlineTransparency = 0.05
+				hl.DepthMode = Enum.HighlightDepthMode.Occluded
+				hl.Parent = shell
+			end
 			for k = 1, 4 do
 				local a = k * 1.5
-				Build.ball(folder, CFrame.new(pos + Vector3.new(math.cos(a) * 1.5, 2.4 + math.sin(k * 2.1) * 0.7, math.sin(a) * 1.5)), Vector3.new(0.8, 0.7, 0.8), design.accentColor, Enum.Material.Neon)
+				Build.ball(folder, CFrame.new(pos + Vector3.new(math.cos(a) * 1.5, 2.4 + math.sin(k * 2.1) * 0.7, math.sin(a) * 1.5)), Vector3.new(0.8, 0.7, 0.8), mutInfo and Color3.fromHex(mutInfo.outlineHex) or design.accentColor, Enum.Material.Neon)
 			end
 			Build.cyl(folder, CFrame.new(pos + Vector3.new(0, 0.75, 0)), 0.4, 3.4, design.bandColor, Enum.Material.Marble)
 			local prompt = Instance.new("ProximityPrompt")
 			prompt.ActionText = "Hatch Egg"
-			prompt.ObjectText = Species.get(egg.speciesId).name .. " Egg"
+			prompt.ObjectText = Eggs.label(egg)
 			prompt.HoldDuration = 0.35
 			prompt.MaxActivationDistance = 15
 			prompt.RequiresLineOfSight = false
@@ -808,6 +830,7 @@ function Kingdoms.upgrade(player: Player): boolean
 	Kingdoms.broadcastPlot(plot.id)
 	Net.send(player, Net.EV.KINGDOM, { kingdom = profile.kingdom, tier = plot.tier })
 	Net.send(player, Net.EV.TOAST, { text = "Kingdom upgraded to " .. nextTier.name .. "!", kind = "good" })
+	if Kingdoms.onUpgrade then pcall(Kingdoms.onUpgrade, player) end
 	return true
 end
 
@@ -828,6 +851,7 @@ function Kingdoms.buyTreadmill(player: Player): boolean
 	Kingdoms.rebuild(plot.id)
 	Net.send(player, Net.EV.KINGDOM, { kingdom = profile.kingdom, tier = plot.tier })
 	Net.send(player, Net.EV.TOAST, { text = "Treadmill upgraded: " .. next.name, kind = "good" })
+	if Kingdoms.onUpgrade then pcall(Kingdoms.onUpgrade, player) end
 	return true
 end
 
@@ -1060,7 +1084,7 @@ function Kingdoms.incomeTick()
 			local total = 0
 			for _, d in profile.dragons do
 				local sp = Species.get(d.speciesId)
-				total += sp.incomePerMinute
+				total += sp.incomePerMinute * Eggs.mutationMultiplier(d.mutation)
 			end
 			local collectionBonus = math.min(Config.COLLECTION_INCOME_CAP, (function()
 				local n = 0
@@ -1069,12 +1093,17 @@ function Kingdoms.incomeTick()
 			end)())
 			local kingdomBonus = Upgrades.kingdomIncomeMultiplier(profile.kingdom.tier)
 			local treadmillBonus = 1 + (profile.kingdom.treadmillTier - 1) * Config.TREADMILL_INCOME_BONUS
-			local exact = total * (Config.INCOME_TICK / 60) * (1 + collectionBonus) * kingdomBonus * treadmillBonus
+			local player = Runtime.player(userId)
+			local vipBonus = Products.incomeMultiplier(player)
+			local exact = total * (Config.INCOME_TICK / 60) * (1 + collectionBonus) * kingdomBonus * treadmillBonus * vipBonus
 			local carry = (profile.incomeCarry or 0) + exact
 			local amount = math.floor(carry)
 			profile.incomeCarry = carry - amount
 			if amount > 0 then
 				Runtime.addCoins(userId, amount)
+				if player and Products.hasAutoCollect(player) then
+					Net.send(player, Net.EV.FX, { kind = "coin_magnet", userId = userId, amount = amount })
+				end
 			end
 		end
 	end

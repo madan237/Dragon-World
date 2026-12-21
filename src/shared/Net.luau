@@ -40,6 +40,9 @@ Net.REQ = {
 	SPRINT = "sprint",
 	DROP_CARRIED = "dropCarried",
 	PLACE_TRAP = "placeTrap",
+	USE_INSTANT_HATCH_TOKEN = "useInstantHatchToken",
+	SHOP_OPENED = "shopOpened",
+	CHECK_GAMEPASSES = "checkGamepasses",
 }
 
 -- Server -> client event kinds
@@ -63,6 +66,10 @@ Net.EV = {
 	CONQUEST = "conquest",
 	HINT = "hint",
 	FX = "fx",
+	SERVER_LUCK = "serverLuck",
+	GAMEPASSES = "gamepasses",
+	MONETIZATION = "monetization",
+	SERVER_EVENT = "serverEvent",
 }
 
 function Net.event(): RemoteEvent

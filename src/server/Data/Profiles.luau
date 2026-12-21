@@ -52,6 +52,10 @@ export type Profile = {
 	playtime: number,
 	incomeCarry: number?,
 	processedReceipts: { [string]: boolean },
+	starterPackClaimed: boolean,
+	instantHatchTokens: number,
+	speedBoostUntil: number,
+	onboarding: { [string]: boolean },
 }
 
 local cache: { [number]: Profile } = {}
@@ -89,6 +93,10 @@ function Profiles.new(userId: number, name: string): Profile
 		playtime = 0,
 		incomeCarry = 0,
 		processedReceipts = {},
+		starterPackClaimed = false,
+		instantHatchTokens = 0,
+		speedBoostUntil = 0,
+		onboarding = {},
 	}
 end
 
@@ -147,13 +155,14 @@ function Profiles.sanitize(raw: any, userId: number, name: string): Profile
 		end
 	end
 	if type(raw.team) == "table" then
+		local maxTeam = Config.TEAM_SIZE + (Config.EXTRA_SLOTS_BONUS or 0)
 		for _, uid in raw.team do
-			if type(uid) == "string" and #p.team < Config.TEAM_SIZE then p.team[#p.team + 1] = uid end
+			if type(uid) == "string" and #p.team < maxTeam then p.team[#p.team + 1] = uid end
 		end
 	end
 	if type(raw.displayed) == "table" then
 		for _, uid in raw.displayed do
-			if type(uid) == "string" and #p.displayed < 22 then p.displayed[#p.displayed + 1] = uid end
+			if type(uid) == "string" and #p.displayed < 34 then p.displayed[#p.displayed + 1] = uid end
 		end
 	end
 	if type(raw.kingdom) == "table" and type(raw.kingdom.plotId) == "number" then
@@ -178,6 +187,16 @@ function Profiles.sanitize(raw: any, userId: number, name: string): Profile
 			if type(id) == "string" and #id > 0 and #id <= 128 and done == true and n < 500 then
 				p.processedReceipts[id] = true
 				n += 1
+			end
+		end
+	end
+	p.starterPackClaimed = raw.starterPackClaimed == true
+	p.instantHatchTokens = math.max(0, math.floor(tonumber(raw.instantHatchTokens) or 0))
+	p.speedBoostUntil = math.max(0, tonumber(raw.speedBoostUntil) or 0)
+	if type(raw.onboarding) == "table" then
+		for stepName, done in raw.onboarding do
+			if type(stepName) == "string" and #stepName <= 48 and done == true then
+				p.onboarding[stepName] = true
 			end
 		end
 	end
@@ -373,6 +392,12 @@ function Profiles.summary(profile: Profile)
 		kingdom = profile.kingdom,
 		divineHatches = profile.divineHatches,
 		stats = profile.stats,
+		createdAt = profile.createdAt,
+		starterPackClaimed = profile.starterPackClaimed == true,
+		starterPackRemaining = math.max(0, (tonumber(profile.createdAt) or os.time()) + (Config.STARTER_PACK_WINDOW_SECONDS or 900) - os.time()),
+		instantHatchTokens = math.max(0, math.floor(tonumber(profile.instantHatchTokens) or 0)),
+		speedBoostUntil = tonumber(profile.speedBoostUntil) or 0,
+		speedBoostRemaining = math.max(0, (tonumber(profile.speedBoostUntil) or 0) - os.time()),
 	}
 end
 

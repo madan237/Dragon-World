@@ -3,6 +3,7 @@
 -- runs when Workspace has the DKAutoTest attribute set, so it is inert in a
 -- normal session. Each stage prints [ACCEPT] lines to the Studio output.
 
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
@@ -12,7 +13,11 @@ local Kingdoms = require(script.Parent.Game.Kingdoms)
 local Inventory = require(script.Parent.Game.Inventory)
 local Divine = require(script.Parent.Game.Divine)
 local Arena = require(script.Parent.Game.Arena)
+local Products = require(script.Parent.Game.Products)
+local Session = require(script.Parent.Game.Session)
+local Events = require(script.Parent.Game.Events)
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+local Eggs = require(game:GetService("ReplicatedStorage").Shared.Eggs)
 local Species = require(game:GetService("ReplicatedStorage").Shared.Species)
 local Util = require(game:GetService("ReplicatedStorage").Shared.Util)
 
@@ -266,6 +271,292 @@ function Acceptance.run()
 		Inventory.sellDragon(player, dragon.uid)
 		log("sell-dragon", profile.coins > coinsBeforeSell, "coins=" .. profile.coins)
 	end
+
+	-- Monetization suite (0-ID hiding, idempotent receipts, gamepass perks)
+	local shippedZero = Config.ROBUX_PRODUCTS.treadmill == 0
+		and Config.ROBUX_PRODUCTS.starterPack == 0
+		and Config.ROBUX_PRODUCTS.instantHatch == 0
+		and Config.ROBUX_PRODUCTS.serverLuckBoost == 0
+		and Config.ROBUX_GAMEPASSES.extraSlots == 0
+		and Config.ROBUX_GAMEPASSES.vip == 0
+		and Config.ROBUX_GAMEPASSES.autoCollect == 0
+	log("monetization-zero-ids", shippedZero, "all product/gamepass IDs default to 0")
+
+	local savedProducts = {
+		treadmill = Config.ROBUX_PRODUCTS.treadmill,
+		starterPack = Config.ROBUX_PRODUCTS.starterPack,
+		instantHatch = Config.ROBUX_PRODUCTS.instantHatch,
+		serverLuckBoost = Config.ROBUX_PRODUCTS.serverLuckBoost,
+	}
+	local savedPassMap = Products._testPasses[player.UserId]
+	local savedReceipts = profile.processedReceipts
+	local savedClaimed = profile.starterPackClaimed
+	local savedTokens = profile.instantHatchTokens
+	local savedSpeedUntil = profile.speedBoostUntil
+	local savedLuckEnds = Products.serverLuckEndsAt
+	local savedLuckBy = Products.serverLuckBy
+	local savedTreadTier = profile.kingdom and profile.kingdom.treadmillTier or 1
+
+	local mOk, mErr = pcall(function()
+		-- Unconfigured rejects receipts
+		local unconf = Products.applyReceipt(profile, 777, "accept_unconf")
+		log("receipt-unconfigured", unconf.status == "unconfigured", "status=" .. unconf.status)
+
+		-- Temporarily assign fake IDs in memory for verification
+		Config.ROBUX_PRODUCTS.treadmill = 701
+		Config.ROBUX_PRODUCTS.starterPack = 702
+		Config.ROBUX_PRODUCTS.instantHatch = 703
+		Config.ROBUX_PRODUCTS.serverLuckBoost = 704
+
+		local badProd = Products.applyReceipt(profile, 999, "accept_bad")
+		local badRec = Products.applyReceipt(profile, 701, "")
+		log("receipt-validation", badProd.status == "invalid_product" and badRec.status == "invalid_receipt",
+			"badProd=" .. badProd.status .. " badRec=" .. badRec.status)
+
+		-- Starter pack: 1 Rare dragon + 2x speed boost + 1 instant hatch token
+		profile.starterPackClaimed = false
+		profile.instantHatchTokens = 0
+		profile.speedBoostUntil = 0
+		local dragonsBeforePack = #profile.dragons
+		local pack1 = Products.applyReceipt(profile, 702, "accept_pack_1")
+		local packDup = Products.applyReceipt(profile, 702, "accept_pack_1")
+		local packAgain = Products.applyReceipt(profile, 702, "accept_pack_2")
+		local starterOk = pack1.status == "granted"
+			and pack1.dragon ~= nil
+			and pack1.dragon.rarity == "Rare"
+			and #profile.dragons == dragonsBeforePack + 1
+			and profile.instantHatchTokens == 1
+			and Products.speedBoostActive(profile)
+			and packDup.status == "duplicate"
+			and packAgain.status == "already_claimed"
+		log("starter-pack", starterOk,
+			"status=" .. pack1.status .. " dup=" .. packDup.status .. " second=" .. packAgain.status .. " tokens=" .. tostring(profile.instantHatchTokens))
+
+		-- Instant hatch product + no-active-egg guard
+		local noEgg = Products.applyReceipt(profile, 703, "accept_hatch_none")
+		local testEgg = { uid = "accept_inst_1", speciesId = Species.List[1].id, rarity = "Common", sizeClass = "Small", placed = true, incubating = true, readyAt = os.time() + 300, hatched = false }
+		table.insert(profile.eggs, testEgg)
+		local ihStatus = Session.applyProductReceipt(player, 703, "accept_hatch_1")
+		local ihDup = Products.applyReceipt(profile, 703, "accept_hatch_1")
+		log("instant-hatch", noEgg.status == "no_active_egg" and ihStatus == "granted" and ihDup.status == "duplicate",
+			"noEgg=" .. noEgg.status .. " status=" .. ihStatus .. " dup=" .. ihDup.status)
+
+		-- Instant hatch token consumption
+		local tokEgg = { uid = "accept_tok_1", speciesId = Species.List[1].id, rarity = "Common", sizeClass = "Small", placed = true, incubating = true, readyAt = os.time() + 300, hatched = false }
+		table.insert(profile.eggs, tokEgg)
+		local tokOk = Inventory.useInstantHatchToken(player, tokEgg.uid)
+		log("instant-hatch-token", tokOk and profile.instantHatchTokens == 0, "tokensLeft=" .. tostring(profile.instantHatchTokens))
+
+		-- Server luck boost
+		Products.resetServerLuck()
+		local luckStatus = Session.applyProductReceipt(player, 704, "accept_luck_1")
+		local luckMult = Products.serverLuckMultiplier()
+		log("server-luck-boost", luckStatus == "granted" and luckMult == Config.SERVER_LUCK_MULTIPLIER,
+			"status=" .. luckStatus .. " mult=" .. tostring(luckMult))
+
+		-- Treadmill product idempotency
+		if profile.kingdom then
+			profile.kingdom.treadmillTier = 1
+			local tm1 = Products.applyReceipt(profile, 701, "accept_tm_1")
+			local tmDup = Products.applyReceipt(profile, 701, "accept_tm_1")
+			log("treadmill-product", tm1.status == "granted" and tm1.tier == 2 and tmDup.status == "duplicate",
+				"status=" .. tm1.status .. " tier=" .. tostring(tm1.tier) .. " dup=" .. tmDup.status)
+		end
+
+		-- Gamepass perks via test seam
+		Products._testPasses[player.UserId] = { extraSlots = true, vip = true, autoCollect = true }
+		while #profile.dragons < Config.TEAM_SIZE + Config.EXTRA_SLOTS_BONUS do
+			local sp = Species.List[#profile.dragons + 1]
+			table.insert(profile.dragons, { uid = Util.uid("dragon"), speciesId = sp.id, name = sp.name, element = sp.element, rarity = sp.rarity, sizeClass = sp.sizeClass })
+		end
+		local fiveUids = {}
+		for i = 1, Config.TEAM_SIZE + Config.EXTRA_SLOTS_BONUS do
+			table.insert(fiveUids, profile.dragons[i].uid)
+		end
+		Inventory.equipTeam(player, fiveUids)
+		Session.syncVipTag(player)
+		local head = player.Character and player.Character:FindFirstChild("Head")
+		local hasTag = head ~= nil and head:FindFirstChild("DK_VipTag") ~= nil
+		local vipMult = Products.incomeMultiplier(player)
+		local autoOk = Products.hasAutoCollect(player)
+		log("gamepass-perks", #profile.team == Config.TEAM_SIZE + Config.EXTRA_SLOTS_BONUS and vipMult == Config.VIP_INCOME_MULTIPLIER and hasTag and autoOk,
+			"team=" .. #profile.team .. " vipMult=" .. tostring(vipMult) .. " vipTag=" .. tostring(hasTag) .. " autoCollect=" .. tostring(autoOk))
+	end)
+	if not mOk then
+		log("monetization-suite", false, tostring(mErr))
+	end
+
+	-- Restore mutated state cleanly
+	Config.ROBUX_PRODUCTS.treadmill = savedProducts.treadmill
+	Config.ROBUX_PRODUCTS.starterPack = savedProducts.starterPack
+	Config.ROBUX_PRODUCTS.instantHatch = savedProducts.instantHatch
+	Config.ROBUX_PRODUCTS.serverLuckBoost = savedProducts.serverLuckBoost
+	Products._testPasses[player.UserId] = savedPassMap
+	Session.syncVipTag(player)
+	profile.processedReceipts = savedReceipts
+	profile.starterPackClaimed = savedClaimed
+	profile.instantHatchTokens = savedTokens
+	profile.speedBoostUntil = savedSpeedUntil
+	Products.serverLuckEndsAt = savedLuckEnds
+	Products.serverLuckBy = savedLuckBy
+	if profile.kingdom then
+		profile.kingdom.treadmillTier = savedTreadTier
+		if Kingdoms.plots[profile.kingdom.plotId] then
+			Kingdoms.plots[profile.kingdom.plotId].treadmillTier = savedTreadTier
+		end
+	end
+
+	-- AnalyticsService onboarding funnel verification
+	Session.logOnboarding(player, "OpenedShop")
+	local expectedSteps = { "Joined", "StoleFirstEgg", "HatchedFirstDragon", "BoughtFirstUpgrade", "OpenedShop" }
+	local missing = {}
+	for _, stepName in expectedSteps do
+		if not (profile.onboarding and profile.onboarding[stepName] == true) then
+			table.insert(missing, stepName)
+		end
+	end
+	local dupLogged = Session.logOnboarding(player, "Joined")
+	log("onboarding-funnel", #missing == 0 and dupLogged == false,
+		#missing == 0 and "all 5 steps logged idempotently" or ("missing=" .. table.concat(missing, ",")))
+
+	-- Sprint 2: Automated 15-min server mutation events & egg mutations
+	local evOk, evErr = pcall(function()
+		-- 1. Mutation tier multipliers
+		local multOk = Eggs.mutationMultiplier("Volcanic") == 2
+			and Eggs.mutationMultiplier("Frost") == 3
+			and Eggs.mutationMultiplier("Void") == 5
+			and Eggs.mutationMultiplier(nil) == 1
+		log("mutation-multipliers", multOk,
+			string.format("Volcanic=%gx Frost=%gx Void=%gx nil=%gx",
+				Eggs.mutationMultiplier("Volcanic"),
+				Eggs.mutationMultiplier("Frost"),
+				Eggs.mutationMultiplier("Void"),
+				Eggs.mutationMultiplier(nil)))
+
+		-- 2. 15-minute countdown + 3-minute rotating event schedule
+		local t0 = 10000
+		Events.reset(t0)
+		local p0 = Events.payload(t0)
+		local t1 = t0 + Config.MUTATION_EVENT_INTERVAL
+		Events.tick(t1)
+		local p1 = Events.payload(t1)
+		local t2 = t1 + Config.MUTATION_EVENT_DURATION
+		Events.tick(t2)
+		local p2 = Events.payload(t2)
+		local t3 = t2 + Config.MUTATION_EVENT_INTERVAL
+		Events.tick(t3)
+		local p3 = Events.payload(t3)
+		local t4 = t3 + Config.MUTATION_EVENT_DURATION
+		Events.tick(t4)
+		local t5 = t4 + Config.MUTATION_EVENT_INTERVAL
+		Events.tick(t5)
+		local p5 = Events.payload(t5)
+		local t6 = t5 + Config.MUTATION_EVENT_DURATION
+		Events.tick(t6)
+		local p6 = Events.payload(t6)
+		local rotOk = p0.active == false
+			and p0.nextEventIn == Config.MUTATION_EVENT_INTERVAL
+			and p0.nextEventName == "Dragon Storm"
+			and p1.active == true
+			and p1.eventName == "Dragon Storm"
+			and p1.remaining == Config.MUTATION_EVENT_DURATION
+			and p2.active == false
+			and p2.nextEventName == "Blood Moon"
+			and p3.active == true
+			and p3.eventName == "Blood Moon"
+			and p5.active == true
+			and p5.eventName == "Frost Rift"
+			and p6.active == false
+			and p6.nextEventName == "Dragon Storm"
+		log("event-rotation-timer", rotOk,
+			string.format("1st=%s 2nd=%s 3rd=%s wrap=%s", tostring(p1.eventName), tostring(p3.eventName), tostring(p5.eventName), tostring(p6.nextEventName)))
+
+		-- 3. Atmosphere / lighting shift during event + restore on end
+		local hubClock = Lighting.ClockTime
+		local evNow = os.time()
+		Events.trigger(2, evNow)
+		local bloodClock = Lighting.ClockTime
+		local grade = Lighting:FindFirstChild("DK_Grade") :: ColorCorrectionEffect?
+		local bloodTint = grade and grade.TintColor or Color3.new(1, 1, 1)
+		Events.endEvent(evNow + 1)
+		local restoredClock = Lighting.ClockTime
+		local atmoOk = math.abs(bloodClock - hubClock) > 0.5
+			and bloodTint.R > bloodTint.B
+			and math.abs(restoredClock - hubClock) < 0.5
+		log("event-atmosphere-shift", atmoOk,
+			string.format("hub=%.1f blood=%.1f restored=%.1f", hubClock, bloodClock, restoredClock))
+
+		-- 4. Boosted mutation roll & distinct egg VFX/highlight during active event
+		local activeNow = os.time()
+		Events.trigger(2, activeNow)
+		local seqIdx = 0
+		local seqVals = { 0.25, 0.10 }
+		local boostedMut = Events.rollEggMutation(function()
+			seqIdx += 1
+			return seqVals[seqIdx] or 0.10
+		end, activeNow)
+		nest.egg = nil
+		local forcedIdx = 0
+		World.restockNest(nest, true, function()
+			forcedIdx += 1
+			return 0.05
+		end)
+		local spawnedEgg = nest.egg
+		local spawnedModel = spawnedEgg and spawnedEgg.model
+		local hasAttr = spawnedModel ~= nil and type(spawnedModel:GetAttribute("Mutation")) == "string"
+		local hasHighlight = spawnedModel ~= nil and spawnedModel:FindFirstChild("MutationHighlight", true) ~= nil
+		local hasVfx = spawnedModel ~= nil and spawnedModel:FindFirstChild("MutationVFX", true) ~= nil
+		local hasBadge = spawnedModel ~= nil and spawnedModel:FindFirstChild("MutationBadge", true) ~= nil
+		Events.endEvent(activeNow + 1)
+		log("event-egg-mutation-vfx", boostedMut ~= nil and hasAttr and hasHighlight and hasVfx and hasBadge,
+			string.format("rolled=%s attr=%s highlight=%s vfx=%s badge=%s",
+				tostring(boostedMut), tostring(hasAttr), tostring(hasHighlight), tostring(hasVfx), tostring(hasBadge)))
+
+		-- 5. Mutated egg hatch persists mutation in ProfileStore & applies 5x income
+		local savedDragonsForMut = profile.dragons
+		local savedCoinsForMut = profile.coins
+		local savedTeamForMut = profile.team
+		local baseSpecies = Species.List[1]
+		local mutEgg = {
+			uid = "accept_mut_void_1",
+			speciesId = baseSpecies.id,
+			rarity = baseSpecies.rarity,
+			sizeClass = "Small",
+			mutation = "Void",
+			placed = true,
+			incubating = true,
+			readyAt = os.time(),
+			hatched = false,
+		}
+		profile.dragons = {}
+		profile.team = {}
+		table.insert(profile.eggs, mutEgg)
+		local hatchedOk = Inventory.finishHatch(player, mutEgg.uid)
+		local hatchedDragon = profile.dragons[1]
+		Profiles.sanitize(profile)
+		local persistedMut = hatchedDragon ~= nil and hatchedDragon.mutation == "Void"
+		-- Compare 1x baseline dragon vs 5x Void dragon income
+		profile.coins = 0
+		Kingdoms.incomeTick()
+		local voidIncome = profile.coins
+		profile.dragons = {
+			{ uid = "accept_mut_plain_1", speciesId = baseSpecies.id, name = baseSpecies.name, element = baseSpecies.element, rarity = baseSpecies.rarity, sizeClass = "Small" },
+		}
+		profile.coins = 0
+		Kingdoms.incomeTick()
+		local plainIncome = profile.coins
+		profile.dragons = savedDragonsForMut
+		profile.team = savedTeamForMut
+		profile.coins = savedCoinsForMut
+		local incomeOk = plainIncome > 0 and math.abs(voidIncome - (plainIncome * 5)) <= 1
+		log("mutation-hatch-persist", hatchedOk and persistedMut and incomeOk,
+			string.format("hatched=%s mut=%s plain=%d void=%d", tostring(hatchedOk), tostring(hatchedDragon and hatchedDragon.mutation), plainIncome, voidIncome))
+	end)
+	if not evOk then
+		log("sprint2-events", false, tostring(evErr))
+	end
+	Events.reset()
+
 	-- Multiplayer-only stages (need two real clients in the same server).
 	local players = Players:GetPlayers()
 	if #players < 2 then

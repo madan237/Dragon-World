@@ -47,6 +47,14 @@ local state = {
 	challenge = nil :: any,
 	guardianWarning = 0,
 	eggHint = nil :: any,
+	serverLuck = { active = false, multiplier = 1, endsAt = 0, by = "" },
+	serverEvent = { active = false, eventName = "", primaryMutation = "", accentHex = "#5CE6FF", bannerText = "", endsAt = 0, nextEventAt = 0, nextEventName = "Dragon Storm" },
+	gamepasses = { extraSlots = false, vip = false, autoCollect = false } :: { [string]: boolean },
+	paidPasses = { extraSlots = false, vip = false, autoCollect = false } :: { [string]: boolean },
+	starterPackEndsAtLocal = 0,
+	speedBoostEndsAtLocal = 0,
+	starterPackDismissed = false,
+	priceCache = {} :: { [string]: string },
 }
 
 local gui: ScreenGui
@@ -75,6 +83,18 @@ local panelBody: ScrollingFrame
 local battleFrame: Frame
 local divineBanner: Frame
 local divineLabel: TextLabel
+local luckBanner: Frame
+local luckLabel: TextLabel
+local eventBanner: Frame
+local eventLabel: TextLabel
+local eventStroke: UIStroke
+local eventAnnounce: Frame
+local eventAnnounceLabel: TextLabel
+local eventAnnounceStroke: UIStroke
+local eventAnnounceToken = 0
+local starterPopup: Frame
+local starterTimerLabel: TextLabel
+local starterBuyBtn: TextButton
 local challengeFrame: Frame
 local challengeLabel: TextLabel
 local sprintButton: TextButton
@@ -119,6 +139,55 @@ end
 
 local function request(kind: string, data: any?)
 	Net.request(localPlayer, kind, data)
+end
+
+local function productId(key: string): number
+	local id = Config.ROBUX_PRODUCTS and Config.ROBUX_PRODUCTS[key]
+	if type(id) == "number" and id > 0 then return id end
+	return 0
+end
+
+local function gamepassId(key: string): number
+	local id = Config.ROBUX_GAMEPASSES and Config.ROBUX_GAMEPASSES[key]
+	if type(id) == "number" and id > 0 then return id end
+	return 0
+end
+
+local function fetchPrice(id: number, infoType: Enum.InfoType, button: TextButton, prefix: string?)
+	if id <= 0 then return end
+	local cacheKey = tostring(infoType.Name) .. ":" .. tostring(id)
+	local cached = state.priceCache[cacheKey]
+	if cached then
+		button.Text = (prefix or "") .. cached
+		return
+	end
+	task.spawn(function()
+		local ok, info = pcall(function()
+			return MarketplaceService:GetProductInfoAsync(id, infoType)
+		end)
+		if ok and type(info) == "table" and type(info.PriceInRobux) == "number" then
+			local label = tostring(info.PriceInRobux) .. " R$"
+			state.priceCache[cacheKey] = label
+			if button.Parent and button.Active then
+				button.Text = (prefix or "") .. label
+			end
+		end
+	end)
+end
+
+local function updateStarterPopup()
+	if not starterPopup then return end
+	local spId = productId("starterPack")
+	local remaining = math.max(0, state.starterPackEndsAtLocal - os.clock())
+	local show = spId > 0
+		and state.profile.starterPackClaimed ~= true
+		and not state.starterPackDismissed
+		and state.panel == nil
+		and remaining > 0
+	starterPopup.Visible = show
+	if show and starterTimerLabel then
+		starterTimerLabel.Text = "New-player offer  ·  " .. Util.formatTime(remaining)
+	end
 end
 
 local function pill(parent: Instance, accent: Color3, iconId: string?): Frame
@@ -539,6 +608,129 @@ function HUD.build()
 	divineLabel = textLabel(divineBanner, { Text = "", Size = UDim2.fromScale(1, 1), Font = Enum.Font.GothamBold })
 	pad(4, divineLabel)
 
+	-- Global server luck boost banner
+	luckBanner = new("Frame", {
+		Name = "DK_LuckBanner",
+		Size = UDim2.fromOffset(320, 32),
+		Position = UDim2.new(0.5, 0, 0, 74),
+		AnchorPoint = Vector2.new(0.5, 0),
+		BackgroundColor3 = CARD,
+		BackgroundTransparency = 0.08,
+		Visible = false,
+		ZIndex = 4,
+	}, root)
+	corner(16, luckBanner)
+	stroke(GOLD, 2, 0.1, luckBanner)
+	luckLabel = textLabel(luckBanner, { Text = "", Size = UDim2.fromScale(1, 1), TextColor3 = GOLD, Font = Enum.Font.GothamBlack, ZIndex = 5 })
+	pad(6, luckLabel)
+
+	-- Automated 15-min server mutation event timer pill
+	eventBanner = new("Frame", {
+		Name = "DK_EventTimer",
+		Size = UDim2.fromOffset(320, 30),
+		Position = UDim2.new(0.5, 0, 0, 74),
+		AnchorPoint = Vector2.new(0.5, 0),
+		BackgroundColor3 = CARD,
+		BackgroundTransparency = 0.08,
+		Visible = false,
+		ZIndex = 4,
+	}, root)
+	corner(15, eventBanner)
+	eventStroke = stroke(TEAL, 2, 0.12, eventBanner)
+	eventLabel = textLabel(eventBanner, { Text = "", Size = UDim2.fromScale(1, 1), TextColor3 = TEXT, Font = Enum.Font.GothamBlack, ZIndex = 5 })
+	pad(6, eventLabel)
+
+	-- Global announcement banner when a server mutation event starts
+	eventAnnounce = new("Frame", {
+		Name = "DK_EventAnnouncement",
+		Size = UDim2.new(1, -40, 0, 52),
+		Position = UDim2.fromScale(0.5, 0.18),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = INK,
+		BackgroundTransparency = 0.06,
+		Visible = false,
+		ZIndex = 11,
+	}, root)
+	new("UISizeConstraint", { MaxSize = Vector2.new(540, 56), MinSize = Vector2.new(260, 46) }, eventAnnounce)
+	corner(16, eventAnnounce)
+	eventAnnounceStroke = stroke(GOLD, 2.5, 0.05, eventAnnounce)
+	eventAnnounceLabel = textLabel(eventAnnounce, { Text = "", Size = UDim2.fromScale(1, 1), TextColor3 = GOLD, Font = Enum.Font.GothamBlack, TextWrapped = true, ZIndex = 12 })
+	pad(8, eventAnnounceLabel)
+
+	-- One-time 15-minute Starter Pack countdown popup (hidden when ID == 0)
+	starterPopup = new("Frame", {
+		Name = "DK_StarterPackPopup",
+		Size = UDim2.new(1, -32, 0, 152),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = CARD,
+		Visible = false,
+		ZIndex = 12,
+	}, root)
+	new("UISizeConstraint", { MaxSize = Vector2.new(360, 168), MinSize = Vector2.new(280, 152) }, starterPopup)
+	corner(18, starterPopup)
+	stroke(GOLD, 2.5, 0.05, starterPopup)
+	pad(12, starterPopup)
+	textLabel(starterPopup, { Text = "STARTER PACK", Size = UDim2.new(1, -48, 0, 26), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = GOLD, Font = Enum.Font.GothamBlack, ZIndex = 13 })
+	local starterClose = new("TextButton", {
+		Size = UDim2.fromOffset(44, 44),
+		Position = UDim2.new(1, -40, 0, -6),
+		BackgroundColor3 = CARD2,
+		Text = "X",
+		Font = Enum.Font.GothamBlack,
+		TextColor3 = TEXT,
+		TextScaled = true,
+		ZIndex = 13,
+	}, starterPopup)
+	corner(22, starterClose)
+	starterClose.MouseButton1Click:Connect(function()
+		Sfx.play("ui_close")
+		state.starterPackDismissed = true
+		starterPopup.Visible = false
+	end)
+	textLabel(starterPopup, {
+		Text = "1 Rare Dragon  ·  2x Speed (15m)  ·  1 Instant Hatch Token",
+		Size = UDim2.new(1, 0, 0, 36),
+		Position = UDim2.fromOffset(0, 34),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextWrapped = true,
+		TextScaled = false,
+		TextSize = 14,
+		Font = Enum.Font.GothamBold,
+		TextColor3 = TEXT,
+		ZIndex = 13,
+	})
+	starterTimerLabel = textLabel(starterPopup, {
+		Text = "New-player offer  ·  15:00",
+		Size = UDim2.new(1, 0, 0, 20),
+		Position = UDim2.fromOffset(0, 72),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = TEAL,
+		Font = Enum.Font.GothamBold,
+		ZIndex = 13,
+	})
+	starterBuyBtn = new("TextButton", {
+		Size = UDim2.new(1, 0, 0, 44),
+		Position = UDim2.new(0, 0, 1, -44),
+		BackgroundColor3 = GOLD,
+		Text = "GET STARTER PACK",
+		Font = Enum.Font.GothamBlack,
+		TextColor3 = INK,
+		TextScaled = true,
+		ZIndex = 13,
+	}, starterPopup)
+	corner(12, starterBuyBtn)
+	pad(6, starterBuyBtn)
+	starterBuyBtn.MouseButton1Click:Connect(function()
+		local spId = productId("starterPack")
+		if spId > 0 then
+			MarketplaceService:PromptProductPurchase(localPlayer, spId)
+		end
+	end)
+	if productId("starterPack") > 0 then
+		fetchPrice(productId("starterPack"), Enum.InfoType.Product, starterBuyBtn, "GET PACK  ·  ")
+	end
+
 	-- Action button (divine / arena context)
 	sprintButton = new("TextButton", {
 		Size = UDim2.fromOffset(132, 44),
@@ -699,17 +891,31 @@ function HUD.build()
 		topGrid.CellPadding = UDim2.fromOffset(8, 8)
 		topGrid.FillDirectionMaxCells = narrow and 2 or 3
 		local topBottom = 8 + topH
+		local evt = eventBanner and eventBanner.Visible or false
 		local divine = divineBanner.Visible
+		local luck = luckBanner and luckBanner.Visible or false
+		local bannerOffset = (evt and 34 or 0) + (divine and 36 or 0) + (luck and 36 or 0)
 		hintLabel.Size = UDim2.new(1, -32, 0, 24)
 		if narrow then
 			railGrid.CellSize = UDim2.fromOffset(62, 58)
 			railGrid.FillDirectionMaxCells = 2
 			rail.Size = UDim2.fromOffset(128, 184)
-			divineBanner.Position = UDim2.new(0.5, 0, 0, topBottom + 4)
+			local y = topBottom + 4
+			if eventBanner and evt then
+				eventBanner.Position = UDim2.new(0.5, 0, 0, y)
+				eventBanner.Size = UDim2.new(1, -32, 0, 30)
+				y += 34
+			end
+			divineBanner.Position = UDim2.new(0.5, 0, 0, y)
 			divineBanner.Size = UDim2.new(1, -32, 0, 34)
+			if divine then y += 38 end
+			if luckBanner then
+				luckBanner.Position = UDim2.new(0.5, 0, 0, y)
+				luckBanner.Size = UDim2.new(1, -32, 0, 32)
+			end
 			hintLabel.Visible = true
-			hintLabel.Position = UDim2.fromOffset(16, topBottom + (divine and 44 or 4))
-			rail.Position = UDim2.fromOffset(12, topBottom + (divine and 74 or 34))
+			hintLabel.Position = UDim2.fromOffset(16, topBottom + bannerOffset + 4)
+			rail.Position = UDim2.fromOffset(12, topBottom + bannerOffset + 34)
 			-- Portrait fallback: stack cargo, sprint and action above the
 			-- bottom-centre stats card (and above each other) so nothing
 			-- overlaps on a narrow screen.
@@ -725,13 +931,24 @@ function HUD.build()
 			railGrid.CellSize = UDim2.fromOffset(60, 56)
 			railGrid.FillDirectionMaxCells = 3
 			rail.Size = UDim2.fromOffset(186, 116)
-			divineBanner.Position = UDim2.new(0.5, 70, 0, topBottom + 2)
+			local y = topBottom + 2
+			if eventBanner and evt then
+				eventBanner.Position = UDim2.new(0.5, 70, 0, y)
+				eventBanner.Size = UDim2.fromOffset(280, 28)
+				y += 32
+			end
+			divineBanner.Position = UDim2.new(0.5, 70, 0, y)
 			divineBanner.Size = UDim2.fromOffset(260, 30)
+			if divine then y += 34 end
+			if luckBanner then
+				luckBanner.Position = UDim2.new(0.5, 70, 0, y)
+				luckBanner.Size = UDim2.fromOffset(280, 30)
+			end
 			-- Compact screens still show the onboarding hint: it sits in the
 			-- clear centre band between the rail and the action buttons, and
-			-- drops below the Divine banner while that banner is up.
+			-- drops below any active banner.
 			hintLabel.Visible = true
-			hintLabel.Position = UDim2.fromOffset(214, topBottom + (divine and 36 or 2))
+			hintLabel.Position = UDim2.fromOffset(214, topBottom + bannerOffset + 2)
 			hintLabel.Size = UDim2.new(1, -232, 0, 22)
 			rail.Position = UDim2.fromOffset(12, topBottom + 4)
 			sprintButton.Position = UDim2.new(1, -144, 1, -52)
@@ -747,13 +964,23 @@ function HUD.build()
 			railGrid.CellSize = UDim2.fromOffset(62, 58)
 			railGrid.FillDirectionMaxCells = 3
 			rail.Size = UDim2.fromOffset(192, 120)
-			divineBanner.Position = UDim2.new(0.5, 0, 0, topBottom + 2)
+			local y = topBottom + 2
+			if eventBanner and evt then
+				eventBanner.Position = UDim2.new(0.5, 0, 0, y)
+				eventBanner.Size = UDim2.fromOffset(320, 30)
+				y += 34
+			end
+			divineBanner.Position = UDim2.new(0.5, 0, 0, y)
 			divineBanner.Size = UDim2.fromOffset(300, 30)
-			-- Keep the hint clear of the left rail and, while the Divine banner
-			-- is up, below it and short of the right-hand action button.
+			if divine then y += 34 end
+			if luckBanner then
+				luckBanner.Position = UDim2.new(0.5, 0, 0, y)
+				luckBanner.Size = UDim2.fromOffset(320, 30)
+			end
+			-- Keep the hint clear of the left rail and below any active banners.
 			hintLabel.Visible = true
-			hintLabel.Position = UDim2.fromOffset(216, topBottom + (divine and 36 or 4))
-			hintLabel.Size = divine and UDim2.new(1, -382, 0, 22) or UDim2.new(1, -232, 0, 24)
+			hintLabel.Position = UDim2.fromOffset(216, topBottom + bannerOffset + 4)
+			hintLabel.Size = (evt or divine or luck) and UDim2.new(1, -382, 0, 22) or UDim2.new(1, -232, 0, 24)
 			rail.Position = UDim2.fromOffset(12, topBottom + 8)
 			sprintButton.Position = UDim2.new(1, -144, 1, -170)
 			actionButton.Position = UDim2.new(1, -144, 1, -226)
@@ -775,6 +1002,11 @@ function HUD.build()
 	HUD.layout = layout
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, _passId, _purchased)
+		if player == localPlayer then
+			request(Net.REQ.CHECK_GAMEPASSES, {})
+		end
+	end)
 	layout()
 
 	HUD.refreshAll()
@@ -835,7 +1067,9 @@ local function renderEggs()
 	end
 	local compact = isCompact()
 	local rowH = compact and 74 or 118
-	local totalW = 280
+	local tokens = math.max(0, math.floor(tonumber(state.profile.instantHatchTokens) or 0))
+	local instantProdId = productId("instantHatch")
+	local totalW = (tokens > 0 or instantProdId > 0) and 356 or 280
 	for i, egg in eggs do
 		local r = row(panelBody, rowH)
 		r.LayoutOrder = i
@@ -878,6 +1112,24 @@ local function renderEggs()
 			speed.MouseButton1Click:Connect(function()
 				request(Net.REQ.HATCH_SPEED, { uid = uid })
 			end)
+			if egg.readyAt and egg.readyAt > os.time() then
+				if tokens > 0 then
+					local tokBtn = new("TextButton", { Size = UDim2.fromOffset(74, 44), BackgroundColor3 = GOLD, Text = "TOKEN x" .. tokens, Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, btnRow)
+					corner(10, tokBtn)
+					pad(5, tokBtn)
+					tokBtn.MouseButton1Click:Connect(function()
+						request(Net.REQ.USE_INSTANT_HATCH_TOKEN, { uid = uid })
+					end)
+				elseif instantProdId > 0 then
+					local instBtn = new("TextButton", { Size = UDim2.fromOffset(74, 44), BackgroundColor3 = PURPLE, Text = "INSTANT", Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, btnRow)
+					corner(10, instBtn)
+					pad(5, instBtn)
+					fetchPrice(instantProdId, Enum.InfoType.Product, instBtn)
+					instBtn.MouseButton1Click:Connect(function()
+						MarketplaceService:PromptProductPurchase(localPlayer, instantProdId)
+					end)
+				end
+			end
 		end
 	end
 end
@@ -897,12 +1149,20 @@ local function renderDragons()
 		local r = row(panelBody, rowH)
 		r.LayoutOrder = i
 		local sp = Species.get(d.speciesId)
+		local mutInfo = Eggs.mutationInfo(d.mutation)
+		local swatchStrokeColor = sp.colors.accent
+		if mutInfo and mutInfo.colorHex then
+			local okHex, parsed = pcall(Color3.fromHex, mutInfo.colorHex)
+			if okHex and parsed then swatchStrokeColor = parsed end
+		end
 		local swatch = new("Frame", { Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(10, compact and 17 or 12), BackgroundColor3 = sp.colors.primary }, r)
 		corner(20, swatch)
-		stroke(sp.colors.accent, 2, 0.1, swatch)
+		stroke(swatchStrokeColor, 2.5, 0.05, swatch)
 		local tw = compact and UDim2.new(1, -(60 + totalW + 24), 0, 22) or UDim2.new(1, -74, 0, 22)
-		textLabel(r, { Text = d.name, Size = tw, Position = UDim2.fromOffset(60, compact and 14 or 10), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
-		textLabel(r, { Text = sp.rarity .. "  ·  " .. d.sizeClass .. "  ·  " .. sp.element, Size = UDim2.new(tw.X.Scale, tw.X.Offset, 0, 18), Position = UDim2.fromOffset(60, compact and 38 or 32), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rarityColor(sp.rarity), Font = Enum.Font.GothamMedium })
+		local mutPrefix = d.mutation and (d.mutation .. " ") or ""
+		local mutTag = d.mutation and ("  ·  " .. d.mutation .. " " .. tostring(Eggs.mutationMultiplier(d.mutation)) .. "x") or ""
+		textLabel(r, { Text = mutPrefix .. d.name, Size = tw, Position = UDim2.fromOffset(60, compact and 14 or 10), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
+		textLabel(r, { Text = sp.rarity .. "  ·  " .. d.sizeClass .. "  ·  " .. sp.element .. mutTag, Size = UDim2.new(tw.X.Scale, tw.X.Offset, 0, 18), Position = UDim2.fromOffset(60, compact and 38 or 32), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rarityColor(sp.rarity), Font = Enum.Font.GothamMedium })
 		local btnRow = buttonStrip(r, rowH, totalW)
 		local inTeam = table.find(team, d.uid) ~= nil
 		local teamBtn = new("TextButton", { Size = UDim2.fromOffset(92, 44), BackgroundColor3 = inTeam and GOLD or CARD, Text = "TEAM", Font = Enum.Font.GothamBlack, TextColor3 = inTeam and INK or TEXT, TextScaled = true }, btnRow)
@@ -934,10 +1194,11 @@ end
 local function renderShop()
 	local compact = isCompact()
 	local rowH = compact and 86 or 112
-	textLabel(panelBody, { Text = "SUPPLIES", Size = UDim2.new(1, 0, 0, 20), TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBlack })
+	local supHeader = textLabel(panelBody, { Text = "SUPPLIES", Size = UDim2.new(1, 0, 0, 20), TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBlack })
+	supHeader.LayoutOrder = 1
 	for i, item in Upgrades.Shop do
 		local r = row(panelBody, rowH)
-		r.LayoutOrder = i
+		r.LayoutOrder = 1 + i
 		textLabel(r, { Text = item.name, Size = UDim2.new(1, -140, 0, 20), Position = UDim2.fromOffset(10, 8), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
 		textLabel(r, { Text = item.description, Size = UDim2.new(1, -140, 0, 46), Position = UDim2.fromOffset(10, 30), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = MUTED, Font = Enum.Font.GothamMedium, TextWrapped = true, TextScaled = false, TextSize = 13 })
 		local buy = new("TextButton", { Size = UDim2.fromOffset(110, 44), Position = UDim2.new(1, -10, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = GOLD, Text = Util.formatNumber(item.cost) .. " G", Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, r)
@@ -948,6 +1209,136 @@ local function renderShop()
 			Sfx.play("coin", 0.85)
 			request(Net.REQ.SHOP_BUY, { itemId = id })
 		end)
+	end
+
+	-- Optional Robux Developer Products (each card stays hidden when its ID is 0).
+	local devOffers = {
+		{
+			key = "starterPack",
+			name = "Starter Pack (One-Time)",
+			description = "1 Rare Dragon + 2x Speed Boost (15m) + 1 Instant Hatch Token.",
+			accent = GOLD,
+		},
+		{
+			key = "instantHatch",
+			name = "Instant Hatch",
+			description = "Immediately finishes an active incubating egg hatch.",
+			accent = PURPLE,
+		},
+		{
+			key = "serverLuckBoost",
+			name = "2x Server Luck Boost",
+			description = "Grants 2x Rare & Mythical egg spawn luck for the entire server (15m).",
+			accent = TEAL,
+		},
+	}
+	local shownDevHeader = false
+	local order = 100
+	for _, offer in devOffers do
+		local pid = productId(offer.key)
+		if pid > 0 then
+			if not shownDevHeader then
+				shownDevHeader = true
+				local h = textLabel(panelBody, { Text = "BOOSTS & PACKS (OPTIONAL ROBUX)", Size = UDim2.new(1, 0, 0, 20), TextColor3 = TEAL, TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBlack })
+				h.LayoutOrder = order
+			end
+			order += 1
+			local r = row(panelBody, rowH)
+			r.LayoutOrder = order
+			stroke(offer.accent, 1.5, 0.45, r)
+			local claimedStarter = offer.key == "starterPack" and state.profile.starterPackClaimed == true
+			local desc = offer.description
+			if offer.key == "starterPack" and not claimedStarter then
+				local rem = math.max(0, state.starterPackEndsAtLocal - os.clock())
+				if rem > 0 then
+					desc = desc .. "  Offer window: " .. Util.formatTime(rem)
+				end
+			end
+			textLabel(r, { Text = offer.name, Size = UDim2.new(1, -140, 0, 20), Position = UDim2.fromOffset(10, 8), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = offer.accent, Font = Enum.Font.GothamBold })
+			textLabel(r, { Text = desc, Size = UDim2.new(1, -140, 0, 46), Position = UDim2.fromOffset(10, 30), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = MUTED, Font = Enum.Font.GothamMedium, TextWrapped = true, TextScaled = false, TextSize = 13 })
+			local buy = new("TextButton", {
+				Size = UDim2.fromOffset(116, 44),
+				Position = UDim2.new(1, -10, 0.5, 0),
+				AnchorPoint = Vector2.new(1, 0.5),
+				BackgroundColor3 = claimedStarter and CARD or offer.accent,
+				Text = claimedStarter and "CLAIMED" or "ROBUX",
+				Font = Enum.Font.GothamBlack,
+				TextColor3 = claimedStarter and MUTED or INK,
+				TextScaled = true,
+				Active = not claimedStarter,
+				AutoButtonColor = not claimedStarter,
+			}, r)
+			corner(10, buy)
+			pad(6, buy)
+			if not claimedStarter then
+				fetchPrice(pid, Enum.InfoType.Product, buy)
+				buy.MouseButton1Click:Connect(function()
+					MarketplaceService:PromptProductPurchase(localPlayer, pid)
+				end)
+			end
+		end
+	end
+
+	-- Optional Robux Gamepasses (each card stays hidden when its ID is 0).
+	local passOffers = {
+		{
+			key = "extraSlots",
+			name = "Extra Dragon Slots",
+			description = "+2 dragon equip, egg pen, and display pedestal slots.",
+			accent = CORAL,
+		},
+		{
+			key = "vip",
+			name = "VIP Pass",
+			description = "2x passive coin income + overhead gold VIP tag.",
+			accent = GOLD,
+		},
+		{
+			key = "autoCollect",
+			name = "Auto-Collect & Magnet",
+			description = "Auto-collects passive dragon coins + magnet pickup for dropped eggs.",
+			accent = GREEN,
+		},
+	}
+	local shownPassHeader = false
+	order = 200
+	for _, offer in passOffers do
+		local gid = gamepassId(offer.key)
+		if gid > 0 then
+			if not shownPassHeader then
+				shownPassHeader = true
+				local h = textLabel(panelBody, { Text = "GAMEPASSES (OPTIONAL ROBUX)", Size = UDim2.new(1, 0, 0, 20), TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBlack })
+				h.LayoutOrder = order
+			end
+			order += 1
+			local r = row(panelBody, rowH)
+			r.LayoutOrder = order
+			stroke(offer.accent, 1.5, 0.45, r)
+			-- Show OWNED strictly from paid ownership (not free trials).
+			local owned = state.paidPasses[offer.key] == true
+			textLabel(r, { Text = offer.name, Size = UDim2.new(1, -140, 0, 20), Position = UDim2.fromOffset(10, 8), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = offer.accent, Font = Enum.Font.GothamBold })
+			textLabel(r, { Text = offer.description, Size = UDim2.new(1, -140, 0, 46), Position = UDim2.fromOffset(10, 30), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = MUTED, Font = Enum.Font.GothamMedium, TextWrapped = true, TextScaled = false, TextSize = 13 })
+			local buy = new("TextButton", {
+				Size = UDim2.fromOffset(116, 44),
+				Position = UDim2.new(1, -10, 0.5, 0),
+				AnchorPoint = Vector2.new(1, 0.5),
+				BackgroundColor3 = owned and CARD or offer.accent,
+				Text = owned and "OWNED" or "ROBUX",
+				Font = Enum.Font.GothamBlack,
+				TextColor3 = owned and GREEN or INK,
+				TextScaled = true,
+				Active = not owned,
+				AutoButtonColor = not owned,
+			}, r)
+			corner(10, buy)
+			pad(6, buy)
+			if not owned then
+				fetchPrice(gid, Enum.InfoType.GamePass, buy)
+				buy.MouseButton1Click:Connect(function()
+					MarketplaceService:PromptGamePassPurchase(localPlayer, gid)
+				end)
+			end
+		end
 	end
 end
 
@@ -993,8 +1384,8 @@ local function renderKingdom()
 		pad(6, buy)
 		buy.MouseButton1Click:Connect(function() request(Net.REQ.BUY_TREADMILL, {}) end)
 	end
-	local productId = Config.ROBUX_PRODUCTS and Config.ROBUX_PRODUCTS.treadmill or 0
-	if nextTread and productId > 0 then
+	local treadmillProdId = productId("treadmill")
+	if nextTread and treadmillProdId > 0 then
 		-- Transparent optional convenience, never a random item and never
 		-- required: the coin upgrade above always stays available.
 		emptyNote(panelBody, "Optional Robux shortcut: +1 treadmill tier. The coin upgrade above always stays available; no random items.")
@@ -1009,7 +1400,7 @@ local function renderKingdom()
 		corner(10, robux)
 		pad(6, robux)
 		robux.MouseButton1Click:Connect(function()
-			MarketplaceService:PromptProductPurchase(localPlayer, productId)
+			MarketplaceService:PromptProductPurchase(localPlayer, treadmillProdId)
 		end)
 	end
 	local rename = new("TextBox", { Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = CARD2, Text = k.name, PlaceholderText = "Rename your kingdom", Font = Enum.Font.GothamMedium, TextColor3 = TEXT, ClearTextOnFocus = false, TextSize = 16 }, panelBody)
@@ -1019,7 +1410,7 @@ local function renderKingdom()
 		if #rename.Text > 0 then request(Net.REQ.RENAME_KINGDOM, { name = rename.Text }) end
 	end)
 	local income = 0
-	for _, d in state.inventory.dragons or {} do income += Species.get(d.speciesId).incomePerMinute end
+	for _, d in state.inventory.dragons or {} do income += Species.get(d.speciesId).incomePerMinute * Eggs.mutationMultiplier(d.mutation) end
 	emptyNote(panelBody, "Your roost earns about " .. Util.formatNumber(math.floor(income)) .. " gold per minute before bonuses.")
 end
 
@@ -1082,6 +1473,10 @@ function HUD.open(kind: string)
 	overlay.Visible = true
 	panelTitle.Text = string.upper(kind)
 	panelBody.CanvasPosition = Vector2.zero
+	if starterPopup then starterPopup.Visible = false end
+	if kind == "shop" then
+		request(Net.REQ.SHOP_OPENED, {})
+	end
 	renderPanel()
 end
 
@@ -1090,6 +1485,7 @@ function HUD.close()
 	state.panel = nil
 	overlay.Visible = false
 	clearChildren(panelBody)
+	updateStarterPopup()
 end
 
 -- Live updates ----------------------------------------------------------------
@@ -1100,7 +1496,14 @@ function HUD.refreshAll()
 	coinLabel.Text = Util.formatNumber(p.coins or 0)
 	eggLabel.Text = tostring(p.eggCount or 0)
 	trophyLabel.Text = tostring(p.trophies or 0)
-	speedLabel.Text = "SPEED  Lv " .. (p.speedLevel or 0)
+	local boostLeft = math.max(0, state.speedBoostEndsAtLocal - os.clock())
+	if boostLeft > 0 then
+		speedLabel.Text = "SPEED  Lv " .. (p.speedLevel or 0) .. "  ·  2x " .. Util.formatTime(boostLeft)
+		speedLabel.TextColor3 = GOLD
+	else
+		speedLabel.Text = "SPEED  Lv " .. (p.speedLevel or 0)
+		speedLabel.TextColor3 = TEXT
+	end
 	strengthLabel.Text = "STRENGTH  Lv " .. (p.strengthLevel or 0)
 	local need = Config.TRAIN_POINTS_PER_LEVEL
 	local sp = (p.speedPoints or 0) / need
@@ -1200,7 +1603,8 @@ local function stealPopup(egg: any)
 	local outline = new("UIStroke", { Color = INK, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }, label)
 	if egg and egg.speciesId then
 		local sp = Species.get(egg.speciesId)
-		label.Text = "You stole " .. sp.name .. " <font color=\"#FFE14D\">EGG!</font>"
+		local mutPrefix = egg.mutation and (egg.mutation .. " ") or ""
+		label.Text = "You stole " .. mutPrefix .. sp.name .. " <font color=\"#FFE14D\">EGG!</font>"
 	end
 	table.insert(stealPopups, holder)
 	while #stealPopups > 3 do
@@ -1259,8 +1663,9 @@ function HUD.setCargo(cargo: any)
 	if count > 0 then
 		local first = eggs[1] or (cargo and cargo.egg)
 		local sp = first and Species.get(first.speciesId) or nil
+		local mutPrefix = (first and first.mutation and (string.upper(first.mutation) .. " ")) or ""
 		cargoFrame.Visible = true
-		cargoLabel.Text = "CARRYING " .. count .. (count == 1 and " EGG" or " EGGS") .. (sp and ("  ·  " .. string.upper(sp.name)) or "") .. "  ·  RUN TO THE SAFE LINE"
+		cargoLabel.Text = "CARRYING " .. count .. (count == 1 and " EGG" or " EGGS") .. (sp and ("  ·  " .. mutPrefix .. string.upper(sp.name)) or "") .. "  ·  RUN TO THE SAFE LINE"
 		cargoLabel.TextColor3 = GOLD
 	else
 		cargoFrame.Visible = false
@@ -1340,10 +1745,19 @@ function HUD.divine(payload: any)
 end
 
 function HUD.snapshot(payload: any)
-	if payload.profile then state.profile = payload.profile end
+	if payload.profile then
+		state.profile = payload.profile
+		if type(payload.profile.starterPackRemaining) == "number" then
+			state.starterPackEndsAtLocal = os.clock() + math.max(0, payload.profile.starterPackRemaining)
+		end
+		if type(payload.profile.speedBoostRemaining) == "number" then
+			state.speedBoostEndsAtLocal = os.clock() + math.max(0, payload.profile.speedBoostRemaining)
+		end
+	end
 	if payload.inventory then state.inventory = payload.inventory end
 	if payload.powers then state.powers = payload.powers end
 	HUD.refreshAll()
+	updateStarterPopup()
 	-- Snapshots carry team/displayed/powers, so an open panel must re-read them.
 	if state.panel then renderPanel() end
 end
@@ -1457,10 +1871,141 @@ function HUD.onEvent(kind: string, payload: any)
 		end
 	elseif kind == Net.EV.HINT then
 		if payload and payload.panel then HUD.open(payload.panel) end
-end
+	elseif kind == Net.EV.SERVER_LUCK then
+		if payload and payload.active == true and (tonumber(payload.remaining) or 0) > 0 then
+			state.serverLuck = {
+				active = true,
+				multiplier = tonumber(payload.multiplier) or 2,
+				endsAt = os.clock() + (tonumber(payload.remaining) or 0),
+				by = tostring(payload.by or ""),
+			}
+			if luckBanner then
+				luckBanner.Visible = true
+				luckLabel.Text = string.format("%dx LUCK BOOST  ·  %s%s", state.serverLuck.multiplier, Util.formatTime(payload.remaining), #state.serverLuck.by > 0 and ("  (" .. state.serverLuck.by .. ")") or "")
+			end
+		else
+			state.serverLuck = { active = false, multiplier = 1, endsAt = 0, by = "" }
+			if luckBanner then luckBanner.Visible = false end
+		end
+		if HUD.layout then HUD.layout() end
+	elseif kind == Net.EV.GAMEPASSES then
+		if payload and type(payload.access) == "table" then
+			state.gamepasses = payload.access
+		end
+		if payload and type(payload.paid) == "table" then
+			state.paidPasses = payload.paid
+		end
+		if state.panel == "shop" then renderPanel() end
+	elseif kind == Net.EV.MONETIZATION then
+		if payload then
+			if payload.starterPackClaimed ~= nil then
+				state.profile.starterPackClaimed = payload.starterPackClaimed == true
+			end
+			if payload.instantHatchTokens ~= nil then
+				state.profile.instantHatchTokens = math.max(0, math.floor(tonumber(payload.instantHatchTokens) or 0))
+			end
+			if type(payload.starterPackRemaining) == "number" then
+				state.starterPackEndsAtLocal = os.clock() + math.max(0, payload.starterPackRemaining)
+			end
+			if type(payload.speedBoostRemaining) == "number" then
+				state.speedBoostEndsAtLocal = os.clock() + math.max(0, payload.speedBoostRemaining)
+			end
+		end
+		HUD.refreshAll()
+		updateStarterPopup()
+		if state.panel == "shop" or state.panel == "eggs" then renderPanel() end
+	elseif kind == Net.EV.SERVER_EVENT then
+		if payload then
+			local active = payload.active == true
+			local accentHex = tostring(payload.accentHex or "#5CE6FF")
+			local accentColor = TEAL
+			local okHex, parsed = pcall(Color3.fromHex, accentHex)
+			if okHex and parsed then accentColor = parsed end
+			state.serverEvent = {
+				active = active,
+				eventName = tostring(payload.eventName or ""),
+				primaryMutation = tostring(payload.primaryMutation or ""),
+				accentHex = accentHex,
+				bannerText = tostring(payload.bannerText or ""),
+				endsAt = os.clock() + math.max(0, tonumber(payload.remaining) or 0),
+				nextEventAt = os.clock() + math.max(0, tonumber(payload.nextEventIn) or 0),
+				nextEventName = tostring(payload.nextEventName or "Dragon Storm"),
+			}
+			if eventBanner then
+				eventBanner.Visible = true
+				if active then
+					eventStroke.Color = accentColor
+					eventLabel.TextColor3 = accentColor
+					local mult = Eggs.mutationMultiplier(state.serverEvent.primaryMutation)
+					eventLabel.Text = string.format("%s  ·  %s %dx  ·  %s", string.upper(state.serverEvent.eventName), string.upper(state.serverEvent.primaryMutation), mult, Util.formatTime(tonumber(payload.remaining) or 0))
+				else
+					eventStroke.Color = TEAL
+					eventLabel.TextColor3 = TEXT
+					eventLabel.Text = string.format("NEXT EVENT: %s  ·  %s", string.upper(state.serverEvent.nextEventName), Util.formatTime(tonumber(payload.nextEventIn) or 0))
+				end
+			end
+			if active and payload.announced == true and eventAnnounce and #state.serverEvent.bannerText > 0 then
+				eventAnnounceToken += 1
+				local token = eventAnnounceToken
+				eventAnnounceStroke.Color = accentColor
+				eventAnnounceLabel.TextColor3 = accentColor
+				eventAnnounceLabel.Text = state.serverEvent.bannerText
+				eventAnnounce.Visible = true
+				task.delay(5, function()
+					if token == eventAnnounceToken and eventAnnounce then
+						eventAnnounce.Visible = false
+					end
+				end)
+			end
+			if HUD.layout then HUD.layout() end
+		end
+	end
 end
 
 function HUD.tick()
+	if state.speedBoostEndsAtLocal > 0 then
+		local boostLeft = math.max(0, state.speedBoostEndsAtLocal - os.clock())
+		if boostLeft > 0 then
+			speedLabel.Text = "SPEED  Lv " .. (state.profile.speedLevel or 0) .. "  ·  2x " .. Util.formatTime(boostLeft)
+			speedLabel.TextColor3 = GOLD
+		else
+			state.speedBoostEndsAtLocal = 0
+			speedLabel.Text = "SPEED  Lv " .. (state.profile.speedLevel or 0)
+			speedLabel.TextColor3 = TEXT
+		end
+	end
+	if starterPopup and starterPopup.Visible then
+		updateStarterPopup()
+	end
+	if state.serverLuck and state.serverLuck.active then
+		local luckLeft = math.max(0, (state.serverLuck.endsAt or 0) - os.clock())
+		if luckLeft <= 0 then
+			state.serverLuck.active = false
+			if luckBanner then luckBanner.Visible = false end
+			if HUD.layout then HUD.layout() end
+		elseif luckBanner then
+			luckBanner.Visible = true
+			luckLabel.Text = string.format("%dx LUCK BOOST  ·  %s%s", state.serverLuck.multiplier or 2, Util.formatTime(luckLeft), #state.serverLuck.by > 0 and ("  (" .. state.serverLuck.by .. ")") or "")
+		end
+	end
+	if state.serverEvent and eventBanner then
+		if state.serverEvent.active then
+			local evLeft = math.max(0, (state.serverEvent.endsAt or 0) - os.clock())
+			if evLeft <= 0 then
+				state.serverEvent.active = false
+			else
+				eventBanner.Visible = true
+				local mult = Eggs.mutationMultiplier(state.serverEvent.primaryMutation)
+				eventLabel.Text = string.format("%s  ·  %s %dx  ·  %s", string.upper(state.serverEvent.eventName), string.upper(state.serverEvent.primaryMutation), mult, Util.formatTime(evLeft))
+			end
+		elseif (state.serverEvent.nextEventAt or 0) > 0 then
+			local waitLeft = math.max(0, state.serverEvent.nextEventAt - os.clock())
+			eventBanner.Visible = true
+			eventStroke.Color = TEAL
+			eventLabel.TextColor3 = TEXT
+			eventLabel.Text = string.format("NEXT EVENT: %s  ·  %s", string.upper(state.serverEvent.nextEventName), Util.formatTime(waitLeft))
+		end
+	end
 	if running then
 		local stun = state.guard and state.guard.stun or 0
 		if stun > 0 then

@@ -14,8 +14,11 @@ local Powers = require(Shared.Powers)
 local Runtime = require(script.Parent.Runtime)
 local Profiles = require(script.Parent.Parent.Data.Profiles)
 local Kingdoms = require(script.Parent.Kingdoms)
+local Products = require(script.Parent.Products)
 
 local Inventory = {}
+-- Hook set by Session for AnalyticsService onboarding funnel events.
+Inventory.onHatch = nil :: ((Player) -> ())?
 
 function Inventory.summary(profile)
 	local eggs = {}
@@ -43,6 +46,7 @@ function Inventory.summary(profile)
 			rarity = d.rarity,
 			sizeClass = d.sizeClass,
 			element = d.element,
+			mutation = d.mutation,
 		})
 	end
 	return { eggs = eggs, dragons = dragons, team = profile.team, displayed = profile.displayed }
@@ -70,7 +74,11 @@ function Inventory.addEgg(userId: number, eggInfo: any, source: string): any?
 	if eggInfo.uid then egg.uid = eggInfo.uid end
 	egg.rarity = eggInfo.rarity or egg.rarity
 	egg.sizeClass = eggInfo.sizeClass or egg.sizeClass
-	egg.mutation = Eggs.rollMutation(function() return math.random() end)
+	if eggInfo.mutation ~= nil then
+		egg.mutation = eggInfo.mutation
+	elseif not eggInfo.mutationRolled then
+		egg.mutation = Eggs.rollMutation(function() return math.random() end)
+	end
 	table.insert(profile.eggs, egg)
 	Profiles.markDirty(userId)
 	local player = Runtime.player(userId)
@@ -111,7 +119,11 @@ function Inventory.placeEgg(player: Player, eggInfo: any, source: string): any?
 	if eggInfo.uid then egg.uid = eggInfo.uid end
 	egg.rarity = eggInfo.rarity or egg.rarity
 	egg.sizeClass = eggInfo.sizeClass or egg.sizeClass
-	egg.mutation = Eggs.rollMutation(function() return math.random() end)
+	if eggInfo.mutation ~= nil then
+		egg.mutation = eggInfo.mutation
+	elseif not eggInfo.mutationRolled then
+		egg.mutation = Eggs.rollMutation(function() return math.random() end)
+	end
 	egg.placed = true
 	table.insert(profile.eggs, egg)
 	Profiles.markDirty(player.UserId)
@@ -223,6 +235,55 @@ function Inventory.speedUp(player: Player, uid: string): boolean
 	return true
 end
 
+local function completeHatch(player: Player, profile: any, egg: any, index: number): boolean
+	local sp = Species.get(egg.speciesId)
+	if #profile.dragons >= Config.MAX_DRAGONS then
+		Runtime.toast(player, "Dragon roost is full.", "bad")
+		return false
+	end
+	local uid = egg.uid
+	local plotId = profile.kingdom and profile.kingdom.plotId
+	local hatchPos = plotId and (Kingdoms.placedEggPosition(plotId, uid) or Kingdoms.hatchPosition(plotId, uid)) or nil
+	egg.hatched = true
+	table.remove(profile.eggs, index)
+	local dragon = {
+		uid = Util.uid("dragon"),
+		speciesId = sp.id,
+		name = sp.name,
+		element = sp.element,
+		rarity = sp.rarity,
+		sizeClass = sp.sizeClass,
+		mutation = egg.mutation,
+		obtainedAt = os.time(),
+	}
+	table.insert(profile.dragons, dragon)
+	Profiles.addCollection(profile, sp.id)
+	local teamLimit = Config.TEAM_SIZE + Products.extraDragonSlots(player)
+	if #profile.team < teamLimit then table.insert(profile.team, dragon.uid) end
+	if sp.divine then profile.divineHatches += 1 end
+	profile.stats.hatches += 1
+	Profiles.markDirty(player.UserId)
+	Net.send(player, Net.EV.DRAGON, {
+		action = "hatched",
+		dragon = { uid = dragon.uid, speciesId = dragon.speciesId, name = dragon.name, rarity = dragon.rarity, sizeClass = dragon.sizeClass, element = dragon.element, mutation = dragon.mutation },
+		mutation = egg.mutation,
+		-- Placed-egg anchor for the client-side hatch cinematic.
+		position = hatchPos,
+	})
+	Net.send(player, Net.EV.EGG, { action = "removed", uid = uid })
+	if hatchPos then
+		Net.broadcast(Net.EV.FX, { kind = "hatch_pulse", position = hatchPos, element = sp.element, rarity = sp.rarity })
+	end
+	Net.send(player, Net.EV.POWER, { unlocked = Powers.unlockedFor(profile.dragons) })
+	if plotId then
+		Kingdoms.rebuild(plotId)
+	end
+	if Inventory.onHatch then
+		pcall(Inventory.onHatch, player)
+	end
+	return true
+end
+
 function Inventory.finishHatch(player: Player, uid: string): boolean
 	local profile = Runtime.profile(player.UserId)
 	if not profile then return false end
@@ -237,44 +298,77 @@ function Inventory.finishHatch(player: Player, uid: string): boolean
 		Runtime.toast(player, "Not ready yet: " .. Util.formatTime(egg.readyAt - os.time()), "bad")
 		return false
 	end
-	local sp = Species.get(egg.speciesId)
+	return completeHatch(player, profile, egg, index :: number)
+end
+
+-- Immediately finish an incubating egg from anywhere (used by the Instant Hatch
+-- developer product and Instant Hatch tokens granted by the Starter Pack).
+function Inventory.instantFinishHatch(player: Player, uid: string?): boolean
+	local profile = Runtime.profile(player.UserId)
+	if not profile then return false end
+	local egg: any = nil
+	local index: number? = nil
+	if type(uid) == "string" and #uid > 0 then
+		egg, index = findEgg(profile, uid)
+		if egg and (not egg.incubating or egg.hatched) then
+			egg, index = nil, nil
+		end
+	end
+	if not egg then
+		for i, e in profile.eggs do
+			if e.incubating and not e.hatched then
+				egg, index = e, i
+				break
+			end
+		end
+	end
+	if not egg or not index then return false end
+	egg.readyAt = os.time()
+	egg.notified = true
+	return completeHatch(player, profile, egg, index)
+end
+
+-- Spend one server-authoritative Instant Hatch token on an active incubating egg.
+function Inventory.useInstantHatchToken(player: Player, uid: string?): boolean
+	local profile = Runtime.profile(player.UserId)
+	if not profile then return false end
+	local tokens = math.max(0, math.floor(tonumber(profile.instantHatchTokens) or 0))
+	if tokens <= 0 then
+		Runtime.toast(player, "You have no Instant Hatch tokens.", "bad")
+		return false
+	end
+	local target: any = nil
+	if type(uid) == "string" and #uid > 0 then
+		local e = findEgg(profile, uid)
+		if e and e.incubating and not e.hatched then target = e end
+	end
+	if not target then
+		for _, e in profile.eggs do
+			if e.incubating and not e.hatched then target = e break end
+		end
+	end
+	if not target then
+		Runtime.toast(player, "Start hatching an egg first to use a token.", "bad")
+		return false
+	end
 	if #profile.dragons >= Config.MAX_DRAGONS then
 		Runtime.toast(player, "Dragon roost is full.", "bad")
 		return false
 	end
-	local plotId = profile.kingdom and profile.kingdom.plotId
-	local hatchPos = plotId and (Kingdoms.placedEggPosition(plotId, uid) or Kingdoms.hatchPosition(plotId, uid)) or nil
-	egg.hatched = true
-	table.remove(profile.eggs, index)
-	local dragon = {
-		uid = Util.uid("dragon"),
-		speciesId = sp.id,
-		name = sp.name,
-		element = sp.element,
-		rarity = sp.rarity,
-		sizeClass = sp.sizeClass,
-		obtainedAt = os.time(),
-	}
-	table.insert(profile.dragons, dragon)
-	Profiles.addCollection(profile, sp.id)
-	if #profile.team < Config.TEAM_SIZE then table.insert(profile.team, dragon.uid) end
-	if sp.divine then profile.divineHatches += 1 end
-	profile.stats.hatches += 1
+	profile.instantHatchTokens = tokens - 1
+	local ok = Inventory.instantFinishHatch(player, target.uid)
+	if not ok then
+		profile.instantHatchTokens = tokens
+		return false
+	end
 	Profiles.markDirty(player.UserId)
-	Net.send(player, Net.EV.DRAGON, {
-		action = "hatched",
-		dragon = { uid = dragon.uid, speciesId = dragon.speciesId, name = dragon.name, rarity = dragon.rarity, sizeClass = dragon.sizeClass, element = dragon.element },
-		mutation = egg.mutation,
-		-- Placed-egg anchor for the client-side hatch cinematic.
-		position = hatchPos,
+	Net.send(player, Net.EV.MONETIZATION, {
+		starterPackClaimed = profile.starterPackClaimed == true,
+		instantHatchTokens = profile.instantHatchTokens,
+		speedBoostUntil = tonumber(profile.speedBoostUntil) or 0,
+		speedBoostRemaining = math.max(0, (tonumber(profile.speedBoostUntil) or 0) - os.time()),
 	})
-	if hatchPos then
-		Net.broadcast(Net.EV.FX, { kind = "hatch_pulse", position = hatchPos, element = sp.element, rarity = sp.rarity })
-	end
-	Net.send(player, Net.EV.POWER, { unlocked = Powers.unlockedFor(profile.dragons) })
-	if plotId then
-		Kingdoms.rebuild(plotId)
-	end
+	Runtime.toast(player, "Instant Hatch token used!", "good")
 	return true
 end
 
@@ -324,10 +418,11 @@ function Inventory.equipTeam(player: Player, uids: { string }): boolean
 	local profile = Runtime.profile(player.UserId)
 	if not profile then return false end
 	if type(uids) ~= "table" then return false end
+	local teamLimit = Config.TEAM_SIZE + Products.extraDragonSlots(player)
 	local team = {}
 	for i = 1, math.min(#uids, 32) do
 		local uid = uids[i]
-		if #team >= Config.TEAM_SIZE then break end
+		if #team >= teamLimit then break end
 		local d = type(uid) == "string" and findDragon(profile, uid) or nil
 		if d and not table.find(team, uid) then table.insert(team, uid) end
 	end
@@ -342,7 +437,7 @@ function Inventory.displayDragon(player: Player, uid: string): boolean
 	if not profile or not profile.kingdom then return false end
 	local d = findDragon(profile, uid)
 	if not d then return false end
-	local max = math.max(1, Upgrades.kingdom(profile.kingdom.tier or 0).display)
+	local max = math.max(1, Upgrades.kingdom(profile.kingdom.tier or 0).display) + Products.extraDragonSlots(player)
 	local exists = table.find(profile.displayed, uid)
 	local added = false
 	if exists then

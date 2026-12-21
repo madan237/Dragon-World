@@ -336,6 +336,16 @@ end
 function Build.rockCluster(parent: Instance, pos: Vector3, region: any, rng: () -> number, scale: number, count: number?)
 	local base = Color3.fromHex(region.palette.rock)
 	local moss = Color3.fromHex(region.palette.foliage)
+	-- Sculpted mossy boulder mesh first, tinted to the region's rock colour.
+	local rockSize = scale * (0.75 + rng() * 0.5)
+	local sculpted = Models.place("rock", parent, pos + v3(0, -0.35 * rockSize, 0), 5.0 * rockSize, rng() * math.pi * 2, Models.tintFor(base, 0.45))
+	if sculpted then
+		if rng() > 0.6 then
+			local a = rng() * math.pi * 2
+			Models.place("rock", parent, pos + v3(math.cos(a) * 4.2 * rockSize, -0.3 * rockSize, math.sin(a) * 4.2 * rockSize), 3.4 * rockSize, rng() * math.pi * 2, Models.tintFor(base, 0.45))
+		end
+		return
+	end
 	local n = count or (3 + math.floor(rng() * 4))
 	for _ = 1, n do
 		local r = (1.2 + rng() * 3.2) * scale
@@ -345,6 +355,27 @@ function Build.rockCluster(parent: Instance, pos: Vector3, region: any, rng: () 
 		if rng() > 0.55 then
 			Build.ball(parent, CFrame.new(p.Position + v3(0, r * 0.55, 0)), v3(r * 1.4, r * 0.28, r * 1.1), moss, Enum.Material.LeafyGrass)
 		end
+	end
+end
+
+-- Flowering shrub built from the sculpted bush mesh, tinted to the biome.
+function Build.bushCluster(parent: Instance, pos: Vector3, region: any, rng: () -> number, scale: number)
+	local foliage = Color3.fromHex(region.palette.foliage)
+	local accent = Color3.fromHex(region.palette.accent)
+	local size = scale * (0.75 + rng() * 0.5)
+	local sculpted = Models.place("bush", parent, pos + v3(0, -0.15 * size, 0), 5.0 * size, rng() * math.pi * 2, Models.tintFor(foliage, 0.35))
+	if sculpted then
+		if rng() > 0.5 then
+			local a = rng() * math.pi * 2
+			Build.ball(parent, CFrame.new(pos + v3(math.cos(a) * 1.7 * size, 3.1 * size, math.sin(a) * 1.7 * size)), v3(0.8, 0.8, 0.8) * size, accent, Enum.Material.Neon)
+		end
+		return
+	end
+	local r = 2.4 * scale
+	Build.ball(parent, CFrame.new(pos + v3(0, r * 0.8, 0)), v3(r * 2.0, r * 1.5, r * 2.0), foliage, Enum.Material.LeafyGrass)
+	for i = 1, 3 do
+		local a = i * 2.1 + rng()
+		Build.ball(parent, CFrame.new(pos + v3(math.cos(a) * r * 0.8, r * (1.1 + 0.2 * i), math.sin(a) * r * 0.8)), v3(r * 0.9, r * 0.9, r * 0.9), accent, Enum.Material.Neon)
 	end
 end
 

@@ -135,15 +135,60 @@ function Eggs.speedUpCost(egg: EggItem, now: number): number
 	return math.max(Config.HATCH_BOOST_MIN, math.ceil(remaining * Config.HATCH_BOOST_COST_PER_SECOND))
 end
 
-function Eggs.rollMutation(rand: () -> number): string?
-	if rand() < Config.MUTATION_CHANCE then
-		return Config.MUTATION_NAMES[math.floor(rand() * #Config.MUTATION_NAMES) + 1]
+export type MutationTier = {
+	name: string,
+	multiplier: number,
+	colorHex: string,
+	outlineHex: string,
+	particleHex: string,
+	label: string,
+}
+
+export type MutationRollContext = {
+	chance: number?,
+	primaryMutation: string?,
+}
+
+function Eggs.mutationInfo(mutation: string?): MutationTier?
+	if type(mutation) ~= "string" then return nil end
+	return Config.MUTATION_TIERS and Config.MUTATION_TIERS[mutation] or nil
+end
+
+function Eggs.rollMutation(rand: () -> number, context: MutationRollContext?): string?
+	local chance = (context and context.chance) or Config.MUTATION_CHANCE
+	if rand() >= chance then
+		return nil
 	end
-	return nil
+	local roll = rand()
+	local primary = context and context.primaryMutation or nil
+	if primary == "Volcanic" then
+		if roll < 0.65 then return "Volcanic" end
+		if roll < 0.90 then return "Frost" end
+		return "Void"
+	elseif primary == "Frost" then
+		if roll < 0.65 then return "Frost" end
+		if roll < 0.90 then return "Volcanic" end
+		return "Void"
+	elseif primary == "Void" then
+		if roll < 0.50 then return "Void" end
+		if roll < 0.75 then return "Volcanic" end
+		return "Frost"
+	else
+		if roll < 0.60 then return "Volcanic" end
+		if roll < 0.90 then return "Frost" end
+		return "Void"
+	end
 end
 
 function Eggs.mutationMultiplier(mutation: string?): number
-	return mutation and Config.MUTATION_MULTIPLIER or 1
+	if type(mutation) ~= "string" or #mutation == 0 then
+		return 1
+	end
+	local info = Eggs.mutationInfo(mutation)
+	if info then
+		return info.multiplier
+	end
+	return Config.MUTATION_MULTIPLIER
 end
 
 function Eggs.value(egg: EggItem): number

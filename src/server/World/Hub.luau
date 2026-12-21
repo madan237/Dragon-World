@@ -199,6 +199,22 @@ local function flowerBed(parent: Instance, pos: Vector3, radius: number?)
 	local r = radius or 5
 	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 0.3, 0)), 0.6, r * 2.2, STONE_WARM, Enum.Material.Limestone)
 	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 0.62, 0)), 0.2, r * 2.0, Color3.fromRGB(92, 170, 70), Enum.Material.Grass)
+	-- Sculpted flowering bushes anchoring the bed, tinted toward the hub leaf.
+	local sculpted = 0
+	for i = 1, 2 do
+		local a = i * 2.4 + r
+		local bp = pos + Vector3.new(math.cos(a) * r * 0.45, 0.55, math.sin(a) * r * 0.45)
+		if Models.place("bush", parent, bp, r * (0.62 + 0.12 * i), a, Models.tintFor(LEAF, 0.22)) then
+			sculpted += 1
+		end
+	end
+	if sculpted > 0 then
+		for i = 1, 4 do
+			local a = i * 1.6 + r
+			Build.ball(parent, CFrame.new(pos + Vector3.new(math.cos(a) * r * 0.78, 1.35, math.sin(a) * r * 0.78)), Vector3.new(0.8, 0.55, 0.8), FLOWER_COLORS[(i % #FLOWER_COLORS) + 1], Enum.Material.Neon)
+		end
+		return
+	end
 	local n = math.max(8, math.floor(r * 2.2))
 	for i = 1, n do
 		local a = (i / n) * math.pi * 2

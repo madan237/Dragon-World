@@ -162,6 +162,9 @@ local MESH_BODIES: { [string]: boolean } = {
 	golem = true,
 	wolf = true,
 	tortoise = true,
+	stag = true,
+	beetle = true,
+	angel = true,
 }
 
 local poseRig: (Rig, number, number) -> ()
@@ -172,6 +175,12 @@ local function buildMeshRig(rig: Rig, model: Model, sp: any, tier: number, s: nu
 		setName = "dragon_serpent"
 	elseif sp.body == "golem" or sp.body == "wolf" or sp.body == "tortoise" then
 		setName = "dragon_golem"
+	elseif sp.body == "stag" then
+		setName = "dragon_stag"
+	elseif sp.body == "beetle" then
+		setName = "dragon_beetle"
+	elseif sp.body == "angel" then
+		setName = "dragon_angel"
 	elseif tier >= 5 or (sp.globalIndex % 4 == 0) then
 		setName = "dragon_c"
 	end

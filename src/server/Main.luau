@@ -20,6 +20,7 @@ local Kingdoms = require(script.Parent.Game.Kingdoms)
 local Inventory = require(script.Parent.Game.Inventory)
 local Arena = require(script.Parent.Game.Arena)
 local Divine = require(script.Parent.Game.Divine)
+local Events = require(script.Parent.Game.Events)
 local Session = require(script.Parent.Game.Session)
 
 local Main = {}
@@ -35,6 +36,7 @@ function Main.start()
 	Arena.build()
 	Divine.build()
 	Divine.schedule()
+	Events.start()
 	World.start()
 	Session.start()
 	Profiles.startAutosave()
@@ -76,6 +78,7 @@ function Main.start()
 			task.wait(1)
 			local ok, err = pcall(function()
 				Divine.tick()
+				Events.tick()
 				-- Lazy region streaming + atmosphere every second.
 				local atmosphereRegion = nil
 				local inWilderness = false
@@ -93,7 +96,10 @@ function Main.start()
 						end
 					end
 				end
-				if inWilderness and atmosphereRegion then
+				local eventLighting = Events.currentLighting()
+				if eventLighting then
+					AtmosphereService.applyEvent(eventLighting)
+				elseif inWilderness and atmosphereRegion then
 					AtmosphereService.applyRegion(atmosphereRegion)
 				else
 					AtmosphereService.applyHub()

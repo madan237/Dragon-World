@@ -136,4 +136,37 @@ function AtmosphereService.applyRegion(regionId: number)
 	end
 end
 
+function AtmosphereService.applyEvent(lightingSpec: any)
+	if type(lightingSpec) ~= "table" then return end
+	AtmosphereService.init()
+	Lighting.ClockTime = lightingSpec.clock or Lighting.ClockTime
+	Lighting.Brightness = lightingSpec.brightness or Lighting.Brightness
+	if lightingSpec.ambient then Lighting.Ambient = hex(lightingSpec.ambient) end
+	if lightingSpec.outdoor then Lighting.OutdoorAmbient = hex(lightingSpec.outdoor) end
+	if lightingSpec.fogColor then Lighting.FogColor = hex(lightingSpec.fogColor) end
+	if lightingSpec.fogStart then Lighting.FogStart = lightingSpec.fogStart end
+	if lightingSpec.fogEnd then Lighting.FogEnd = lightingSpec.fogEnd end
+	local atm = Lighting:FindFirstChild("DK_Atmosphere") :: Atmosphere
+	if atm then
+		if lightingSpec.haze then atm.Haze = lightingSpec.haze end
+		if lightingSpec.density then atm.Density = lightingSpec.density end
+		if lightingSpec.fogColor then
+			atm.Color = hex(lightingSpec.fogColor)
+			if lightingSpec.tint then
+				atm.Decay = hex(lightingSpec.tint):Lerp(hex(lightingSpec.fogColor), 0.4)
+			end
+		end
+	end
+	local bloom = Lighting:FindFirstChild("DK_Bloom") :: BloomEffect
+	if bloom and lightingSpec.bloom then
+		bloom.Intensity = lightingSpec.bloom
+	end
+	local cc = Lighting:FindFirstChild("DK_Grade") :: ColorCorrectionEffect
+	if cc then
+		if lightingSpec.tint then cc.TintColor = hex(lightingSpec.tint) end
+		cc.Saturation = 0.32
+		cc.Contrast = 0.14
+	end
+end
+
 return AtmosphereService

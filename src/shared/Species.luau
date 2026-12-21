@@ -301,13 +301,18 @@ function Species.forFamily(familyId: string): { SpeciesEntry }
 	return Species.ByFamily[familyId] or {}
 end
 
-function Species.randomForFamily(familyId: string, rand: () -> number): SpeciesEntry
+function Species.randomForFamily(familyId: string, rand: () -> number, luckMultiplier: number?): SpeciesEntry
 	local list = Species.forFamily(familyId)
 	assert(#list > 0, "No species for family " .. familyId)
+	local mult = (type(luckMultiplier) == "number" and luckMultiplier > 1) and luckMultiplier or 1
 	local entries = {}
 	for _, entry in list do
 		local rarity = Rarities.get(entry.rarity)
-		table.insert(entries, { value = entry, weight = math.max(1, 46 / (rarity.tier ^ 1.6)) })
+		local weight = math.max(1, 46 / (rarity.tier ^ 1.6))
+		if mult > 1 and (entry.rarity == "Rare" or entry.rarity == "Mythical") then
+			weight *= mult
+		end
+		table.insert(entries, { value = entry, weight = weight })
 	end
 	return Util.weighted(rand, entries) or list[1]
 end

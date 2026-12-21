@@ -32,8 +32,12 @@ local TerrainService = require(script.Parent.Parent.World.Terrain)
 local Runtime = require(script.Parent.Runtime)
 local Inventory = require(script.Parent.Inventory)
 local Kingdoms = require(script.Parent.Kingdoms)
+local Products = require(script.Parent.Products)
+local Events = require(script.Parent.Events)
 
 local World = {}
+-- Hook set by Session for AnalyticsService onboarding funnel events.
+World.onSteal = nil :: ((Player) -> ())?
 
 type Guardian = {
 	nestId: string,
@@ -285,6 +289,13 @@ local function buildRegionProps(region: any, folder: Folder)
 		local y = Regions.heightAt(region.id, x, z)
 		Build.flowerPatch(folder, Vector3.new(x, y, z), region, rng, 5)
 	end
+	for _ = 1, math.max(8, math.floor(region.props.flowers / 5)) do
+		local z = region.zStart + rng() * Config.REGION_LENGTH
+		local side = (rng() < 0.5) and -1 or 1
+		local x = Regions.pathCenter(region.id, z) + side * (t.pathWidth * 0.5 + 8 + rng() * 70)
+		local y = Regions.heightAt(region.id, x, z)
+		Build.bushCluster(folder, Vector3.new(x, y, z), region, rng, 0.7 + rng() * 0.8)
+	end
 	for _ = 1, region.props.ruins do
 		local z = region.zStart + rng() * Config.REGION_LENGTH
 		local x = Regions.pathCenter(region.id, z) + (rng() - 0.5) * 2 * (Config.REGION_WIDTH * 0.4)
@@ -358,16 +369,20 @@ local SPARKLE_TEX = "rbxasset://textures/particles/sparkles_main.dds"
 -- Every nest egg is celestial: rarity sets the shell polish, gold trim, runes,
 -- halo, sparkles and (for the rarest) a light pillar visible across the region.
 -- The client EggFX module bobs the egg and pulses the star flare.
-local function buildEggVisual(parent: Instance, speciesId: string): Model
+local function buildEggVisual(parent: Instance, speciesId: string, mutation: string?): Model
 	local sp = Species.get(speciesId)
 	local tier = Rarities.get(sp.rarity).tier
 	local design = Eggs.design(speciesId)
+	local mutInfo = Eggs.mutationInfo(mutation)
 	local model = Instance.new("Model")
 	model.Name = "Egg"
 	model.Parent = parent
 	model:SetAttribute("SpeciesId", speciesId)
 	model:SetAttribute("Rarity", sp.rarity)
 	model:SetAttribute("RarityTier", tier)
+	if mutation then
+		model:SetAttribute("Mutation", mutation)
+	end
 	CollectionService:AddTag(model, "DK_CelestialEgg")
 	local h = math.max(2.4, design.height * 2.2)
 	local w = h * 0.72
@@ -517,6 +532,73 @@ local function buildEggVisual(parent: Instance, speciesId: string): Model
 		light.Shadows = false
 		light.Parent = body
 	end
+	if mutInfo then
+		local mutColor = Color3.fromHex(mutInfo.colorHex)
+		local outlineColor = Color3.fromHex(mutInfo.outlineHex)
+		local particleColor = Color3.fromHex(mutInfo.particleHex)
+		body.Color = body.Color:Lerp(mutColor, 0.45)
+		local hl = Instance.new("Highlight")
+		hl.Name = "MutationHighlight"
+		hl.FillColor = mutColor
+		hl.FillTransparency = 0.62
+		hl.OutlineColor = outlineColor
+		hl.OutlineTransparency = 0.05
+		hl.DepthMode = Enum.HighlightDepthMode.Occluded
+		hl.Parent = model
+		local mutVfx = Instance.new("ParticleEmitter")
+		mutVfx.Name = "MutationVFX"
+		mutVfx.Texture = SPARKLE_TEX
+		mutVfx.Color = ColorSequence.new(outlineColor, particleColor)
+		mutVfx.LightEmission = 1
+		mutVfx.LightInfluence = 0
+		mutVfx.Rate = 10
+		mutVfx.Lifetime = NumberRange.new(0.7, 1.5)
+		mutVfx.Speed = NumberRange.new(1.0, 2.6)
+		mutVfx.SpreadAngle = Vector2.new(90, 90)
+		mutVfx.Acceleration = Vector3.new(0, 3.0, 0)
+		mutVfx.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.9),
+			NumberSequenceKeypoint.new(0.5, 0.6),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		mutVfx.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.08), NumberSequenceKeypoint.new(1, 1) })
+		mutVfx.Parent = sparkAnchor
+		local mLight = Instance.new("PointLight")
+		mLight.Name = "MutationLight"
+		mLight.Color = mutColor
+		mLight.Brightness = 1.6
+		mLight.Range = 16
+		mLight.Shadows = false
+		mLight.Parent = body
+		local bb = Instance.new("BillboardGui")
+		bb.Name = "MutationBadge"
+		bb.Size = UDim2.fromOffset(118, 26)
+		bb.StudsOffset = Vector3.new(0, h * 0.65 + 1.8, 0)
+		bb.MaxDistance = 120
+		bb.AlwaysOnTop = false
+		bb.Adornee = body
+		local pill = Instance.new("Frame")
+		pill.Size = UDim2.fromScale(1, 1)
+		pill.BackgroundColor3 = Color3.fromRGB(20, 16, 30)
+		pill.BackgroundTransparency = 0.14
+		pill.Parent = bb
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0, 13)
+		c.Parent = pill
+		local st = Instance.new("UIStroke")
+		st.Color = outlineColor
+		st.Thickness = 2
+		st.Parent = pill
+		local lbl = Instance.new("TextLabel")
+		lbl.Size = UDim2.fromScale(1, 1)
+		lbl.BackgroundTransparency = 1
+		lbl.Font = Enum.Font.GothamBlack
+		lbl.Text = mutInfo.label
+		lbl.TextColor3 = outlineColor
+		lbl.TextScaled = true
+		lbl.Parent = pill
+		bb.Parent = body
+	end
 	return model
 end
 
@@ -631,14 +713,15 @@ function World.createNest(regionId: number, slot: number)
 	return nest
 end
 
-function World.restockNest(nest: Nest, immediate: boolean)
+function World.restockNest(nest: Nest, immediate: boolean, forcedRng: (() -> number)?)
 	if nest.egg then return end
 	if not immediate and now() < nest.restockAt then return end
 	local family = Families.get(nest.familyId)
-	local rng = Util.rng(nest.id .. "_" .. tostring(math.floor(now())))
-	local species = Species.randomForFamily(family.id, rng)
+	local rng = forcedRng or Util.rng(nest.id .. "_" .. tostring(math.floor(now())))
+	local species = Species.randomForFamily(family.id, rng, Products.serverLuckMultiplier())
+	local mutation = Events.rollEggMutation(rng)
 	local holder = nest.model:FindFirstChild("Eggs") :: Folder
-	local visual = buildEggVisual(holder, species.id)
+	local visual = buildEggVisual(holder, species.id, mutation)
 	visual:PivotTo(CFrame.new(nest.position + Vector3.new(0, 2.2, 0)))
 	local egg = {
 		uid = Util.uid("egg"),
@@ -646,6 +729,7 @@ function World.restockNest(nest: Nest, immediate: boolean)
 		familyId = family.id,
 		rarity = species.rarity,
 		sizeClass = species.sizeClass,
+		mutation = mutation,
 		nestId = nest.id,
 		regionId = nest.regionId,
 		model = visual,
@@ -658,7 +742,7 @@ function World.restockNest(nest: Nest, immediate: boolean)
 	Net.broadcast(Net.EV.WORLD_EGG, {
 		action = "spawn",
 		nestId = nest.id,
-		egg = { uid = egg.uid, speciesId = egg.speciesId, rarity = egg.rarity, sizeClass = egg.sizeClass, position = nest.position },
+		egg = { uid = egg.uid, speciesId = egg.speciesId, rarity = egg.rarity, sizeClass = egg.sizeClass, mutation = egg.mutation, position = nest.position },
 	})
 end
 
@@ -691,7 +775,7 @@ end
 local function cargoPayload(userId: number): any
 	local list = {}
 	for _, egg in World.carried[userId] or {} do
-		table.insert(list, { uid = egg.uid, speciesId = egg.speciesId, rarity = egg.rarity, sizeClass = egg.sizeClass })
+		table.insert(list, { uid = egg.uid, speciesId = egg.speciesId, rarity = egg.rarity, sizeClass = egg.sizeClass, mutation = egg.mutation })
 	end
 	return { eggs = list, count = #list, traps = World.trapCount[userId] or Config.BEAR_TRAP_COUNT }
 end
@@ -809,6 +893,8 @@ function World.bankCarried(player: Player): number
 			speciesId = egg.speciesId,
 			rarity = egg.rarity,
 			sizeClass = egg.sizeClass,
+			mutation = egg.mutation,
+			mutationRolled = true,
 		}, "wilderness")
 		if stored then
 			banked += 1
@@ -912,6 +998,7 @@ function World.steal(player: Player, nestId: string): boolean
 	Net.send(player, Net.EV.FX, { kind = "egg_grab", position = root.Position, rarity = egg.rarity, count = #stack })
 	Net.broadcast(Net.EV.FX, { kind = "guardian_roar", position = nest.position })
 	sendCargo(player)
+	if World.onSteal then pcall(World.onSteal, player) end
 	return true
 end
 
@@ -949,6 +1036,8 @@ function World.placeEgg(player: Player): boolean
 		speciesId = egg.speciesId,
 		rarity = egg.rarity,
 		sizeClass = egg.sizeClass,
+		mutation = egg.mutation,
+		mutationRolled = true,
 	}, "wilderness")
 	if not stored then return false end
 	-- The world egg is consumed exactly once: remove it from the carrier and
@@ -1116,6 +1205,38 @@ function World.usePower(player: Player, powerId: string): boolean
 	return true
 end
 
+local function tickAutoCollect()
+	local magnetRadius = Config.AUTO_COLLECT_MAGNET_RADIUS or 38
+	for _, player in Players:GetPlayers() do
+		if Products.hasAutoCollect(player) and carriedCount(player.UserId) < Config.STOLEN_EGG_STACK_MAX then
+			local char = player.Character
+			local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root then
+				for uid, egg in World.eggById do
+					if egg.grounded and not egg.secured and not egg.carrier and egg.model then
+						local eggPos = egg.model:GetPivot().Position
+						local delta = root.Position - eggPos
+						local dist = delta.Magnitude
+						if dist <= Config.DROPPED_EGG_PICKUP_RADIUS + 4 then
+							World.pickupEgg(player, uid)
+							break
+						elseif dist <= magnetRadius then
+							local pull = math.min(dist, 65 * TICK)
+							local nextPos = eggPos + delta.Unit * pull
+							local shell = egg.model:FindFirstChild("Shell") :: BasePart?
+							if shell then
+								shell.AssemblyLinearVelocity = Vector3.zero
+								shell.CFrame = CFrame.new(nextPos)
+							end
+							egg.model:PivotTo(CFrame.new(nextPos))
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
 function World.tick()
 	local t = now()
 	for _, nest in World.nests do
@@ -1194,6 +1315,7 @@ function World.tick()
 		end
 	end
 	tickTraps(t)
+	tickAutoCollect()
 end
 
 -- Carried eggs follow their carrier's hands as a pile. The pile slows the

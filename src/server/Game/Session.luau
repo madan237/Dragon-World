@@ -3,6 +3,7 @@
 -- rate limits, hub stall interactions and respawn checkpoints.
 
 local Players = game:GetService("Players")
+local AnalyticsService = game:GetService("AnalyticsService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -19,6 +20,7 @@ local Inventory = require(script.Parent.Inventory)
 local Arena = require(script.Parent.Arena)
 local Divine = require(script.Parent.Divine)
 local Products = require(script.Parent.Products)
+local Events = require(script.Parent.Events)
 
 local Session = {}
 
@@ -28,6 +30,101 @@ Session.sprint = {} :: { [number]: boolean }
 Session.stamina = {} :: { [number]: number }
 -- Per-player timestamp for requests that rebuild a whole kingdom model.
 Session.heavyAt = {} :: { [number]: number }
+
+-- AnalyticsService onboarding funnel steps (strict order, idempotent per player).
+Session.ONBOARDING_STEPS = {
+	Joined = 1,
+	StoleFirstEgg = 2,
+	HatchedFirstDragon = 3,
+	BoughtFirstUpgrade = 4,
+	OpenedShop = 5,
+}
+
+function Session.logOnboarding(player: Player, stepName: string): boolean
+	local stepNumber = Session.ONBOARDING_STEPS[stepName]
+	if not stepNumber then return false end
+	local profile = Runtime.profile(player.UserId)
+	if not profile then return false end
+	if type(profile.onboarding) ~= "table" then profile.onboarding = {} end
+	if profile.onboarding[stepName] == true then return false end
+	profile.onboarding[stepName] = true
+	Profiles.markDirty(player.UserId)
+	local ok, err = pcall(function()
+		AnalyticsService:LogOnboardingFunnelStepEvent(player, stepNumber, stepName)
+	end)
+	if not ok then
+		warn("[Analytics] onboarding step failed: " .. tostring(stepName) .. " " .. tostring(err))
+	end
+	print(string.format("[Analytics] %s onboarding step %d: %s", player.Name, stepNumber, stepName))
+	return true
+end
+
+-- Attach or remove the overhead VIP tag on a player's character head.
+function Session.syncVipTag(player: Player)
+	local char = player.Character
+	local head = char and char:FindFirstChild("Head")
+	if not head or not head:IsA("BasePart") then return end
+	local existing = head:FindFirstChild("DK_VipTag")
+	if not Products.isVip(player) then
+		if existing then existing:Destroy() end
+		return
+	end
+	if existing then return end
+	local bb = Instance.new("BillboardGui")
+	bb.Name = "DK_VipTag"
+	bb.Size = UDim2.fromOffset(92, 26)
+	bb.StudsOffset = Vector3.new(0, 2.8, 0)
+	bb.AlwaysOnTop = false
+	bb.MaxDistance = 80
+	bb.Adornee = head
+	local pill = Instance.new("Frame")
+	pill.Size = UDim2.fromScale(1, 1)
+	pill.BackgroundColor3 = Color3.fromRGB(24, 18, 36)
+	pill.BackgroundTransparency = 0.12
+	pill.Parent = bb
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, 13)
+	c.Parent = pill
+	local st = Instance.new("UIStroke")
+	st.Color = Color3.fromRGB(245, 196, 81)
+	st.Thickness = 2
+	st.Parent = pill
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.fromScale(1, 1)
+	lbl.BackgroundTransparency = 1
+	lbl.Font = Enum.Font.GothamBlack
+	lbl.Text = "★ VIP"
+	lbl.TextColor3 = Color3.fromRGB(255, 224, 112)
+	lbl.TextScaled = true
+	lbl.Parent = pill
+	bb.Parent = head
+end
+
+function Session.syncGamepasses(player: Player)
+	local access, paid = Products.refreshPasses(player)
+	player:SetAttribute("VIP", access.vip)
+	player:SetAttribute("AutoCollect", access.autoCollect)
+	player:SetAttribute("ExtraSlots", access.extraSlots)
+	Session.syncVipTag(player)
+	local profile = Runtime.profile(player.UserId)
+	if profile and profile.kingdom then
+		local plot = Kingdoms.plots[profile.kingdom.plotId]
+		if plot and plot.ownerUserId == player.UserId then
+			Kingdoms.rebuild(plot.id)
+		end
+	end
+	Net.send(player, Net.EV.GAMEPASSES, { access = access, paid = paid })
+end
+
+local function sendMonetization(player: Player, profile: any)
+	Net.send(player, Net.EV.MONETIZATION, {
+		starterPackClaimed = profile.starterPackClaimed == true,
+		starterPackRemaining = Products.starterPackRemaining(profile),
+		instantHatchTokens = math.max(0, math.floor(tonumber(profile.instantHatchTokens) or 0)),
+		speedBoostUntil = tonumber(profile.speedBoostUntil) or 0,
+		speedBoostRemaining = math.max(0, (tonumber(profile.speedBoostUntil) or 0) - os.time()),
+	})
+end
 
 local HEAVY_REQUESTS: { [string]: boolean } = {
 	[Net.REQ.RENAME_KINGDOM] = true,
@@ -75,6 +172,7 @@ local function setCharacter(player: Player, char: Model)
 	if root then
 		root.CFrame = CFrame.new(Config.SPAWN + Vector3.new(math.random(-6, 6), 4, math.random(-6, 6)))
 	end
+	Session.syncVipTag(player)
 end
 
 local function route(player: Player, kind: string, data: any)
@@ -163,6 +261,12 @@ local function route(player: Player, kind: string, data: any)
 		World.dropEgg(player, "manual")
 	elseif kind == Net.REQ.PLACE_TRAP then
 		World.placeTrap(player)
+	elseif kind == Net.REQ.USE_INSTANT_HATCH_TOKEN then
+		Inventory.useInstantHatchToken(player, type(data.uid) == "string" and data.uid or nil)
+	elseif kind == Net.REQ.SHOP_OPENED then
+		Session.logOnboarding(player, "OpenedShop")
+	elseif kind == Net.REQ.CHECK_GAMEPASSES then
+		Session.syncGamepasses(player)
 	end
 end
 
@@ -205,26 +309,65 @@ function Session.shopBuy(player: Player, itemId: string)
 	Runtime.toast(player, item.name .. " purchased!", "good")
 end
 
--- Optional Robux direct treadmill speed-up receipt. Grants only through
+-- Optional Robux developer-product receipt handler. Grants only through
 -- Products.applyReceipt (validated product id, idempotent PurchaseId) and
--- returns the status so Studio audits can exercise the path without a live
--- product; ProcessReceipt maps "granted"/"duplicate" to PurchaseGranted.
-function Session.applyProductReceipt(player: Player, productId: number, purchaseId: string): string
+-- returns the status so Studio audits can exercise every path without live
+-- products; ProcessReceipt maps "granted"/"duplicate" to PurchaseGranted.
+function Session.applyProductReceipt(player: Player, productId: number, purchaseId: string, opts: any?): string
 	local profile = Runtime.profile(player.UserId)
 	if not profile then return "no_profile" end
-	local result = Products.applyReceipt(profile, productId, purchaseId)
+	local mergedOpts = {
+		now = opts and opts.now or os.time(),
+		buyerName = player.DisplayName,
+		targetEggUid = opts and opts.targetEggUid or nil,
+		extraTeamSlots = Products.extraDragonSlots(player),
+	}
+	local result = Products.applyReceipt(profile, productId, purchaseId, mergedOpts)
 	if result.status == "granted" then
 		Profiles.markDirty(player.UserId)
 		Profiles.save(player.UserId)
-		if profile.kingdom then
-			local plot = Kingdoms.plots[profile.kingdom.plotId]
-			if plot and plot.ownerUserId == player.UserId then
-				plot.treadmillTier = profile.kingdom.treadmillTier
-				Kingdoms.rebuild(plot.id)
+		local key = result.productKey or "treadmill"
+		if key == "treadmill" then
+			if profile.kingdom then
+				local plot = Kingdoms.plots[profile.kingdom.plotId]
+				if plot and plot.ownerUserId == player.UserId then
+					plot.treadmillTier = profile.kingdom.treadmillTier
+					Kingdoms.rebuild(plot.id)
+				end
+				Net.send(player, Net.EV.KINGDOM, { kingdom = profile.kingdom, tier = profile.kingdom.tier or 1 })
 			end
-			Net.send(player, Net.EV.KINGDOM, { kingdom = profile.kingdom, tier = profile.kingdom.tier or 1 })
+			Runtime.toast(player, "Treadmill upgraded: " .. tostring(result.name) .. "!", "good")
+			Session.logOnboarding(player, "BoughtFirstUpgrade")
+		elseif key == "starterPack" then
+			Inventory.send(profile)
+			sendMonetization(player, profile)
+			local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			if hum and not Kingdoms.isTraining(player) then
+				hum.WalkSpeed = Runtime.speed(profile)
+			end
+			if result.dragon then
+				Runtime.toast(player, "Starter Pack claimed! " .. result.dragon.name .. " + 2x Speed (15m) + 1 Instant Hatch token!", "good")
+			else
+				Runtime.toast(player, "Starter Pack claimed!", "good")
+			end
+		elseif key == "instantHatch" then
+			if result.eggUid then
+				local hatched = Inventory.instantFinishHatch(player, result.eggUid)
+				if hatched then
+					Runtime.toast(player, "Instant Hatch complete!", "good")
+				else
+					Runtime.toast(player, "Your egg is ready to hatch in your pen!", "good")
+				end
+			end
+		elseif key == "serverLuckBoost" then
+			Products.activateServerLuck(player.DisplayName, mergedOpts.now)
+			local payload = Products.serverLuckPayload(mergedOpts.now)
+			Net.broadcast(Net.EV.SERVER_LUCK, payload)
+			Net.broadcast(Net.EV.TOAST, {
+				text = player.DisplayName .. " activated 2x Rare & Mythical Egg Luck for 15 minutes!",
+				kind = "good",
+			})
 		end
-		Runtime.toast(player, "Treadmill upgraded: " .. tostring(result.name) .. "!", "good")
 	end
 	return result.status
 end
@@ -232,6 +375,15 @@ end
 function Session.start()
 	Kingdoms.hatchHook = handleHatch
 	Kingdoms.penHook = handlePlace
+	World.onSteal = function(player: Player)
+		Session.logOnboarding(player, "StoleFirstEgg")
+	end
+	Inventory.onHatch = function(player: Player)
+		Session.logOnboarding(player, "HatchedFirstDragon")
+	end
+	Kingdoms.onUpgrade = function(player: Player)
+		Session.logOnboarding(player, "BoughtFirstUpgrade")
+	end
 	MarketplaceService.ProcessReceipt = function(receipt)
 		local player = Players:GetPlayerByUserId(receipt.PlayerId)
 		if not player then return Enum.ProductPurchaseDecision.NotProcessedYet end
@@ -242,6 +394,25 @@ function Session.start()
 		if not ok then warn("[Products] receipt failed: " .. tostring(status)) end
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
+	-- Treat PromptGamePassPurchaseFinished strictly as a cue to re-verify on the server.
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, _passId, _purchased)
+		if player and player.Parent ~= nil then
+			task.spawn(Session.syncGamepasses, player)
+		end
+	end)
+	local function onPlayerReady(player: Player, profile: any)
+		Net.send(player, Net.EV.SNAPSHOT, {
+			profile = Profiles.summary(profile),
+			inventory = Inventory.summary(profile),
+			powers = Powers.unlockedFor(profile.dragons),
+			hub = { spawn = Util.vecToArray(Config.SPAWN) },
+		})
+		sendMonetization(player, profile)
+		Net.send(player, Net.EV.SERVER_LUCK, Products.serverLuckPayload())
+		Events.syncPlayer(player)
+		Session.logOnboarding(player, "Joined")
+		task.spawn(Session.syncGamepasses, player)
+	end
 	Players.PlayerAdded:Connect(function(player)
 		local profile = Profiles.load(player)
 		if player.Parent == nil then return end
@@ -251,12 +422,7 @@ function Session.start()
 		player.CharacterAdded:Connect(function(char) setCharacter(player, char) end)
 		player.CharacterRemoving:Connect(function() World.dropEgg(player, "respawn") end)
 		Kingdoms.restore(player)
-		Net.send(player, Net.EV.SNAPSHOT, {
-			profile = Profiles.summary(profile),
-			inventory = Inventory.summary(profile),
-			powers = Powers.unlockedFor(profile.dragons),
-			hub = { spawn = Util.vecToArray(Config.SPAWN) },
-		})
+		onPlayerReady(player, profile)
 		Runtime.toast(player, "Steal eggs. Raise dragons. Build your kingdom.", "info")
 	end)
 	for _, player in Players:GetPlayers() do
@@ -268,12 +434,7 @@ function Session.start()
 			player.CharacterRemoving:Connect(function() World.dropEgg(player, "respawn") end)
 			Kingdoms.restore(player)
 			if player.Character then setCharacter(player, player.Character) end
-			Net.send(player, Net.EV.SNAPSHOT, {
-				profile = Profiles.summary(profile),
-				inventory = Inventory.summary(profile),
-				powers = Powers.unlockedFor(profile.dragons),
-				hub = { spawn = Util.vecToArray(Config.SPAWN) },
-			})
+			onPlayerReady(player, profile)
 		end
 	end
 	Players.PlayerRemoving:Connect(function(player)
@@ -283,6 +444,7 @@ function Session.start()
 		Session.heavyAt[player.UserId] = nil
 		Session.sprint[player.UserId] = nil
 		Session.stamina[player.UserId] = nil
+		Products.releasePlayer(player.UserId)
 		World.releasePlayer(player.UserId)
 		Arena.releasePlayer(player.UserId)
 		Profiles.release(player)
@@ -307,7 +469,8 @@ function Session.start()
 							stamina = math.min(Config.STAMINA_MAX, stamina + Config.SPRINT_STAMINA_REGEN * dt)
 						end
 						Session.stamina[player.UserId] = stamina
-						local speed = sprinting and math.max(base, Config.SPRINT_SPEED * mult) or base
+						local boostMult = Products.speedBoostActive(profile) and (Config.STARTER_PACK_SPEED_MULTIPLIER or 2) or 1
+						local speed = sprinting and math.max(base, Config.SPRINT_SPEED * mult * boostMult) or base
 						if Kingdoms.isTraining(player) then
 							-- Held on the treadmill belt: no walking, but jumping
 							-- keeps air control so the runner can hop off.
@@ -350,6 +513,7 @@ function Session.hubInteract(player: Player, title: string)
 	elseif title == "EGG MARKET" then
 		Net.send(player, Net.EV.HINT, { panel = "eggs" })
 	elseif title == "SUPPLY POST" then
+		Session.logOnboarding(player, "OpenedShop")
 		Net.send(player, Net.EV.HINT, { panel = "shop" })
 	elseif title == "DRAGON EXCHANGE" then
 		Net.send(player, Net.EV.HINT, { panel = "dragons" })

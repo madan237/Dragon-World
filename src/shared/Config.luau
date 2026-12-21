@@ -19,8 +19,11 @@ Config.HUB_Z = 0                 -- wilderness gate
 Config.HUB_LENGTH = 1200          -- hub extends from z=0 to z=-1200
 Config.HUB_WIDTH = 760
 Config.SAFE_LINE_OFFSET = 42      -- safe line sits this far inside each region; crossing it banks stolen eggs
-Config.SPAWN = Vector3.new(0, 6, -62)      -- south plaza mouth, facing the dragon statue
-Config.SPAWN_LOOK = Vector3.new(0, 6, -300)
+-- Hub ground height is 12.0 (Terrain.generateHub + Hub GROUND); the spawn pad
+-- top sits at 13.5, so teleporting a character to SPAWN + 4 studs (root 16,
+-- feet 13) lands cleanly on the pad instead of inside the plaza slab.
+Config.SPAWN = Vector3.new(0, 12, -62)      -- south plaza mouth, facing the dragon statue
+Config.SPAWN_LOOK = Vector3.new(0, 12, -300)
 Config.WILDERNESS_GATE = Vector3.new(0, 8, 4)
 
 -- Movement -----------------------------------------------------------------
@@ -90,18 +93,127 @@ Config.KINGDOM_CLAIM_COST = 0 -- starter compound is free; expansions cost gold
 Config.SELL_EGG_MULTIPLIER = 8
 Config.SELL_DRAGON_MULTIPLIER = 30
 
--- Optional Robux direct upgrade (transparent, never required for ordinary
--- progression). 0 = no product created (zero spend until published), so the
--- client hides the offer; the receipt handler validates and grants by id.
+-- Optional Robux monetization suite (transparent, never required for ordinary
+-- progression). Every ID stays 0 (hidden in client UI) until a real asset is
+-- created in a published experience; receipt handlers validate and grant by id.
 Config.ROBUX_PRODUCTS = {
 	treadmill = 0,
+	starterPack = 0,
+	instantHatch = 0,
+	serverLuckBoost = 0,
 }
+Config.ROBUX_GAMEPASSES = {
+	extraSlots = 0,
+	vip = 0,
+	autoCollect = 0,
+}
+Config.STARTER_PACK_WINDOW_SECONDS = 900 -- 15-minute new-player popup countdown
+Config.STARTER_PACK_SPEED_DURATION = 900 -- 15-minute 2x speed boost
+Config.STARTER_PACK_SPEED_MULTIPLIER = 2
+Config.SERVER_LUCK_DURATION = 900 -- 15-minute global 2x Rare/Mythic egg luck
+Config.SERVER_LUCK_MULTIPLIER = 2
+Config.EXTRA_SLOTS_BONUS = 2 -- +2 dragon equip/pen/display slots
+Config.VIP_INCOME_MULTIPLIER = 2 -- 2x passive coin income
+Config.AUTO_COLLECT_MAGNET_RADIUS = 38 -- studs for dropped-egg magnet pickup
 Config.COLLECTION_INCOME_BONUS = 0.006 -- per unique species, capped at 60%
 Config.COLLECTION_INCOME_CAP = 0.6
 Config.KINGDOM_INCOME_BONUS = 0.09   -- per kingdom tier
 Config.MUTATION_CHANCE = 0.055
 Config.MUTATION_MULTIPLIER = 2.1
 Config.MUTATION_NAMES = { "Gilded", "Prismatic", "Ember-Kissed", "Moonlit", "Ancient", "Storm-Touched" }
+
+-- Automated 15-minute server mutation events (3-minute rotating events) -----
+Config.MUTATION_EVENT_INTERVAL = 900 -- 15 minutes between events
+Config.MUTATION_EVENT_DURATION = 180 -- 3 minutes active duration
+Config.MUTATION_EVENT_CHANCE = 0.45 -- boosted mutation chance for eggs spawned during an event
+Config.MUTATION_TIERS = {
+	Volcanic = {
+		name = "Volcanic",
+		multiplier = 2,
+		colorHex = "#FF5A1F",
+		outlineHex = "#FFAE42",
+		particleHex = "#FF7A2E",
+		label = "VOLCANIC 2x",
+	},
+	Frost = {
+		name = "Frost",
+		multiplier = 3,
+		colorHex = "#5CE6FF",
+		outlineHex = "#D8F8FF",
+		particleHex = "#8CF0FF",
+		label = "FROST 3x",
+	},
+	Void = {
+		name = "Void",
+		multiplier = 5,
+		colorHex = "#9B4DFF",
+		outlineHex = "#E4B8FF",
+		particleHex = "#C17FFF",
+		label = "VOID 5x",
+	},
+}
+Config.MUTATION_EVENTS = {
+	{
+		id = "dragon_storm",
+		name = "Dragon Storm",
+		primaryMutation = "Volcanic",
+		accentHex = "#FF6A2A",
+		bannerText = "DRAGON STORM — Volcanic (2x), Frost (3x) & Void (5x) eggs surging!",
+		lighting = {
+			clock = 18.4,
+			brightness = 1.65,
+			ambient = "#8A4634",
+			outdoor = "#B85C3A",
+			fogColor = "#6E2E22",
+			fogStart = 420,
+			fogEnd = 2600,
+			haze = 2.1,
+			density = 0.34,
+			bloom = 0.95,
+			tint = "#FFD2B0",
+		},
+	},
+	{
+		id = "blood_moon",
+		name = "Blood Moon",
+		primaryMutation = "Void",
+		accentHex = "#E03A5A",
+		bannerText = "BLOOD MOON — Void (5x), Volcanic (2x) & Frost (3x) eggs rising!",
+		lighting = {
+			clock = 23.2,
+			brightness = 1.25,
+			ambient = "#5C1B2A",
+			outdoor = "#7A2236",
+			fogColor = "#3B0D18",
+			fogStart = 360,
+			fogEnd = 2200,
+			haze = 2.3,
+			density = 0.38,
+			bloom = 1.05,
+			tint = "#FFB3C1",
+		},
+	},
+	{
+		id = "frost_rift",
+		name = "Frost Rift",
+		primaryMutation = "Frost",
+		accentHex = "#5CE6FF",
+		bannerText = "FROST RIFT — Frost (3x), Volcanic (2x) & Void (5x) eggs crystallizing!",
+		lighting = {
+			clock = 6.3,
+			brightness = 1.75,
+			ambient = "#4A7FA8",
+			outdoor = "#78B8E0",
+			fogColor = "#9BD8F5",
+			fogStart = 450,
+			fogEnd = 2800,
+			haze = 1.85,
+			density = 0.3,
+			bloom = 0.9,
+			tint = "#D6F4FF",
+		},
+	},
+}
 
 -- Training -----------------------------------------------------------------
 Config.TRAIN_POINTS_PER_LEVEL = 45

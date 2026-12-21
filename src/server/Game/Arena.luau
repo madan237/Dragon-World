@@ -15,6 +15,7 @@ local Powers = require(Shared.Powers)
 local Util = require(Shared.Util)
 local Net = require(Shared.Net)
 local Build = require(script.Parent.Parent.World.Build)
+local Models = require(Shared.Models)
 local Kingdoms = require(script.Parent.Kingdoms)
 local Runtime = require(script.Parent.Runtime)
 local Profiles = require(script.Parent.Parent.Data.Profiles)
@@ -219,7 +220,12 @@ function Arena.build()
 		if i % 2 == 0 then
 			local torchPos = c + Vector3.new(math.cos(a) * 126, 10, math.sin(a) * 126)
 			Build.cyl(folder, CFrame.new(torchPos), 5, 3, Color3.fromRGB(96, 84, 70), Enum.Material.Metal)
-			Build.glow(folder, CFrame.new(torchPos + Vector3.new(0, 3.4, 0)), Vector3.new(2.4, 2.4, 2.4), Color3.fromRGB(255, 156, 64))
+			-- Sculpted ember crystal in each brazier, tinted warm orange.
+			local flame = Models.place("crystal", folder, torchPos + Vector3.new(0, 1.6, 0), 5.4, a, Models.tintFor(Color3.fromRGB(255, 140, 50), 0.62))
+			if not flame then
+				Build.ball(folder, CFrame.new(torchPos + Vector3.new(0, 3.4, 0)), Vector3.new(2.4, 2.4, 2.4), Color3.fromRGB(255, 156, 64), Enum.Material.Neon)
+			end
+			Build.glow(folder, CFrame.new(torchPos + Vector3.new(0, 5.4, 0)), Vector3.new(2.6, 2.6, 2.6), Color3.fromRGB(255, 156, 64))
 		end
 	end
 	-- Canopy roof ring, tilted up toward the outside like an awning.
@@ -243,10 +249,28 @@ function Arena.build()
 		end
 		Build.glow(folder, CFrame.new(cageAt + Vector3.new(0, 6, 7.4)), Vector3.new(1.6, 1.6, 1.6), side < 0 and Color3.fromRGB(255, 96, 64) or Color3.fromRGB(150, 232, 255))
 	end
-	-- Throne dais with the Colosseum crown.
+	-- Throne dais with the Colosseum crown, flanked by sculpted imperial towers.
 	Build.cyl(folder, CFrame.new(c + Vector3.new(0, 2, -70)), 6, 40, Color3.fromRGB(140, 120, 96), Enum.Material.Marble)
 	Build.cyl(folder, CFrame.new(c + Vector3.new(0, 8, -70)), 8, 12, Color3.fromRGB(196, 176, 140), Enum.Material.Marble)
 	Build.ball(folder, CFrame.new(c + Vector3.new(0, 16, -70)), Vector3.new(8, 6, 8), Color3.fromRGB(245, 196, 81), Enum.Material.Neon)
+	for side = -1, 1, 2 do
+		local towerPos = c + Vector3.new(side * 30, 0, -76)
+		local sculpted = Models.create("castle")
+		if sculpted then
+			local native = Models.assetSize("castle") or Vector3.new(10.4, 26, 10.4)
+			local w = 13
+			local h = w / native.X * native.Y
+			sculpted.Name = "ImperialTower"
+			sculpted.Size = Vector3.new(w, h, w * (native.Z / native.X))
+			sculpted.CFrame = CFrame.new(towerPos + Vector3.new(0, h * 0.5, 0))
+			sculpted.Color = Models.tintFor(Color3.fromRGB(200, 164, 120), 0.22)
+			sculpted.Parent = folder
+			Build.glow(folder, CFrame.new(towerPos + Vector3.new(0, h + 2, 0)), Vector3.new(1.8, 1.8, 1.8), Color3.fromRGB(245, 196, 81))
+		else
+			Build.cyl(folder, CFrame.new(towerPos + Vector3.new(0, 14, 0)), 28, 9, Color3.fromRGB(196, 176, 140), Enum.Material.Marble)
+			Build.ball(folder, CFrame.new(towerPos + Vector3.new(0, 30, 0)), Vector3.new(12, 10, 12), Color3.fromRGB(178, 42, 48), Enum.Material.Slate)
+		end
+	end
 	Build.sign(folder, CFrame.new(c + Vector3.new(0, 24, -70)), Vector2.new(34, 5), "THE DRAGON COLOSSEUM", Color3.fromRGB(42, 36, 34), Color3.fromRGB(245, 196, 81))
 
 	-- The Champion's Waygate: an arch of stone and gold around a swirling
@@ -255,6 +279,18 @@ function Arena.build()
 	for side = -1, 1, 2 do
 		Build.box(folder, CFrame.new(gate + Vector3.new(side * 8, 11, 0)), Vector3.new(4, 22, 4), Color3.fromRGB(206, 198, 180), Enum.Material.Marble)
 		Build.glow(folder, CFrame.new(gate + Vector3.new(side * 8, 22, 0)), Vector3.new(2, 2, 2), Color3.fromRGB(245, 196, 81))
+		-- Sculpted gate towers flanking the Champion's Waygate.
+		local gateTower = Models.create("castle")
+		if gateTower then
+			local native = Models.assetSize("castle") or Vector3.new(10.4, 26, 10.4)
+			local w = 8.5
+			local h = w / native.X * native.Y
+			gateTower.Name = "WaygateTower"
+			gateTower.Size = Vector3.new(w, h, w * (native.Z / native.X))
+			gateTower.CFrame = CFrame.new(gate + Vector3.new(side * 16, h * 0.5, 0))
+			gateTower.Color = Models.tintFor(Color3.fromRGB(206, 198, 180), 0.2)
+			gateTower.Parent = folder
+		end
 	end
 	Build.box(folder, CFrame.new(gate + Vector3.new(0, 23, 0)), Vector3.new(20, 3, 4), Color3.fromRGB(196, 176, 140), Enum.Material.Marble)
 	Build.sign(folder, CFrame.new(gate + Vector3.new(0, 26.5, 0)), Vector2.new(16, 2.4), "YOUR COMPOUND", Color3.fromRGB(42, 36, 34), Color3.fromRGB(245, 196, 81))

@@ -14,6 +14,7 @@ local Families = require(Shared.Families)
 local Species = require(Shared.Species)
 local Net = require(Shared.Net)
 local Build = require(script.Parent.Parent.World.Build)
+local Models = require(Shared.Models)
 local Runtime = require(script.Parent.Runtime)
 local Inventory = require(script.Parent.Inventory)
 
@@ -58,7 +59,15 @@ function Divine.build()
 		local r = 96 + (i % 3) * 10
 		local p = CENTER + Vector3.new(math.cos(a) * r, 8, math.sin(a) * r)
 		Build.cyl(folder, CFrame.new(p + Vector3.new(0, 10, 0)), 22, 3.2, Color3.fromRGB(178, 168, 214), Enum.Material.Glass)
-		Build.glow(folder, CFrame.new(p + Vector3.new(0, 23, 0)), Vector3.new(1.8, 1.8, 1.8), (i % 2 == 0) and Color3.fromRGB(255, 240, 166) or Color3.fromRGB(169, 139, 255))
+		local accent = (i % 2 == 0) and Color3.fromRGB(255, 240, 166) or Color3.fromRGB(169, 139, 255)
+		-- Sculpted astral crystal crowning each halo pillar.
+		local crystal = Models.place("crystal", folder, p + Vector3.new(0, 20.5, 0), 12, a, Models.tintFor(accent, 0.55))
+		if crystal then
+			crystal.Name = "HaloCrystal"
+		else
+			Build.ball(folder, CFrame.new(p + Vector3.new(0, 23, 0)), Vector3.new(3.2, 4.4, 3.2), accent, Enum.Material.Glass)
+		end
+		Build.glow(folder, CFrame.new(p + Vector3.new(0, 30, 0)), Vector3.new(1.8, 1.8, 1.8), accent)
 	end
 	-- Central halo.
 	local ring = Instance.new("Folder")
@@ -68,10 +77,20 @@ function Divine.build()
 		local a = i / 24 * math.pi * 2
 		Build.part({ size = Vector3.new(1.6, 1.6, 7), cf = CFrame.new(CENTER + Vector3.new(math.cos(a) * 30, 32, math.sin(a) * 30)) * CFrame.Angles(0, -a, 0), color = Color3.fromRGB(255, 240, 166), material = Enum.Material.Neon }, ring)
 	end
-	-- Return portal.
+	-- Return portal, flanked by two sculpted astral spires.
 	local portal = Build.cyl(folder, CFrame.new(RETURN_SPOT + Vector3.new(0, 6, 0)), 10, 12, Color3.fromRGB(169, 139, 255), Enum.Material.ForceField)
 	portal.Transparency = 0.15
 	portal.Name = "ReturnPortal"
+	for side = -1, 1, 2 do
+		local spirePos = RETURN_SPOT + Vector3.new(side * 9.5, 0, 0)
+		local spire = Models.place("crystal", folder, spirePos, 15, side * 0.4, Models.tintFor(Color3.fromRGB(169, 139, 255), 0.5))
+		if spire then
+			spire.Name = "AstralSpire"
+		else
+			Build.cyl(folder, CFrame.new(spirePos + Vector3.new(0, 7.5, 0)), 15, 2.6, Color3.fromRGB(178, 168, 214), Enum.Material.Glass)
+		end
+		Build.glow(folder, CFrame.new(spirePos + Vector3.new(0, 17, 0)), Vector3.new(1.8, 1.8, 1.8), Color3.fromRGB(255, 240, 166))
+	end
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Return"
 	prompt.ObjectText = "Astral Gate"
@@ -126,9 +145,15 @@ function Divine.startEvent()
 		model.Name = "DivineEgg_" .. i
 		model.Parent = Divine.folder
 		local design = require(Shared.Eggs).design(sp.id)
-		Build.ball(model, CFrame.new(spot + Vector3.new(0, 5, 0)), Vector3.new(4.6, 6, 4.6), design.shellColor, Enum.Material.Marble)
-		Build.ball(model, CFrame.new(spot + Vector3.new(0, 7.6, 0)), Vector3.new(4.8, 1.4, 4.8), design.bandColor, Enum.Material.Neon)
-		Build.glow(model, CFrame.new(spot + Vector3.new(0, 9, 0)), Vector3.new(2, 2, 2), design.accentColor)
+		local sculpted = Models.egg(model, spot + Vector3.new(0, 2.8, 0), 6.8, Models.tintFor(design.shellColor, 0.4), false)
+		if sculpted then
+			sculpted.Name = "DivineEggShell"
+			Build.glow(model, CFrame.new(spot + Vector3.new(0, 9.8, 0)), Vector3.new(2, 2, 2), design.accentColor)
+		else
+			Build.ball(model, CFrame.new(spot + Vector3.new(0, 5, 0)), Vector3.new(4.6, 6, 4.6), design.shellColor, Enum.Material.Marble)
+			Build.ball(model, CFrame.new(spot + Vector3.new(0, 7.6, 0)), Vector3.new(4.8, 1.4, 4.8), design.bandColor, Enum.Material.Neon)
+			Build.glow(model, CFrame.new(spot + Vector3.new(0, 9, 0)), Vector3.new(2, 2, 2), design.accentColor)
+		end
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.ActionText = "Take Divine Egg"
 		prompt.ObjectText = sp.name

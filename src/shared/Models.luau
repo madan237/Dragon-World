@@ -67,6 +67,27 @@ local ASSETS: { [string]: AssetDef } = {
 	dragon_g_body = { mesh = "rbxassetid://111698488874851", texture = "rbxassetid://87247359147190", size = Vector3.new(5.59, 6.27, 4.61) },
 	dragon_g_head = { mesh = "rbxassetid://124868495914876", texture = "rbxassetid://132034403775245", size = Vector3.new(3.92, 3.56, 3.34) },
 	dragon_g_tail = { mesh = "rbxassetid://82511318265204", texture = "rbxassetid://80652273586692", size = Vector3.new(4.12, 2.97, 5.10) },
+
+	-- Angelic dragon set (white/gold, feathered wings, halo).
+	dragon_a_body = { mesh = "rbxassetid://95881346730750", texture = "rbxassetid://71562643481163", size = Vector3.new(4.297, 5.353, 2.941) },
+	dragon_a_head = { mesh = "rbxassetid://90450629188679", texture = "rbxassetid://108554918293997", size = Vector3.new(2.36, 2.026, 1.686) },
+	dragon_a_wingL = { mesh = "rbxassetid://78675505168367", texture = "rbxassetid://140293242463043", size = Vector3.new(4.017, 4.786, 1.899) },
+	dragon_a_wingR = { mesh = "rbxassetid://106940721608545", texture = "rbxassetid://107478002515636", size = Vector3.new(4.016, 4.799, 1.889) },
+	dragon_a_tail = { mesh = "rbxassetid://94699858140950", texture = "rbxassetid://135540287527613", size = Vector3.new(3.606, 3.867, 5.356) },
+
+	-- Forest stag dragon set (wingless, branching golden antlers).
+	dragon_stag_body = { mesh = "rbxassetid://139796988868431", texture = "rbxassetid://135785987689557", size = Vector3.new(4.487, 5.408, 7.112) },
+	dragon_stag_head = { mesh = "rbxassetid://122213514317601", texture = "rbxassetid://109685432643820", size = Vector3.new(5.565, 5.232, 5.128) },
+	dragon_stag_tail = { mesh = "rbxassetid://94045826053458", texture = "rbxassetid://135651952491281", size = Vector3.new(5.886, 3.745, 2.858) },
+
+	-- Armored beetle dragon set (wingless, horned, glossy shell plates).
+	dragon_beetle_body = { mesh = "rbxassetid://88681266730467", texture = "rbxassetid://98751604740253", size = Vector3.new(4.269, 4.537, 5.238) },
+	dragon_beetle_head = { mesh = "rbxassetid://134734722587205", texture = "rbxassetid://134849566145389", size = Vector3.new(3.491, 3.174, 2.882) },
+	dragon_beetle_tail = { mesh = "rbxassetid://110069591302982", texture = "rbxassetid://120938962676189", size = Vector3.new(2.554, 2.287, 3.77) },
+
+	-- World props: mossy boulder cluster and flowering bush.
+	rock = { mesh = "rbxassetid://128245290513950", texture = "rbxassetid://114122854380138", size = Vector3.new(6.649, 5.0, 6.616) },
+	bush = { mesh = "rbxassetid://79244151090502", texture = "rbxassetid://76578986235177", size = Vector3.new(5.123, 5.0, 5.09) },
 }
 
 -- Offsets are model-local studs with the model's ground plane at y = 0 and the
@@ -111,6 +132,35 @@ Models.DRAGONS = {
 		tailPivot = Vector3.new(0, 2.6, 0.4),
 		headPivot = Vector3.new(0, 5.4, -1.6),
 		scale = 0.82,
+	},
+	dragon_angel = {
+		body = { key = "dragon_a_body", offset = Vector3.new(0.02, 3.89, 0.19), size = ASSETS.dragon_a_body.size },
+		head = { key = "dragon_a_head", offset = Vector3.new(0.01, 6.84, -0.24), size = ASSETS.dragon_a_head.size },
+		wingL = { key = "dragon_a_wingL", offset = Vector3.new(-2.51, 6.59, 0.01), size = ASSETS.dragon_a_wingL.size },
+		wingR = { key = "dragon_a_wingR", offset = Vector3.new(2.55, 6.60, 0.01), size = ASSETS.dragon_a_wingR.size },
+		tail = { key = "dragon_a_tail", offset = Vector3.new(-1.35, 1.93, 0.02), size = ASSETS.dragon_a_tail.size },
+		wingPivot = Vector3.new(0, 5.6, 0.0),
+		tailPivot = Vector3.new(0, 2.6, 0.4),
+		headPivot = Vector3.new(0, 5.9, -0.1),
+		scale = 0.82,
+	},
+	dragon_stag = {
+		body = { key = "dragon_stag_body", offset = Vector3.new(0.01, 2.70, -0.17), size = ASSETS.dragon_stag_body.size },
+		head = { key = "dragon_stag_head", offset = Vector3.new(0.02, 6.38, -1.66), size = ASSETS.dragon_stag_head.size },
+		tail = { key = "dragon_stag_tail", offset = Vector3.new(0.01, 2.65, 2.83), size = ASSETS.dragon_stag_tail.size },
+		wingPivot = Vector3.new(0, 4.0, 0),
+		tailPivot = Vector3.new(0, 2.4, 1.6),
+		headPivot = Vector3.new(0, 5.2, -1.2),
+		scale = 0.74,
+	},
+	dragon_beetle = {
+		body = { key = "dragon_beetle_body", offset = Vector3.new(0.01, 2.27, -0.13), size = ASSETS.dragon_beetle_body.size },
+		head = { key = "dragon_beetle_head", offset = Vector3.new(0.01, 4.41, -2.24), size = ASSETS.dragon_beetle_head.size },
+		tail = { key = "dragon_beetle_tail", offset = Vector3.new(0.01, 2.14, 1.82), size = ASSETS.dragon_beetle_tail.size },
+		wingPivot = Vector3.new(0, 3.2, -0.2),
+		tailPivot = Vector3.new(0, 2.2, 0.6),
+		headPivot = Vector3.new(0, 3.6, -1.0),
+		scale = 0.92,
 	},
 } :: { [string]: DragonSpec }
 
