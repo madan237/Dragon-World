@@ -183,15 +183,19 @@ local function candyTree(parent: Instance, pos: Vector3, scale: number?)
 		end
 		return
 	end
-	local trunkH = 5.5 * s
-	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, trunkH * 0.5, 0)), trunkH, 1.5 * s, Color3.fromRGB(150, 92, 48), Enum.Material.Wood)
-	local crown = pos + Vector3.new(0, trunkH + 3.2 * s, 0)
-	Build.ball(parent, CFrame.new(crown), Vector3.new(8.4, 6.6, 8.4) * s, LEAF, Enum.Material.LeafyGrass)
-	Build.ball(parent, CFrame.new(crown + Vector3.new(-3.4 * s, -1.4 * s, 1.6 * s)), Vector3.new(5.6, 4.6, 5.6) * s, LEAF_DARK, Enum.Material.LeafyGrass)
-	Build.ball(parent, CFrame.new(crown + Vector3.new(3.2 * s, -0.8 * s, -1.8 * s)), Vector3.new(6.0, 5.0, 6.0) * s, LEAF, Enum.Material.LeafyGrass)
+	local trunkH = 5.8 * s
+	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, trunkH * 0.5 - 0.5, 0)), trunkH + 1.0, 1.6 * s, Color3.fromRGB(150, 92, 48), Enum.Material.Wood)
+	for i = 1, 3 do
+		local a = (i / 3) * math.pi * 2
+		Build.cyl(parent, CFrame.new(pos + Vector3.new(math.cos(a) * 1.4 * s, trunkH * 0.78, math.sin(a) * 1.4 * s)) * CFrame.Angles(0, -a, math.rad(38)), 3.2 * s, 0.7 * s, Color3.fromRGB(136, 82, 42), Enum.Material.Wood)
+	end
+	local crown = pos + Vector3.new(0, trunkH + 1.1 * s, 0)
+	Build.ball(parent, CFrame.new(crown), Vector3.new(7.4, 6.2, 7.4) * s, LEAF, Enum.Material.LeafyGrass)
+	Build.ball(parent, CFrame.new(crown + Vector3.new(-2.8 * s, -0.9 * s, 1.4 * s)), Vector3.new(5.2, 4.6, 5.2) * s, LEAF_DARK, Enum.Material.LeafyGrass)
+	Build.ball(parent, CFrame.new(crown + Vector3.new(2.8 * s, -0.6 * s, -1.6 * s)), Vector3.new(5.4, 4.8, 5.4) * s, LEAF, Enum.Material.LeafyGrass)
 	for i = 1, 4 do
 		local a = i * 1.7
-		Build.ball(parent, CFrame.new(crown + Vector3.new(math.cos(a) * 3.0 * s, 1.4 * s + (i % 2) * 0.8 * s, math.sin(a) * 3.0 * s)), Vector3.new(1.1, 1.1, 1.1) * s, FLOWER_COLORS[(i % #FLOWER_COLORS) + 1], Enum.Material.Neon)
+		Build.ball(parent, CFrame.new(crown + Vector3.new(math.cos(a) * 2.6 * s, 1.0 * s + (i % 2) * 0.6 * s, math.sin(a) * 2.6 * s)), Vector3.new(0.95, 0.95, 0.95) * s, FLOWER_COLORS[(i % #FLOWER_COLORS) + 1], Enum.Material.Neon)
 	end
 end
 
@@ -247,22 +251,22 @@ end
 
 local function bigEgg(parent: Instance, pos: Vector3, color: Color3, scale: number?)
 	local s = scale or 1
-	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 0.6, 0)), 1.2, 13 * s, STONE_DARK, Enum.Material.Limestone)
-	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 1.5, 0)), 0.6, 10 * s, STONE, Enum.Material.Marble)
-	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 1.95, 0)), 0.3, 12 * s, GOLD, Enum.Material.Metal)
-	-- Sculpted celestial egg on the plinth; procedural egg is the fallback.
-	local sculpted = Models.egg(parent, pos + Vector3.new(0, 2.1, 0), 10.4 * s, Models.tintFor(color, 0.36), false)
+	local eggH = math.clamp(2.8 * s, 2.4, 3.2)
+	local eggW = eggH * 0.74
+	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 0.6, 0)), 1.2, 8.0 * s, STONE_DARK, Enum.Material.Limestone)
+	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 1.4, 0)), 0.5, 6.2 * s, STONE, Enum.Material.Marble)
+	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 1.75, 0)), 0.25, 7.0 * s, GOLD, Enum.Material.Metal)
+	-- Sculpted celestial egg seated cleanly on the plinth (2.4-3.2 studs tall).
+	local sculpted = Models.egg(parent, pos + Vector3.new(0, 1.9, 0), eggH, Models.tintFor(color, 0.36), false)
 	if sculpted then
 		sculpted.Reflectance = 0.08
-		Build.glow(parent, CFrame.new(pos + Vector3.new(0, 14.6 * s, 0)), Vector3.new(1.2, 1.2, 1.2), color)
 		return
 	end
-	Build.ball(parent, CFrame.new(pos + Vector3.new(0, 7.4 * s, 0)), Vector3.new(6.4, 8.8, 6.4) * s, color, Enum.Material.Marble)
-	for i = 1, 5 do
-		local a = i * 1.3
-		Build.ball(parent, CFrame.new(pos + Vector3.new(math.cos(a) * 2.6 * s, 5.2 * s + i * 0.9 * s, math.sin(a) * 2.6 * s)), Vector3.new(1.6, 1.3, 1.6) * s, Color3.fromRGB(255, 250, 236), Enum.Material.SmoothPlastic)
+	Build.ball(parent, CFrame.new(pos + Vector3.new(0, 1.9 + eggH * 0.5, 0)), Vector3.new(eggW, eggH, eggW), color, Enum.Material.Marble)
+	for i = 1, 4 do
+		local a = i * 1.5
+		Build.ball(parent, CFrame.new(pos + Vector3.new(math.cos(a) * eggW * 0.42, 1.9 + eggH * (0.35 + i * 0.1), math.sin(a) * eggW * 0.42)), Vector3.new(0.45, 0.4, 0.45), Color3.fromRGB(255, 250, 236), Enum.Material.SmoothPlastic)
 	end
-	Build.glow(parent, CFrame.new(pos + Vector3.new(0, 17 * s, 0)), Vector3.new(1.2, 1.2, 1.2), color)
 end
 
 local function dragonStatue(parent: Instance, pos: Vector3, facing: number, stone: Color3, accent: Color3)
@@ -740,22 +744,26 @@ local function buildEggPen(f: Instance, center: Vector3, towardRoad: number, plo
 		box(f, CFrame.new(rl, base + 10.4, pc.Z + sz * (g + 1.6)), Vector3.new(3.0, 1.0, 3.0), GOLD, Enum.Material.Metal)
 		Build.glow(f, CFrame.new(rl + towardRoad * 1.2, base + 11.2, pc.Z + sz * (g + 1.6)), Vector3.new(1.3, 1.3, 1.3), plot.a)
 	end
-	local signPos = Vector3.new(rl + towardRoad * 1.45, base + 7.8, pc.Z)
-	signBoard(f, CFrame.lookAt(signPos, signPos + Vector3.new(towardRoad, 0, 0)), 28, 5.2, "YOUR EGG PEN  ·  PLACE EGGS HERE", GOLD, INK, Enum.Font.GothamBlack)
+	-- Place the pen sign cleanly above the gate lintel so it never clips or
+	-- overlaps the ProximityPrompt on EggPenPost.
+	local signPos = Vector3.new(rl + towardRoad * 1.45, base + 11.4, pc.Z)
+	signBoard(f, CFrame.lookAt(signPos, signPos + Vector3.new(towardRoad, 0, 0)), 22, 3.8, "EGG PEN", GOLD, INK, Enum.Font.GothamBlack)
 
-	-- Prompt post just inside the gate: opens placement for the carried egg
-	-- (or an unplaced inventory egg such as a Divine egg).
+	-- Prompt post just inside the gate (client gates visibility to the owner
+	-- only when carrying or holding an unplaced egg).
 	local promptPos = Vector3.new(rl - towardRoad * 4.5, base, pc.Z)
-	local post = Build.cyl(f, CFrame.new(promptPos + Vector3.new(0, 2.6, 0)), 5.2, 2.4, WOOD, Enum.Material.WoodPlanks)
+	local post = Build.cyl(f, CFrame.new(promptPos + Vector3.new(0, 2.2, 0)), 4.4, 2.2, WOOD, Enum.Material.WoodPlanks)
 	post.Name = "EggPenPost"
 	post.CastShadow = true
-	Build.glow(f, CFrame.new(promptPos + Vector3.new(0, 5.7, 0)), Vector3.new(1.5, 1.5, 1.5), GOLD)
+	post:SetAttribute("PlotId", plot.id)
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "PlaceEggPrompt"
 	prompt.ActionText = "Place Egg Here"
-	prompt.ObjectText = "Your Egg Pen"
+	prompt.ObjectText = "Egg Pen"
 	prompt.HoldDuration = 0.2
 	prompt.MaxActivationDistance = 18
 	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("PlotId", plot.id)
 	prompt.Parent = post
 	prompt.Triggered:Connect(function(player)
 		if Hub.promptHook then Hub.promptHook(player, "EGG_PEN") end
@@ -773,10 +781,11 @@ local function buildPlotBase(root: Instance, plot: any, _index: number)
 	box(f, CFrame.new(center + Vector3.new(0, 0.4, 0)), Vector3.new(240, 1.6, 264), STONE_WARM, Enum.Material.Pavement)
 	box(f, CFrame.new(center + Vector3.new(0, 0.9, 0)), Vector3.new(222, 0.6, 246), Color3.fromRGB(255, 218, 140), Enum.Material.Pavement)
 	box(f, CFrame.new(center + Vector3.new(0, 0.4, 0)), Vector3.new(196, 0.8, 222), Color3.fromRGB(104, 200, 78), Enum.Material.Grass)
-	-- Steps from the road.
+	-- Steps from the road (seated cleanly down to GROUND so no step floats).
 	local stepX = center.X + towardRoad * 122
 	for i = 0, 5 do
-		box(f, CFrame.new(stepX - towardRoad * i * 2.6, GROUND + 0.2 + i * 0.28, center.Z), Vector3.new(3, 0.6 + i * 0.28, 44), STONE_WARM, Enum.Material.Limestone)
+		local stepH = 0.6 + i * 0.28
+		box(f, CFrame.new(stepX - towardRoad * i * 2.6, GROUND + stepH * 0.5, center.Z), Vector3.new(3.2, stepH, 44), STONE_WARM, Enum.Material.Limestone)
 	end
 	box(f, CFrame.new(center.X + towardRoad * 70, GROUND + 0.35, center.Z), Vector3.new(96, 0.7, 14), STONE_WARM, Enum.Material.Cobblestone)
 	-- Boundary hedges: continuous scalloped clipped hedges (a dark body with

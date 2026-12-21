@@ -12,6 +12,8 @@ local Elements = require(Shared.Elements)
 local Powers = require(Shared.Powers)
 local Net = require(Shared.Net)
 local Sfx = require(script.Parent.Sfx)
+local AudioSpatial = require(script.Parent.AudioSpatial)
+local Juice = require(script.Parent.Juice)
 local Vfx = require(script.Parent.Vfx)
 
 local Effects = {}
@@ -49,22 +51,30 @@ local function onFx(payload: any)
 		return
 	elseif fx == "guardian_roar" then
 		Vfx.roar(pos)
-		Sfx.play("dragon_roar", 0.4)
+		AudioSpatial.playAt("dragon_roar", pos, 0.55)
 	elseif fx == "egg_drop" then
 		if payload.reason == "caught" then
 			Vfx.clawImpact(pos)
+			Juice.shake(0.65, 2.0)
+			Juice.hitstop(0.075)
+			Juice.chromaticFlash(0.75, 0.25)
+			Juice.rumble(0.85, 0.18)
+			Juice.spawnFractureBurst(CFrame.new(pos), Color3.fromRGB(255, 225, 165))
+			AudioSpatial.playAt("egg_crack", pos, 0.7)
 			Sfx.play("egg_thud", 0.7)
 			Sfx.play("egg_wobble", 0.4)
 		else
 			Vfx.eggDrop(pos)
-			Sfx.play("egg_thud", 0.8)
+			AudioSpatial.playAt("egg_thud", pos, 0.8)
 		end
 	elseif fx == "egg_secured" or fx == "egg_placed" then
 		Vfx.secured(pos)
-		Sfx.play("egg_wobble", 0.6)
+		AudioSpatial.playAt("egg_wobble", pos, 0.6)
 	elseif fx == "egg_grab" then
 		-- Sent only to the thief. Each egg in the pile raises the pop's pitch.
 		Vfx.eggGrab(pos, payload.rarity)
+		Juice.shake(0.28, 2.4)
+		Juice.rumble(0.45, 0.1)
 		Sfx.play("steal_whoosh", 0.6)
 		local stack = math.max(1, tonumber(payload.count) or 1)
 		Sfx.play("coin", 0.4, 1 + (stack - 1) * 0.09)
@@ -73,7 +83,11 @@ local function onFx(payload: any)
 		-- Heavy steps get louder as the guard closes in.
 		local cam = workspace.CurrentCamera
 		local dist = cam and (cam.CFrame.Position - pos).Magnitude or 400
-		Sfx.play("stomp", math.clamp(1 - dist / 160, 0.15, 0.9))
+		AudioSpatial.playAt("stomp", pos, math.clamp(1 - dist / 160, 0.2, 0.95))
+		if dist < 80 then
+			Juice.shake(math.clamp(1 - dist / 80, 0.12, 0.45), 2.4)
+			Juice.spawnFractureBurst(CFrame.new(pos), Color3.fromRGB(165, 150, 130))
+		end
 	elseif fx == "trap_placed" then
 		Vfx.trapPlaced(pos)
 		Sfx.play("trap_snap", 0.28)

@@ -39,6 +39,8 @@ local Net = require(Shared.Net)
 local Rarities = require(Shared.Rarities)
 local Species = require(Shared.Species)
 local Sfx = require(script.Parent.Sfx)
+local AudioSpatial = require(script.Parent.AudioSpatial)
+local Juice = require(script.Parent.Juice)
 local Render = require(script.Parent.Render)
 local Vfx = require(script.Parent.Vfx)
 
@@ -707,11 +709,19 @@ function HatchVFX.play(position: Vector3, speciesId: string)
 		elseif not run.shatterDone then
 			-- Phase 4: shatter + reveal (one-shot).
 			run.shatterDone = true
-			Sfx.play("egg_shatter", 0.65)
-			Sfx.play("egg_hatch", 0.6)
-
 			local pos = baseCF.Position
 			local center = pos + Vector3.new(0, VFX.HATCH_LIFT_STUDS, 0)
+			AudioSpatial.playAt("egg_shatter", center, { volume = 0.85, attenuationCurve = "HeavyImpact" })
+			AudioSpatial.playAt("egg_hatch", center, { volume = 0.8, attenuationCurve = "Standard" })
+			Sfx.play("egg_hatch", 0.45)
+			Juice.shake(0.6 + tier * 0.05, 1.8)
+			Juice.rumble(math.clamp(0.45 + tier * 0.08, 0.45, 0.95), 0.28)
+			Juice.spawnFractureBurst("Egg_Medium", center, energy)
+			if tier >= 3 then
+				Juice.hitstop(0.07)
+				Juice.chromaticFlash(math.clamp(0.45 + tier * 0.06, 0.45, 0.9), 0.18)
+				Juice.spawnFlipbookBurst("fire", center, 4.5 + tier * 0.4)
+			end
 
 			run.eggHL:Destroy()
 			run.eggModel:Destroy()

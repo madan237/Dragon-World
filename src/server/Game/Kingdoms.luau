@@ -280,11 +280,10 @@ local function hatchery(parent: Instance, pos: Vector3, _tier: number, slots: nu
 		Build.cyl(parent, CFrame.new(p + Vector3.new(0, 0.6, 0)), 1.2, 4.6, STONE_DARK, Enum.Material.Limestone)
 		if eggs[i] then
 			local design = Eggs.design(eggs[i])
-			local sculpted = Models.egg(parent, p + Vector3.new(0, 1.1, 0), 3.5, Models.tintFor(design.shellColor, 0.42), false)
+			local sculpted = Models.egg(parent, p + Vector3.new(0, 1.1, 0), 2.8, Models.tintFor(design.shellColor, 0.42), false)
 			if not sculpted then
-				Build.ball(parent, CFrame.new(p + Vector3.new(0, 2.2, 0)), Vector3.new(2.6, 3.4, 2.6), design.shellColor, Enum.Material.Marble)
+				Build.ball(parent, CFrame.new(p + Vector3.new(0, 2.5, 0)), Vector3.new(2.1, 2.8, 2.1), design.shellColor, Enum.Material.Marble)
 			end
-			Build.glow(parent, CFrame.new(p + Vector3.new(0, 4.6, 0)), Vector3.new(0.7, 0.7, 0.7), design.accentColor)
 		end
 	end
 end
@@ -481,9 +480,8 @@ local function castle(parent: Instance, center: Vector3, tier: number, tint: Col
 	local treasury = keep + Vector3.new(-(W * 0.5 + 8.4), 0, fz + 2.4)
 	Build.cyl(parent, CFrame.new(treasury + Vector3.new(0, 1.5, 0)), 3.0, 9.6, WALL_DARK, Enum.Material.Marble)
 	Build.ball(parent, CFrame.new(treasury + Vector3.new(0, 3.5, 0)), Vector3.new(7.4, 2.6, 7.4), Color3.fromRGB(255, 204, 72), Enum.Material.Metal)
-	local goldenEgg = Build.ball(parent, CFrame.new(treasury + Vector3.new(0, 6.4, 0)), Vector3.new(3.4, 4.4, 3.4), Color3.fromRGB(255, 216, 104), Enum.Material.SmoothPlastic)
+	local goldenEgg = Build.ball(parent, CFrame.new(treasury + Vector3.new(0, 5.7, 0)), Vector3.new(2.3, 3.0, 2.3), Color3.fromRGB(255, 216, 104), Enum.Material.SmoothPlastic)
 	goldenEgg.CastShadow = true
-	Build.glow(parent, CFrame.new(treasury + Vector3.new(0, 9.2, 0)), Vector3.new(0.9, 0.9, 0.9), Color3.fromRGB(255, 240, 180))
 	for i = 1, math.min(tier * 2, 8) do
 		local a = i / math.max(1, tier * 2) * math.pi * 2
 		Build.cyl(parent, CFrame.new(treasury + Vector3.new(math.cos(a) * 7.2, 2.0, math.sin(a) * 7.2)), 1.6, 1.4, WALL_DARK, Enum.Material.Marble)
@@ -634,7 +632,7 @@ function Kingdoms.rebuild(plotId: number)
 			local design = Eggs.design(egg.speciesId)
 			local mutInfo = Eggs.mutationInfo(egg.mutation)
 			local shellColor = mutInfo and design.shellColor:Lerp(Color3.fromHex(mutInfo.colorHex), 0.45) or design.shellColor
-			local shell = Build.ball(folder, CFrame.new(pos + Vector3.new(0, 2.2, 0)), Vector3.new(3.6, 4.5, 3.6), shellColor, Enum.Material.Marble)
+			local shell = Build.ball(folder, CFrame.new(pos + Vector3.new(0, 1.55, 0)), Vector3.new(2.2, 2.9, 2.2), shellColor, Enum.Material.Marble)
 			shell.Name = "PlacedEgg"
 			if mutInfo then
 				shell:SetAttribute("Mutation", egg.mutation)
@@ -649,9 +647,9 @@ function Kingdoms.rebuild(plotId: number)
 			end
 			for k = 1, 4 do
 				local a = k * 1.5
-				Build.ball(folder, CFrame.new(pos + Vector3.new(math.cos(a) * 1.5, 2.4 + math.sin(k * 2.1) * 0.7, math.sin(a) * 1.5)), Vector3.new(0.8, 0.7, 0.8), mutInfo and Color3.fromHex(mutInfo.outlineHex) or design.accentColor, Enum.Material.Neon)
+				Build.ball(folder, CFrame.new(pos + Vector3.new(math.cos(a) * 0.95, 1.65 + math.sin(k * 2.1) * 0.45, math.sin(a) * 0.95)), Vector3.new(0.5, 0.45, 0.5), mutInfo and Color3.fromHex(mutInfo.outlineHex) or design.accentColor, Enum.Material.Neon)
 			end
-			Build.cyl(folder, CFrame.new(pos + Vector3.new(0, 0.75, 0)), 0.4, 3.4, design.bandColor, Enum.Material.Marble)
+			Build.cyl(folder, CFrame.new(pos + Vector3.new(0, 0.6, 0)), 0.3, 2.6, design.bandColor, Enum.Material.Marble)
 			local prompt = Instance.new("ProximityPrompt")
 			prompt.ActionText = "Hatch Egg"
 			prompt.ObjectText = Eggs.label(egg)
@@ -740,6 +738,15 @@ end
 -- Re-attach a returning owner's persisted kingdom to its plot on this server.
 -- Without this a rejoining ruler's plot shows as unclaimed and could be taken
 -- by another player.
+local function syncPlotOwnerAttr(plotId: number, ownerUserId: number?)
+	local hub = Workspace:FindFirstChild("DK_Hub_Structures")
+	local kingdoms = hub and hub:FindFirstChild("Kingdoms")
+	local plotFolder = kingdoms and kingdoms:FindFirstChild("Plot" .. plotId)
+	if plotFolder then
+		plotFolder:SetAttribute("OwnerUserId", ownerUserId or 0)
+	end
+end
+
 function Kingdoms.restore(player: Player)
 	local profile = Runtime.profile(player.UserId)
 	if not profile or not profile.kingdom then return end
@@ -753,9 +760,52 @@ function Kingdoms.restore(player: Player)
 	plot.name = profile.kingdom.name
 	plot.tier = profile.kingdom.tier
 	plot.treadmillTier = profile.kingdom.treadmillTier
+	syncPlotOwnerAttr(plot.id, player.UserId)
 	local ok, err = pcall(Kingdoms.rebuild, plot.id)
 	if not ok then warn("[Kingdoms] restore rebuild failed: " .. tostring(err)) end
 	Kingdoms.broadcastPlot(plot.id)
+end
+
+-- Automatically assign and claim the first available Kingdom plot on join so
+-- players never hit a "Claim a kingdom first" dead-end.
+function Kingdoms.autoClaim(player: Player): boolean
+	local profile = Runtime.profile(player.UserId)
+	if not profile then return false end
+	if profile.kingdom then
+		local existing = Kingdoms.plots[profile.kingdom.plotId]
+		if existing and existing.ownerUserId == player.UserId then
+			syncPlotOwnerAttr(existing.id, player.UserId)
+			return true
+		end
+		if existing and not existing.ownerUserId then
+			Kingdoms.restore(player)
+			return true
+		end
+	end
+	for i = 1, 6 do
+		local plot = Kingdoms.plots[i]
+		if plot and not plot.ownerUserId then
+			plot.ownerUserId = player.UserId
+			plot.name = player.Name .. "'s Compound"
+			plot.tier = 1
+			plot.treadmillTier = 1
+			profile.kingdom = {
+				plotId = i,
+				name = plot.name,
+				tier = 1,
+				treadmillTier = 1,
+				purchased = {},
+			}
+			Profiles.markDirty(player.UserId)
+			syncPlotOwnerAttr(i, player.UserId)
+			local ok, err = pcall(Kingdoms.rebuild, i)
+			if not ok then warn("[Kingdoms] autoClaim rebuild failed: " .. tostring(err)) end
+			Kingdoms.broadcastPlot(i)
+			Net.send(player, Net.EV.KINGDOM, { kingdom = profile.kingdom, tier = 1 })
+			return true
+		end
+	end
+	return false
 end
 
 function Kingdoms.claim(player: Player, plotId: number): boolean
@@ -785,6 +835,7 @@ function Kingdoms.claim(player: Player, plotId: number): boolean
 		purchased = {},
 	}
 	Profiles.markDirty(player.UserId)
+	syncPlotOwnerAttr(plotId, player.UserId)
 	Kingdoms.rebuild(plotId)
 	Kingdoms.broadcastPlot(plotId)
 	Net.send(player, Net.EV.TOAST, { text = "Starter compound claimed! " .. plot.name .. " is yours - the gate carries your name.", kind = "good" })

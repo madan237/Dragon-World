@@ -71,9 +71,11 @@ local state = {
 local gui: ScreenGui
 local root: Frame
 local topBar: Frame
-local topGrid: UIGridLayout
+local topPills: { Frame } = {}
 local rail: Frame
-local railGrid: UIGridLayout
+local railButtonsList: { TextButton } = {}
+local moreDrawer: Frame
+local moreOpen = false
 local stats: Frame
 local coinLabel: TextLabel
 local eggLabel: TextLabel
@@ -200,6 +202,7 @@ local function updateStarterPopup()
 		and state.profile.starterPackClaimed ~= true
 		and not state.starterPackDismissed
 		and state.panel == nil
+		and not (firstHatchPopup and firstHatchPopup.Visible)
 		and remaining > 0
 	starterPopup.Visible = show
 	if show and starterTimerLabel then
@@ -209,30 +212,30 @@ end
 
 local function pill(parent: Instance, accent: Color3, iconId: string?): Frame
 	local f = new("Frame", {
-		Size = UDim2.fromScale(1, 1),
+		Size = UDim2.fromOffset(132, 44),
 		BackgroundColor3 = CARD,
-		BackgroundTransparency = 0,
+		BackgroundTransparency = 0.05,
 	}, parent)
-	corner(20, f)
+	corner(16, f)
 	new("UIGradient", {
 		Rotation = 90,
-		Color = ColorSequence.new(Color3.fromRGB(72, 56, 128), Color3.fromRGB(30, 24, 62)),
+		Color = ColorSequence.new(Color3.fromRGB(64, 50, 114), Color3.fromRGB(26, 22, 52)),
 	}, f)
-	stroke(accent, 3, 0, f)
+	stroke(accent, 2.2, 0.05, f)
 	local plate = new("Frame", {
-		Size = UDim2.fromOffset(40, 40),
-		Position = UDim2.new(0, 8, 0.5, 0),
+		Size = UDim2.fromOffset(30, 30),
+		Position = UDim2.new(0, 6, 0.5, 0),
 		AnchorPoint = Vector2.new(0, 0.5),
 		BackgroundColor3 = accent,
 		BackgroundTransparency = 0.8,
 		ZIndex = 2,
 	}, f)
-	corner(20, plate)
+	corner(15, plate)
 	stroke(accent, 1.5, 0.3, plate)
 	if iconId then
 		new("ImageLabel", {
-			Size = UDim2.fromOffset(28, 28),
-			Position = UDim2.new(0, 14, 0.5, 0),
+			Size = UDim2.fromOffset(22, 22),
+			Position = UDim2.new(0, 10, 0.5, 0),
 			AnchorPoint = Vector2.new(0, 0.5),
 			BackgroundTransparency = 1,
 			Image = iconId,
@@ -240,13 +243,13 @@ local function pill(parent: Instance, accent: Color3, iconId: string?): Frame
 		}, f)
 	else
 		local dot = new("Frame", {
-			Size = UDim2.fromOffset(12, 12),
-			Position = UDim2.new(0, 22, 0.5, 0),
+			Size = UDim2.fromOffset(10, 10),
+			Position = UDim2.new(0, 16, 0.5, 0),
 			AnchorPoint = Vector2.new(0, 0.5),
 			BackgroundColor3 = accent,
 			ZIndex = 3,
 		}, f)
-		corner(6, dot)
+		corner(5, dot)
 	end
 	return f
 end
@@ -263,24 +266,23 @@ local function textLabel(parent: Instance, props: any): TextLabel
 	return new("TextLabel", defaults, parent)
 end
 
--- Two-line pill text: big bold value on top, small fixed-size cap label
--- underneath. Never relies on a single scaled label that clips mid-word.
+-- Compact two-line pill text: bold value on top, crisp micro-cap underneath.
 local function pillTexts(p: Frame, accent: Color3): (TextLabel, TextLabel)
 	local value = textLabel(p, {
-		Size = UDim2.new(1, -58, 0, 26),
-		Position = UDim2.fromOffset(54, 6),
+		Size = UDim2.new(1, -46, 0, 20),
+		Position = UDim2.fromOffset(42, 4),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Font = Enum.Font.GothamBlack,
 		TextColor3 = Color3.fromRGB(255, 251, 240),
 		ZIndex = 3,
 	})
-	stroke(INK, 2, 0.3, value)
+	stroke(INK, 1.8, 0.3, value)
 	local cap = textLabel(p, {
-		Size = UDim2.new(1, -58, 0, 14),
-		Position = UDim2.new(0, 54, 1, -21),
+		Size = UDim2.new(1, -46, 0, 12),
+		Position = UDim2.new(0, 42, 1, -16),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextScaled = false,
-		TextSize = 12,
+		TextSize = 11,
 		Font = Enum.Font.GothamBold,
 		TextColor3 = accent,
 		ZIndex = 3,
@@ -315,33 +317,37 @@ function HUD.build()
 	}, localPlayer:WaitForChild("PlayerGui"))
 	root = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, gui)
 
-	-- Top bar: 4 tall value+label pills in a row on landscape/desktop, 2x2
-	-- grid on narrow portrait screens (positioned by HUD.layout).
-	local PILL_H = 58
+	-- Top bar: 3 compact content-fit currency pills (GOLD, EGGS, TROPHY).
+	local PILL_H = 44
 	topBar = new("Frame", {
-		Size = UDim2.new(1, -20, 0, PILL_H),
+		Name = "DK_TopBar",
+		Size = UDim2.fromOffset(412, PILL_H),
 		Position = UDim2.fromOffset(10, 8),
 		BackgroundTransparency = 1,
 	}, root)
-	topGrid = new("UIGridLayout", {
-		CellSize = UDim2.new(1 / 3, -6, 0, PILL_H),
-		CellPadding = UDim2.fromOffset(8, 8),
-		SortOrder = Enum.SortOrder.LayoutOrder,
+	new("UIListLayout", {
 		FillDirection = Enum.FillDirection.Horizontal,
-		FillDirectionMaxCells = 3,
+		Padding = UDim.new(0, 8),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		HorizontalAlignment = Enum.HorizontalAlignment.Left,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
 	}, topBar)
+	topPills = {}
 	local coinPill = pill(topBar, GOLD, Config.ICONS.coin)
 	coinPill.LayoutOrder = 1
+	table.insert(topPills, coinPill)
 	local coinCap
 	coinLabel, coinCap = pillTexts(coinPill, GOLD)
 	coinCap.Text = "GOLD"
 	local eggPill = pill(topBar, TEAL, Config.ICONS.egg)
 	eggPill.LayoutOrder = 2
+	table.insert(topPills, eggPill)
 	local eggCap
 	eggLabel, eggCap = pillTexts(eggPill, TEAL)
 	eggCap.Text = "EGGS"
 	local trophyPill = pill(topBar, CORAL, Config.ICONS.trophy)
-	trophyPill.LayoutOrder = 4
+	trophyPill.LayoutOrder = 3
+	table.insert(topPills, trophyPill)
 	local trophyCap
 	trophyLabel, trophyCap = pillTexts(trophyPill, Color3.fromRGB(255, 170, 130))
 	trophyCap.Text = "TROPHY"
@@ -349,9 +355,10 @@ function HUD.build()
 	-- Contextual hint (dark backing keeps it readable over bright grass; it
 	-- stays fully transparent until HUD.hint writes a message).
 	hintLabel = textLabel(root, {
+		Name = "DK_Hint",
 		Text = "",
-		Size = UDim2.new(1, -232, 0, 24),
-		Position = UDim2.fromOffset(216, 74),
+		Size = UDim2.new(1, -120, 0, 22),
+		Position = UDim2.fromOffset(82, 58),
 		TextColor3 = Color3.fromRGB(255, 252, 240),
 		Font = Enum.Font.GothamBold,
 		TextScaled = true,
@@ -363,90 +370,133 @@ function HUD.build()
 	corner(10, hintLabel)
 	pad(6, hintLabel)
 
-	-- Quick rail: 3x2 grid of big bright icon tiles on the left, clear of the
-	-- thumbstick zone.
+	-- Quick rail: sleek 4-button vertical column (SHOP, DRAGONS, KINGDOM, MORE)
+	-- leaving the center viewport completely open.
 	rail = new("Frame", {
-		Size = UDim2.fromOffset(204, 132),
-		Position = UDim2.fromOffset(10, 74),
+		Name = "DK_Rail",
+		Size = UDim2.fromOffset(64, 216),
+		Position = UDim2.fromOffset(10, 60),
 		BackgroundTransparency = 1,
 	}, root)
-	railGrid = new("UIGridLayout", {
-		CellSize = UDim2.fromOffset(66, 64),
-		CellPadding = UDim2.fromOffset(3, 4),
+	new("UIListLayout", {
+		FillDirection = Enum.FillDirection.Vertical,
+		Padding = UDim.new(0, 4),
 		SortOrder = Enum.SortOrder.LayoutOrder,
-		FillDirection = Enum.FillDirection.Horizontal,
-		FillDirectionMaxCells = 3,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
 	}, rail)
-	local railButtons = {
-		{ "SHOP", GOLD, function() HUD.open("shop") end, Config.ICONS.shop },
-		{ "KINGDOM", CORAL, function() HUD.open("kingdom") end, Config.ICONS.castle },
-		{ "DRAGONS", PURPLE, function() HUD.open("dragons") end, Config.ICONS.dragon },
-		{ "EGGS", TEAL, function() HUD.open("eggs") end, Config.ICONS.egg },
-		{ "POWERS", GREEN, function() HUD.open("powers") end, Config.ICONS.sword },
-		{ "TROPHY", GOLD, function() HUD.open("trophies") end, Config.ICONS.trophy },
-		{ "REWARDS", GREEN, function() HUD.open("rewards") end, Config.ICONS.coin },
-		{ "INDEX", TEAL, function() HUD.open("index") end, Config.ICONS.dragon },
-		{ "REBIRTH", CORAL, function() HUD.open("rebirth") end, Config.ICONS.trophy },
-	}
-	for i, entry in railButtons do
-		local accent = entry[2]
+	railButtonsList = {}
+	local function buildTileButton(parent: Instance, labelText: string, accent: Color3, iconId: string, order: number, w: number, h: number, onClick: () -> ()): TextButton
 		local b = new("TextButton", {
-			Size = UDim2.fromOffset(66, 64),
+			Size = UDim2.fromOffset(w, h),
 			BackgroundColor3 = accent,
 			BackgroundTransparency = 0,
 			Text = "",
 			AutoButtonColor = true,
-			LayoutOrder = i,
-		}, rail)
-		corner(14, b)
+			LayoutOrder = order,
+			ZIndex = 5,
+		}, parent)
+		corner(12, b)
 		new("UIGradient", {
 			Rotation = 90,
-			Color = ColorSequence.new(accent:Lerp(Color3.new(1, 1, 1), 0.28), accent:Lerp(INK, 0.38)),
+			Color = ColorSequence.new(accent:Lerp(Color3.new(1, 1, 1), 0.25), accent:Lerp(INK, 0.36)),
 		}, b)
-		stroke(Color3.fromRGB(255, 250, 240), 2.5, 0, b)
+		stroke(Color3.fromRGB(255, 250, 240), 2, 0.08, b)
 		new("ImageLabel", {
-			Size = UDim2.fromOffset(28, 28),
-			Position = UDim2.new(0.5, 0, 0, 3),
+			Size = UDim2.fromOffset(24, 24),
+			Position = UDim2.new(0.5, 0, 0, 4),
 			AnchorPoint = Vector2.new(0.5, 0),
 			BackgroundTransparency = 1,
-			Image = entry[4],
+			Image = iconId,
+			ZIndex = 6,
 		}, b)
 		local lbl = textLabel(b, {
-			Text = entry[1],
-			Size = UDim2.new(1, -6, 0, 17),
-			Position = UDim2.new(0, 3, 1, -20),
+			Text = labelText,
+			Size = UDim2.new(1, -4, 0, 14),
+			Position = UDim2.new(0, 2, 1, -17),
 			TextColor3 = Color3.fromRGB(255, 252, 244),
 			Font = Enum.Font.GothamBlack,
 			TextScaled = true,
+			ZIndex = 6,
 		})
-		stroke(INK, 2, 0.1, lbl)
-		local action = entry[3]
-		b.MouseButton1Click:Connect(function() Sfx.play("ui_click") action() end)
+		stroke(INK, 1.8, 0.1, lbl)
+		b.MouseButton1Click:Connect(function()
+			Sfx.play("ui_click")
+			onClick()
+		end)
+		return b
 	end
 
-	-- Stats bottom-left/centre, above the thumbstick / jump zones on phones.
-	stats = new("Frame", {
-		Size = UDim2.fromOffset(236, 74),
-		Position = UDim2.new(0, 10, 1, -10),
-		AnchorPoint = Vector2.new(0, 1),
+	local primaryButtons = {
+		{ "SHOP", GOLD, function() HUD.open("shop") end, Config.ICONS.shop },
+		{ "DRAGONS", PURPLE, function() HUD.open("dragons") end, Config.ICONS.dragon },
+		{ "KINGDOM", CORAL, function() HUD.open("kingdom") end, Config.ICONS.castle },
+		{ "MORE", TEAL, function()
+			moreOpen = not moreOpen
+			if moreDrawer then moreDrawer.Visible = moreOpen end
+		end, Config.ICONS.egg },
+	}
+	for i, entry in primaryButtons do
+		local btn = buildTileButton(rail, entry[1], entry[2], entry[4], i, 60, 50, entry[3])
+		table.insert(railButtonsList, btn)
+	end
+
+	-- Compact 2x3 MORE drawer for secondary panels (EGGS, INDEX, REWARDS, REBIRTH, POWERS, TROPHY).
+	moreDrawer = new("Frame", {
+		Name = "DK_MoreDrawer",
+		Size = UDim2.fromOffset(134, 166),
+		Position = UDim2.fromOffset(80, 60),
 		BackgroundColor3 = CARD,
 		BackgroundTransparency = 0.06,
+		Visible = false,
+		ZIndex = 7,
 	}, root)
-	corner(14, stats)
-	stroke(TEAL, 2, 0.25, stats)
-	pad(7, stats)
-	new("ImageLabel", { Size = UDim2.fromOffset(16, 16), Position = UDim2.fromOffset(0, 0), BackgroundTransparency = 1, Image = Config.ICONS.speed }, stats)
-	speedLabel = textLabel(stats, { Text = "SPEED  Lv 0", Size = UDim2.new(1, -22, 0, 17), Position = UDim2.fromOffset(21, 0), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
-	local speedTrack = new("Frame", { Size = UDim2.new(1, 0, 0, 9), Position = UDim2.fromOffset(0, 20), BackgroundColor3 = INK }, stats)
-	corner(5, speedTrack)
+	corner(14, moreDrawer)
+	stroke(TEAL, 2, 0.2, moreDrawer)
+	pad(6, moreDrawer)
+	new("UIGridLayout", {
+		CellSize = UDim2.fromOffset(58, 48),
+		CellPadding = UDim2.fromOffset(4, 4),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		FillDirection = Enum.FillDirection.Horizontal,
+		FillDirectionMaxCells = 2,
+	}, moreDrawer)
+	local secondaryButtons = {
+		{ "EGGS", TEAL, function() HUD.open("eggs") end, Config.ICONS.egg },
+		{ "INDEX", TEAL, function() HUD.open("index") end, Config.ICONS.dragon },
+		{ "REWARDS", GREEN, function() HUD.open("rewards") end, Config.ICONS.coin },
+		{ "REBIRTH", CORAL, function() HUD.open("rebirth") end, Config.ICONS.trophy },
+		{ "POWERS", GREEN, function() HUD.open("powers") end, Config.ICONS.sword },
+		{ "TROPHY", GOLD, function() HUD.open("trophies") end, Config.ICONS.trophy },
+	}
+	for i, entry in secondaryButtons do
+		local btn = buildTileButton(moreDrawer, entry[1], entry[2], entry[4], i, 58, 48, entry[3])
+		btn.ZIndex = 8
+	end
+
+	-- Compact bottom micro-bar for SPEED & STRENGTH (side by side).
+	stats = new("Frame", {
+		Name = "DK_StatsBar",
+		Size = UDim2.fromOffset(220, 40),
+		Position = UDim2.new(0.5, 0, 1, -14),
+		AnchorPoint = Vector2.new(0.5, 1),
+		BackgroundColor3 = CARD,
+		BackgroundTransparency = 0.08,
+	}, root)
+	corner(12, stats)
+	stroke(TEAL, 1.8, 0.28, stats)
+	pad(6, stats)
+	new("ImageLabel", { Size = UDim2.fromOffset(14, 14), Position = UDim2.fromOffset(0, 1), BackgroundTransparency = 1, Image = Config.ICONS.speed }, stats)
+	speedLabel = textLabel(stats, { Text = "SPD 0", Size = UDim2.fromOffset(82, 14), Position = UDim2.fromOffset(16, 1), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
+	local speedTrack = new("Frame", { Size = UDim2.fromOffset(98, 6), Position = UDim2.fromOffset(0, 20), BackgroundColor3 = INK }, stats)
+	corner(3, speedTrack)
 	speedBar = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = TEAL }, speedTrack)
-	corner(5, speedBar)
-	new("ImageLabel", { Size = UDim2.fromOffset(16, 16), Position = UDim2.fromOffset(0, 32), BackgroundTransparency = 1, Image = Config.ICONS.strength }, stats)
-	strengthLabel = textLabel(stats, { Text = "STRENGTH  Lv 0", Size = UDim2.new(1, -22, 0, 17), Position = UDim2.fromOffset(21, 32), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
-	local strengthTrack = new("Frame", { Size = UDim2.new(1, 0, 0, 9), Position = UDim2.fromOffset(0, 52), BackgroundColor3 = INK }, stats)
-	corner(5, strengthTrack)
+	corner(3, speedBar)
+	new("ImageLabel", { Size = UDim2.fromOffset(14, 14), Position = UDim2.fromOffset(108, 1), BackgroundTransparency = 1, Image = Config.ICONS.strength }, stats)
+	strengthLabel = textLabel(stats, { Text = "STR 0", Size = UDim2.fromOffset(82, 14), Position = UDim2.fromOffset(124, 1), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
+	local strengthTrack = new("Frame", { Size = UDim2.fromOffset(98, 6), Position = UDim2.fromOffset(108, 20), BackgroundColor3 = INK }, stats)
+	corner(3, strengthTrack)
 	strengthBar = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = CORAL }, strengthTrack)
-	corner(5, strengthBar)
+	corner(3, strengthBar)
 
 	-- Toast feed: anchored above the stats / cargo area.
 	toastFrame = new("Frame", {
@@ -827,6 +877,7 @@ function HUD.build()
 	firstHatchOk.MouseButton1Click:Connect(function()
 		Sfx.play("ui_click")
 		firstHatchPopup.Visible = false
+		updateStarterPopup()
 	end)
 
 	-- Action button (divine / arena context)
@@ -962,11 +1013,9 @@ function HUD.build()
 	}, panelCard)
 	new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, panelBody)
 
-	-- Responsive layout. Landscape phones (the default, locked via
-	-- ScreenOrientation = LandscapeSensor) get a single row of 4 pills, a
-	-- 3x2 icon rail on the left, and action buttons on the right, leaving the
-	-- centre of the screen open. Narrow portrait (tablets in portrait or the
-	-- Studio emulator before rotating) falls back to a 2x2 top bar and 2x3 rail.
+	-- Responsive, de-cluttered layout: compact top pills, slim 4-button left
+	-- column + MORE drawer, single non-stacking top banner, and slim bottom
+	-- micro-bar for SPD/STR.
 	local function layout()
 		if not gui then return end
 		local size = root.AbsoluteSize
@@ -977,137 +1026,117 @@ function HUD.build()
 		local w = size.X
 		local h = size.Y
 		local narrow = w < 600 and h >= w
-		-- Short landscape windows (small Studio viewports, split-screen) use a
-		-- compact arrangement so the rail, stats and action buttons never overlap.
 		local compact = (not narrow) and h < 340
-		-- On very short or portrait layouts only one toast is shown at once so
-		-- the feed stays inside its clear band.
 		compactUi = compact or narrow
-		local topH = narrow and (PILL_H * 2 + 8) or PILL_H
-		topBar.Size = UDim2.new(1, -20, 0, topH)
-		topGrid.CellSize = narrow and UDim2.new(0.5, -4, 0, PILL_H) or UDim2.new(1 / 3, -6, 0, PILL_H)
-		topGrid.CellPadding = UDim2.fromOffset(8, 8)
-		topGrid.FillDirectionMaxCells = narrow and 2 or 3
-		local topBottom = 8 + topH
-		local evt = eventBanner and eventBanner.Visible or false
-		local divine = divineBanner.Visible
-		local luck = luckBanner and luckBanner.Visible or false
-		local bannerOffset = (evt and 34 or 0) + (divine and 36 or 0) + (luck and 36 or 0)
-		hintLabel.Size = UDim2.new(1, -32, 0, 24)
+
+		-- Content-fit 3 top currency pills in a single slim row.
+		local pillW = narrow and math.clamp(math.floor((w - 36) / 3), 94, 124) or 132
+		for _, p in topPills do
+			p.Size = UDim2.fromOffset(pillW, PILL_H)
+		end
+		topBar.Size = UDim2.fromOffset(pillW * 3 + 16, PILL_H)
+		topBar.Position = UDim2.fromOffset(10, 8)
+		local topBottom = 8 + PILL_H
+
+		-- Single non-stacking banner priority: active Event > Divine > Luck > Countdown.
+		local hasActiveEvent = state.serverEvent and state.serverEvent.active == true
+		local hasDivine = state.divine and state.divine.open == true
+		local hasLuck = state.serverLuck and state.serverLuck.active == true
+		local hasCountdown = (not hasActiveEvent) and state.serverEvent and (state.serverEvent.nextEventAt or 0) > 0
+		local activeBanner: Frame? = nil
+		if eventBanner then eventBanner.Visible = false end
+		if divineBanner then divineBanner.Visible = false end
+		if luckBanner then luckBanner.Visible = false end
+		if hasActiveEvent and eventBanner then
+			activeBanner = eventBanner
+		elseif hasDivine and divineBanner then
+			activeBanner = divineBanner
+		elseif hasLuck and luckBanner then
+			activeBanner = luckBanner
+		end
+		if not activeBanner and hasCountdown and eventBanner then
+			activeBanner = eventBanner
+		end
+		if activeBanner then activeBanner.Visible = true end
+		local bannerH = activeBanner and 26 or 0
+
+		-- Slim 4-button vertical rail + toggleable MORE drawer.
+		local btnW = (compact or narrow) and 54 or 60
+		local btnH = (compact or narrow) and 44 or 50
+		for _, b in railButtonsList do
+			b.Size = UDim2.fromOffset(btnW, btnH)
+		end
+		local railW = btnW + 4
+		local railH = btnH * 4 + 12
+		rail.Size = UDim2.fromOffset(railW, railH)
+		local railY = topBottom + (narrow and (bannerH > 0 and 34 or 8) or 8)
+		rail.Position = UDim2.fromOffset(10, railY)
+		if moreDrawer then
+			moreDrawer.Position = UDim2.fromOffset(10 + railW + 6, railY)
+		end
+
+		local friendVis = friendBadge and friendBadge.Visible or false
+		local friendW = (compact or narrow) and 144 or 164
+		if friendBadge then
+			friendBadge.Size = UDim2.fromOffset(friendW, 26)
+			friendBadge.Position = UDim2.new(1, -(friendW + 10), 0, narrow and (topBottom + (bannerH > 0 and 34 or 8)) or 10)
+		end
+
+		-- Fit the single banner cleanly without colliding with topBar, rail, or friendBadge.
+		local leftBound = 10 + railW + 10
+		local rightBound = w - (friendVis and (friendW + 18) or 14)
+		local bandW = math.max(160, rightBound - leftBound)
+		local bannerW = math.min(310, narrow and (w - 24) or bandW)
+		local bannerY = topBottom + 4
+		if activeBanner then
+			if narrow then
+				activeBanner.Position = UDim2.new(0.5, 0, 0, bannerY)
+			else
+				local idealX = math.floor(w * 0.5)
+				local cx = math.clamp(idealX, math.floor(leftBound + bannerW * 0.5), math.floor(rightBound - bannerW * 0.5))
+				activeBanner.Position = UDim2.fromOffset(cx, bannerY)
+			end
+			activeBanner.Size = UDim2.fromOffset(bannerW, bannerH)
+		end
+
+		hintLabel.Visible = true
+		hintLabel.Position = UDim2.fromOffset(narrow and 14 or leftBound, bannerY + (bannerH > 0 and (bannerH + 4) or 2))
+		hintLabel.Size = UDim2.fromOffset(narrow and (w - 28) or bandW, 20)
+
 		if narrow then
-			railGrid.CellSize = UDim2.fromOffset(58, 50)
-			railGrid.FillDirectionMaxCells = 2
-			rail.Size = UDim2.fromOffset(120, 266)
-			local y = topBottom + 4
-			if eventBanner and evt then
-				eventBanner.Position = UDim2.new(0.5, 0, 0, y)
-				eventBanner.Size = UDim2.new(1, -32, 0, 30)
-				y += 34
-			end
-			divineBanner.Position = UDim2.new(0.5, 0, 0, y)
-			divineBanner.Size = UDim2.new(1, -32, 0, 34)
-			if divine then y += 38 end
-			if luckBanner then
-				luckBanner.Position = UDim2.new(0.5, 0, 0, y)
-				luckBanner.Size = UDim2.new(1, -32, 0, 32)
-			end
-			if friendBadge then
-				friendBadge.Size = UDim2.fromOffset(160, 28)
-				friendBadge.Position = UDim2.new(1, -172, 0, topBottom + bannerOffset + 34)
-			end
-			hintLabel.Visible = true
-			hintLabel.Position = UDim2.fromOffset(16, topBottom + bannerOffset + 4)
-			rail.Position = UDim2.fromOffset(12, topBottom + bannerOffset + 34)
-			-- Portrait fallback: stack cargo, sprint and action above the
-			-- bottom-centre stats card (and above each other) so nothing
-			-- overlaps on a narrow screen.
-			sprintButton.Position = UDim2.new(1, -144, 1, -240)
-			actionButton.Position = UDim2.new(1, -144, 1, -300)
-			stats.Position = UDim2.new(0.5, 0, 1, -70)
+			sprintButton.Position = UDim2.new(1, -142, 1, -190)
+			actionButton.Position = UDim2.new(1, -142, 1, -248)
+			stats.Position = UDim2.new(0.5, 0, 1, -66)
 			stats.AnchorPoint = Vector2.new(0.5, 1)
-			toastFrame.Position = UDim2.new(0.5, 0, 1, -316)
-			toastFrame.Size = UDim2.new(1, -32, 0, 40)
-			cargoFrame.Size = UDim2.fromOffset(math.clamp(w - 24, 180, 380), 38)
-			cargoFrame.Position = UDim2.new(0.5, 0, 1, -188)
+			toastFrame.Position = UDim2.new(0.5, 0, 1, -264)
+			toastFrame.Size = UDim2.new(1, -32, 0, 38)
+			cargoFrame.Size = UDim2.fromOffset(math.clamp(w - 24, 180, 360), 34)
+			cargoFrame.Position = UDim2.new(0.5, 0, 1, -138)
 		elseif compact then
-			railGrid.CellSize = UDim2.fromOffset(56, 48)
-			railGrid.FillDirectionMaxCells = 3
-			rail.Size = UDim2.fromOffset(176, 152)
-			local y = topBottom + 2
-			if eventBanner and evt then
-				eventBanner.Position = UDim2.new(0.5, 70, 0, y)
-				eventBanner.Size = UDim2.fromOffset(280, 28)
-				y += 32
-			end
-			divineBanner.Position = UDim2.new(0.5, 70, 0, y)
-			divineBanner.Size = UDim2.fromOffset(260, 30)
-			if divine then y += 34 end
-			if luckBanner then
-				luckBanner.Position = UDim2.new(0.5, 70, 0, y)
-				luckBanner.Size = UDim2.fromOffset(280, 30)
-			end
-			if friendBadge then
-				friendBadge.Size = UDim2.fromOffset(158, 26)
-				friendBadge.Position = UDim2.new(1, -168, 0, topBottom + 4)
-			end
-			-- Compact screens still show the onboarding hint: it sits in the
-			-- clear centre band between the rail and the action buttons, and
-			-- drops below any active banner.
-			hintLabel.Visible = true
-			hintLabel.Position = UDim2.fromOffset(214, topBottom + bannerOffset + 2)
-			hintLabel.Size = UDim2.new(1, -232, 0, 22)
-			rail.Position = UDim2.fromOffset(12, topBottom + 4)
-			sprintButton.Position = UDim2.new(1, -144, 1, -52)
-			actionButton.Position = UDim2.new(1, -144, 1, -108)
-			stats.Position = UDim2.new(0, 12, 1, -6)
-			stats.AnchorPoint = Vector2.new(0, 1)
-			toastFrame.Position = UDim2.new(0.5, 0, 1, -128)
-			toastFrame.Size = UDim2.new(1, -32, 0, 40)
-			-- Keep the cargo pill clear of the right-hand action column.
-			cargoFrame.Size = UDim2.fromOffset(math.clamp(w - 320, 220, 380), 38)
-			cargoFrame.Position = UDim2.new(0.5, 0, 1, -124)
-		else
-			railGrid.CellSize = UDim2.fromOffset(62, 54)
-			railGrid.FillDirectionMaxCells = 3
-			rail.Size = UDim2.fromOffset(192, 170)
-			local y = topBottom + 2
-			if eventBanner and evt then
-				eventBanner.Position = UDim2.new(0.5, 0, 0, y)
-				eventBanner.Size = UDim2.fromOffset(320, 30)
-				y += 34
-			end
-			divineBanner.Position = UDim2.new(0.5, 0, 0, y)
-			divineBanner.Size = UDim2.fromOffset(300, 30)
-			if divine then y += 34 end
-			if luckBanner then
-				luckBanner.Position = UDim2.new(0.5, 0, 0, y)
-				luckBanner.Size = UDim2.fromOffset(320, 30)
-			end
-			if friendBadge then
-				friendBadge.Size = UDim2.fromOffset(180, 30)
-				friendBadge.Position = UDim2.new(1, -192, 0, topBottom + 8)
-			end
-			-- Keep the hint clear of the left rail and below any active banners.
-			hintLabel.Visible = true
-			hintLabel.Position = UDim2.fromOffset(216, topBottom + bannerOffset + 4)
-			hintLabel.Size = (evt or divine or luck) and UDim2.new(1, -382, 0, 22) or UDim2.new(1, -232, 0, 24)
-			rail.Position = UDim2.fromOffset(12, topBottom + 8)
-			sprintButton.Position = UDim2.new(1, -144, 1, -170)
-			actionButton.Position = UDim2.new(1, -144, 1, -226)
-			stats.Position = UDim2.new(0.5, 0, 1, -70)
+			sprintButton.Position = UDim2.new(1, -142, 1, -50)
+			actionButton.Position = UDim2.new(1, -142, 1, -106)
+			stats.Position = UDim2.new(0.5, 0, 1, -8)
 			stats.AnchorPoint = Vector2.new(0.5, 1)
-			toastFrame.Position = UDim2.new(0.5, 0, 1, -182)
-			toastFrame.Size = UDim2.new(1, -32, 0, 80)
-			cargoFrame.Size = UDim2.fromOffset(math.clamp(w - 24, 180, 380), 38)
-			cargoFrame.Position = UDim2.new(0.5, 0, 1, -182)
+			toastFrame.Position = UDim2.new(0.5, 0, 1, -112)
+			toastFrame.Size = UDim2.new(1, -32, 0, 38)
+			cargoFrame.Size = UDim2.fromOffset(math.clamp(w - 300, 220, 360), 34)
+			cargoFrame.Position = UDim2.new(0.5, 0, 1, -104)
+		else
+			local phoneLand = h < 420
+			sprintButton.Position = UDim2.new(1, -142, 1, phoneLand and -120 or -144)
+			actionButton.Position = UDim2.new(1, -142, 1, phoneLand and -176 or -200)
+			stats.Position = UDim2.new(0.5, 0, 1, phoneLand and -12 or -16)
+			stats.AnchorPoint = Vector2.new(0.5, 1)
+			toastFrame.Position = UDim2.new(0.5, 0, 1, -124)
+			toastFrame.Size = UDim2.new(1, -32, 0, 72)
+			cargoFrame.Size = UDim2.fromOffset(math.clamp(w - 24, 200, 390), 36)
+			cargoFrame.Position = UDim2.new(0.5, 0, 1, -128)
 		end
 		panelCard.Size = narrow and UDim2.fromScale(0.94, 0.9) or UDim2.fromScale(0.92, 0.88)
-		-- Run controls share the stats slot; the RUN banner stays clear of the
-		-- left rail by shrinking on narrow / short screens.
 		runButtons.Position = stats.Position
 		runButtons.AnchorPoint = stats.AnchorPoint
-		runBanner.Size = narrow and UDim2.fromOffset(170, 50) or (compact and UDim2.fromOffset(180, 48) or UDim2.fromOffset(230, 58))
-		runBanner.Position = narrow and UDim2.fromScale(0.5, 0.34) or (compact and UDim2.fromScale(0.5, 0.3) or UDim2.fromScale(0.5, 0.24))
+		runBanner.Size = narrow and UDim2.fromOffset(170, 50) or (compact and UDim2.fromOffset(180, 48) or UDim2.fromOffset(220, 54))
+		runBanner.Position = narrow and UDim2.fromScale(0.5, 0.32) or (compact and UDim2.fromScale(0.5, 0.28) or UDim2.fromScale(0.5, 0.22))
 	end
 	HUD.layout = layout
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
@@ -1991,6 +2020,8 @@ end
 
 function HUD.open(kind: string)
 	Sfx.play("ui_open")
+	moreOpen = false
+	if moreDrawer then moreDrawer.Visible = false end
 	state.panel = kind
 	overlay.Visible = true
 	panelTitle.Text = string.upper(kind)
@@ -2023,13 +2054,13 @@ function HUD.refreshAll()
 	trophyLabel.Text = tostring(p.trophies or 0)
 	local boostLeft = math.max(0, state.speedBoostEndsAtLocal - os.clock())
 	if boostLeft > 0 then
-		speedLabel.Text = "SPEED  Lv " .. (p.speedLevel or 0) .. "  ·  2x " .. Util.formatTime(boostLeft)
+		speedLabel.Text = "SPD " .. (p.speedLevel or 0) .. " · 2x"
 		speedLabel.TextColor3 = GOLD
 	else
-		speedLabel.Text = "SPEED  Lv " .. (p.speedLevel or 0)
+		speedLabel.Text = "SPD " .. (p.speedLevel or 0)
 		speedLabel.TextColor3 = TEXT
 	end
-	strengthLabel.Text = "STRENGTH  Lv " .. (p.strengthLevel or 0)
+	strengthLabel.Text = "STR " .. (p.strengthLevel or 0)
 	local need = Config.TRAIN_POINTS_PER_LEVEL
 	local sp = (p.speedPoints or 0) / need
 	local st = (p.strengthPoints or 0) / need
@@ -2148,22 +2179,24 @@ local function stealPopup(egg: any)
 	end)
 end
 
--- RUN!! state: banner pulse, red screen pulse, Drop/Trap controls.
-function HUD.setRun(count: number)
+-- RUN!! state: active chase banner pulse, subtle rim pulse, Drop/Trap controls.
+-- Crossing the Safe Zone stops chase tension while keeping the egg physically carried.
+function HUD.setRun(count: number, isSafe: boolean?)
 	local was = running
-	running = count > 0
-	runBanner.Visible = running
-	runButtons.Visible = running
-	stats.Visible = not running
-	if running and not was then
+	local activeChase = count > 0 and isSafe ~= true
+	running = activeChase
+	runBanner.Visible = activeChase
+	runButtons.Visible = count > 0
+	stats.Visible = count <= 0
+	if activeChase and not was then
 		if runPulse then runPulse:Cancel() end
 		runPulse = TweenService:Create(runBanner, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut, -1, true), { BackgroundTransparency = 0.35 })
 		runPulse:Play()
 		if runVignette then runVignette:Cancel() end
-		guardianVignette.BackgroundTransparency = 0.74
-		runVignette = TweenService:Create(guardianVignette, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut, -1, true), { BackgroundTransparency = 0.86 })
+		guardianVignette.BackgroundTransparency = 0.86
+		runVignette = TweenService:Create(guardianVignette, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut, -1, true), { BackgroundTransparency = 0.93 })
 		runVignette:Play()
-	elseif not running and was then
+	elseif not activeChase and was then
 		if runPulse then runPulse:Cancel(); runPulse = nil end
 		if runVignette then runVignette:Cancel(); runVignette = nil end
 		runBanner.BackgroundTransparency = 0.05
@@ -2177,10 +2210,11 @@ function HUD.setCargo(cargo: any)
 	local eggs = (cargo and cargo.eggs) or {}
 	local count = (cargo and cargo.count) or #eggs
 	if cargo and cargo.egg then count = 1 end
+	local isSafe = cargo ~= nil and cargo.safe == true
 	if cargo and cargo.traps ~= nil and trapLabel then
 		trapLabel.Text = "x" .. tostring(cargo.traps)
 	end
-	HUD.setRun(count)
+	HUD.setRun(count, isSafe)
 	if count > lastCarryCount and eggs[1] then
 		stealPopup(eggs[1])
 	end
@@ -2190,8 +2224,13 @@ function HUD.setCargo(cargo: any)
 		local sp = first and Species.get(first.speciesId) or nil
 		local mutPrefix = (first and first.mutation and (string.upper(first.mutation) .. " ")) or ""
 		cargoFrame.Visible = true
-		cargoLabel.Text = "CARRYING " .. count .. (count == 1 and " EGG" or " EGGS") .. (sp and ("  ·  " .. mutPrefix .. string.upper(sp.name)) or "") .. "  ·  RUN TO THE SAFE LINE"
-		cargoLabel.TextColor3 = GOLD
+		if isSafe then
+			cargoLabel.Text = "CARRYING " .. count .. (count == 1 and " EGG" or " EGGS") .. (sp and ("  ·  " .. mutPrefix .. string.upper(sp.name)) or "") .. "  ·  CARRY TO YOUR KINGDOM PEN"
+			cargoLabel.TextColor3 = GREEN
+		else
+			cargoLabel.Text = "CARRYING " .. count .. (count == 1 and " EGG" or " EGGS") .. (sp and ("  ·  " .. mutPrefix .. string.upper(sp.name)) or "") .. "  ·  RUN TO THE SAFE LINE"
+			cargoLabel.TextColor3 = GOLD
+		end
 	else
 		cargoFrame.Visible = false
 	end
@@ -2536,25 +2575,24 @@ function HUD.tick()
 	if state.speedBoostEndsAtLocal > 0 then
 		local boostLeft = math.max(0, state.speedBoostEndsAtLocal - os.clock())
 		if boostLeft > 0 then
-			speedLabel.Text = "SPEED  Lv " .. (state.profile.speedLevel or 0) .. "  ·  2x " .. Util.formatTime(boostLeft)
+			speedLabel.Text = "SPD " .. (state.profile.speedLevel or 0) .. " · 2x"
 			speedLabel.TextColor3 = GOLD
 		else
 			state.speedBoostEndsAtLocal = 0
-			speedLabel.Text = "SPEED  Lv " .. (state.profile.speedLevel or 0)
+			speedLabel.Text = "SPD " .. (state.profile.speedLevel or 0)
 			speedLabel.TextColor3 = TEXT
 		end
 	end
 	if starterPopup and starterPopup.Visible then
 		updateStarterPopup()
 	end
+	local bannerChanged = false
 	if state.serverLuck and state.serverLuck.active then
 		local luckLeft = math.max(0, (state.serverLuck.endsAt or 0) - os.clock())
 		if luckLeft <= 0 then
 			state.serverLuck.active = false
-			if luckBanner then luckBanner.Visible = false end
-			if HUD.layout then HUD.layout() end
+			bannerChanged = true
 		elseif luckBanner then
-			luckBanner.Visible = true
 			luckLabel.Text = string.format("%dx LUCK BOOST  ·  %s%s", state.serverLuck.multiplier or 2, Util.formatTime(luckLeft), #state.serverLuck.by > 0 and ("  (" .. state.serverLuck.by .. ")") or "")
 		end
 	end
@@ -2563,19 +2601,19 @@ function HUD.tick()
 			local evLeft = math.max(0, (state.serverEvent.endsAt or 0) - os.clock())
 			if evLeft <= 0 then
 				state.serverEvent.active = false
+				bannerChanged = true
 			else
-				eventBanner.Visible = true
 				local mult = Eggs.mutationMultiplier(state.serverEvent.primaryMutation)
 				eventLabel.Text = string.format("%s  ·  %s %dx  ·  %s", string.upper(state.serverEvent.eventName), string.upper(state.serverEvent.primaryMutation), mult, Util.formatTime(evLeft))
 			end
 		elseif (state.serverEvent.nextEventAt or 0) > 0 then
 			local waitLeft = math.max(0, state.serverEvent.nextEventAt - os.clock())
-			eventBanner.Visible = true
 			eventStroke.Color = TEAL
 			eventLabel.TextColor3 = TEXT
 			eventLabel.Text = string.format("NEXT EVENT: %s  ·  %s", string.upper(state.serverEvent.nextEventName), Util.formatTime(waitLeft))
 		end
 	end
+	if bannerChanged and HUD.layout then HUD.layout() end
 	if running then
 		local stun = state.guard and state.guard.stun or 0
 		if stun > 0 then

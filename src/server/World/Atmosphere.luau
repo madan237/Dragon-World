@@ -1,13 +1,161 @@
 --!strict
--- Global + per-region lighting. Uses Atmosphere, Bloom, SunRays and ColorCorrection
--- so every biome has its own air, not just its own palette. Runs on the server
--- once; Lighting replicates to every client.
+-- Global + per-region lighting with psychology-driven color grading presets.
+-- Uses Atmosphere, Bloom, SunRays, ColorCorrection and DepthOfField so every
+-- zone and gameplay state has distinct visual mood, tweened smoothly while
+-- staying compatible with Sprint 2 `applyEvent` overrides.
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local Regions = require(ReplicatedStorage.Shared.Regions)
 
 local AtmosphereService = {}
+
+type PresetSpec = {
+	clock: number?,
+	brightness: number?,
+	ambient: string?,
+	outdoor: string?,
+	fogColor: string?,
+	fogStart: number?,
+	fogEnd: number?,
+	atmDensity: number?,
+	atmOffset: number?,
+	atmHaze: number?,
+	atmGlare: number?,
+	atmColor: string?,
+	atmDecay: string?,
+	bloomIntensity: number?,
+	bloomSize: number?,
+	bloomThreshold: number?,
+	raysIntensity: number?,
+	raysSpread: number?,
+	saturation: number?,
+	contrast: number?,
+	ccBrightness: number?,
+	tint: string?,
+	dofFar: number?,
+	dofNear: number?,
+	dofFocus: number?,
+	dofRadius: number?,
+}
+
+-- Psychology-driven grading presets tuned for zone/state transitions.
+AtmosphereService.PRESETS = {
+	-- Warm golden hour, mild saturation (+0.12), gentle contrast (+0.04) for
+	-- relaxation and shop/hub retention.
+	HubSafe = {
+		clock = 16.4,
+		brightness = 2.05,
+		ambient = "#B4A796",
+		outdoor = "#DFCEA8",
+		fogColor = "#FFEBD0",
+		fogStart = 1600,
+		fogEnd = 7000,
+		atmDensity = 0.14,
+		atmOffset = 0.12,
+		atmHaze = 0.48,
+		atmGlare = 0.34,
+		atmColor = "#FFE4C2",
+		atmDecay = "#D8B68E",
+		bloomIntensity = 0.55,
+		bloomSize = 22,
+		bloomThreshold = 1.38,
+		raysIntensity = 0.1,
+		raysSpread = 0.9,
+		saturation = 0.12,
+		contrast = 0.04,
+		ccBrightness = 0.02,
+		tint = "#FFF4E2",
+		dofFar = 0,
+		dofNear = 0,
+		dofFocus = 300,
+		dofRadius = 200,
+	},
+	-- Cooler shadow shift, higher contrast (+0.12), tighter Atmosphere density
+	-- for heightened alertness in the wilderness.
+	WildTension = {
+		clock = 15.1,
+		brightness = 1.75,
+		ambient = "#6A7C9E",
+		outdoor = "#8BA0C2",
+		fogColor = "#9BB4D6",
+		fogStart = 950,
+		fogEnd = 4200,
+		atmDensity = 0.32,
+		atmOffset = 0.18,
+		atmHaze = 1.45,
+		atmGlare = 0.18,
+		atmColor = "#A5BEDD",
+		atmDecay = "#5D7496",
+		bloomIntensity = 0.46,
+		bloomSize = 20,
+		bloomThreshold = 1.45,
+		raysIntensity = 0.05,
+		raysSpread = 0.8,
+		saturation = 0.04,
+		contrast = 0.12,
+		ccBrightness = -0.02,
+		tint = "#DCE8FF",
+		dofFar = 0.04,
+		dofNear = 0,
+		dofFocus = 260,
+		dofRadius = 170,
+	},
+	-- Bright, readable high-energy escape grading: keeps terrain clear and
+	-- legible while adding crisp contrast and rim bloom (no heavy dimming).
+	ChaseAdrenaline = {
+		clock = 16.0,
+		brightness = 2.05,
+		ambient = "#B6A69E",
+		outdoor = "#DECBB8",
+		fogColor = "#FFE2D2",
+		fogStart = 1400,
+		fogEnd = 5600,
+		atmDensity = 0.18,
+		atmOffset = 0.14,
+		atmHaze = 0.75,
+		atmGlare = 0.38,
+		atmColor = "#FFDCC8",
+		atmDecay = "#D4A48A",
+		bloomIntensity = 0.72,
+		bloomSize = 26,
+		bloomThreshold = 1.22,
+		raysIntensity = 0.12,
+		raysSpread = 0.9,
+		saturation = 0.14,
+		contrast = 0.08,
+		ccBrightness = 0.02,
+		tint = "#FFF0E6",
+		dofFar = 0,
+		dofNear = 0,
+		dofFocus = 260,
+		dofRadius = 180,
+	},
+	-- Brief golden Bloom + DepthOfField focus burst for egg hatch payoff.
+	HatchDopamine = {
+		bloomIntensity = 1.25,
+		bloomSize = 36,
+		bloomThreshold = 0.95,
+		raysIntensity = 0.22,
+		raysSpread = 1.0,
+		saturation = 0.22,
+		contrast = 0.1,
+		ccBrightness = 0.06,
+		tint = "#FFF0C2",
+		dofFar = 0.35,
+		dofNear = 0.08,
+		dofFocus = 28,
+		dofRadius = 24,
+	},
+} :: { [string]: PresetSpec }
+
+local initialized = false
+local eventOverrideActive = false
+local activeEventSpec: any = nil
+local activePresetName = "HubSafe"
+local activeTweens: { Tween } = {}
+local pulseToken = 0
 
 local function hex(s: string): Color3
 	return Color3.fromHex(s)
@@ -25,23 +173,28 @@ local function ensure(className: string, name: string): Instance
 	return inst
 end
 
-function AtmosphereService.init()
-	Lighting.GlobalShadows = true
-	Lighting.ShadowSoftness = 0.25
-	Lighting.EnvironmentDiffuseScale = 0.55
-	Lighting.EnvironmentSpecularScale = 0.6
-	Lighting.ExposureCompensation = -0.12
-	Lighting.Brightness = 2.0
-	Lighting.Ambient = hex("#A0AECE")
-	Lighting.OutdoorAmbient = hex("#C8D6EC")
-	Lighting.ClockTime = 14.2
-	Lighting.GeographicLatitude = 12
-	Lighting.FogStart = 1600
-	Lighting.FogEnd = 7000
-	Lighting.FogColor = hex("#D8ECFF")
+local function cancelTweens()
+	for _, tw in activeTweens do
+		tw:Cancel()
+	end
+	table.clear(activeTweens)
+end
 
-	-- Skybox: the classic six-face sky gives the horizon real clouds and a
-	-- gradient instead of a flat cyan void, and makes the sun rays read.
+local function applyProps(target: Instance, props: { [string]: any }, duration: number)
+	if next(props) == nil then return end
+	if duration <= 0 then
+		for k, v in props do
+			(target :: any)[k] = v
+		end
+		return
+	end
+	local info = TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local tw = TweenService:Create(target, info, props)
+	table.insert(activeTweens, tw)
+	tw:Play()
+end
+
+local function ensureEffects()
 	local sky = ensure("Sky", "DK_Sky") :: Sky
 	sky.SkyboxBk = "rbxasset://textures/sky/sky512_bk.tex"
 	sky.SkyboxDn = "rbxasset://textures/sky/sky512_dn.tex"
@@ -54,91 +207,215 @@ function AtmosphereService.init()
 	sky.StarCount = 0
 	sky.CelestialBodiesShown = true
 
-	-- Clear candy-blue sky: thin atmosphere, almost no haze so colours stay
-	-- saturated at distance the way the reference build does.
-	local atm = ensure("Atmosphere", "DK_Atmosphere") :: Atmosphere
-	atm.Density = 0.16
-	atm.Offset = 0.12
-	atm.Color = hex("#C9E4FF")
-	atm.Decay = hex("#9FC6F2")
-	atm.Glare = 0.3
-	atm.Haze = 0.55
-
-	-- Balanced bloom: high enough threshold that white dragon bodies stay
-	-- crisp, low enough that gold trim, runes and star flares glow cleanly.
-	local bloom = ensure("BloomEffect", "DK_Bloom") :: BloomEffect
-	bloom.Intensity = 0.55
-	bloom.Size = 22
-	bloom.Threshold = 1.4
-
-	local rays = ensure("SunRaysEffect", "DK_SunRays") :: SunRaysEffect
-	rays.Intensity = 0.08
-	rays.Spread = 0.9
-
-	local cc = ensure("ColorCorrectionEffect", "DK_Grade") :: ColorCorrectionEffect
-	cc.Brightness = 0
-	cc.Contrast = 0.18
-	cc.Saturation = 0.18
-	cc.TintColor = hex("#FFF9F0")
-
-	local blur = ensure("DepthOfFieldEffect", "DK_Depth") :: DepthOfFieldEffect
-	blur.FarIntensity = 0
-	blur.FocusDistance = 300
-	blur.InFocusRadius = 200
-	blur.NearIntensity = 0
+	ensure("Atmosphere", "DK_Atmosphere")
+	ensure("BloomEffect", "DK_Bloom")
+	ensure("SunRaysEffect", "DK_SunRays")
+	ensure("ColorCorrectionEffect", "DK_Grade")
+	ensure("DepthOfFieldEffect", "DK_Depth")
 end
 
-function AtmosphereService.applyHub()
-	AtmosphereService.init()
-	Lighting.ClockTime = 14.2
-	Lighting.Brightness = 2.0
-	Lighting.Ambient = hex("#A0AECE")
-	Lighting.OutdoorAmbient = hex("#C8D6EC")
-	Lighting.FogColor = hex("#D8ECFF")
-	Lighting.FogStart = 1600
-	Lighting.FogEnd = 7000
-	local atm = Lighting:FindFirstChild("DK_Atmosphere") :: Atmosphere
-	if atm then
-		atm.Color = hex("#C9E4FF")
-		atm.Decay = hex("#9FC6F2")
-		atm.Haze = 0.45
-		atm.Density = 0.14
+local function applySpec(spec: PresetSpec, duration: number, preserveWorldLighting: boolean)
+	ensureEffects()
+	local lightingProps: { [string]: any } = {}
+	if not preserveWorldLighting then
+		if spec.clock ~= nil then lightingProps.ClockTime = spec.clock end
+		if spec.brightness ~= nil then lightingProps.Brightness = spec.brightness end
+		if spec.ambient ~= nil then lightingProps.Ambient = hex(spec.ambient) end
+		if spec.outdoor ~= nil then lightingProps.OutdoorAmbient = hex(spec.outdoor) end
+		if spec.fogColor ~= nil then lightingProps.FogColor = hex(spec.fogColor) end
+		if spec.fogStart ~= nil then lightingProps.FogStart = spec.fogStart end
+		if spec.fogEnd ~= nil then lightingProps.FogEnd = spec.fogEnd end
+	end
+	applyProps(Lighting, lightingProps, duration)
+
+	local atm = Lighting:FindFirstChild("DK_Atmosphere") :: Atmosphere?
+	if atm and not preserveWorldLighting then
+		local atmProps: { [string]: any } = {}
+		if spec.atmDensity ~= nil then atmProps.Density = spec.atmDensity end
+		if spec.atmOffset ~= nil then atmProps.Offset = spec.atmOffset end
+		if spec.atmHaze ~= nil then atmProps.Haze = spec.atmHaze end
+		if spec.atmGlare ~= nil then atmProps.Glare = spec.atmGlare end
+		if spec.atmColor ~= nil then atmProps.Color = hex(spec.atmColor) end
+		if spec.atmDecay ~= nil then atmProps.Decay = hex(spec.atmDecay) end
+		applyProps(atm, atmProps, duration)
+	end
+
+	local bloom = Lighting:FindFirstChild("DK_Bloom") :: BloomEffect?
+	if bloom then
+		local bloomProps: { [string]: any } = {}
+		if spec.bloomIntensity ~= nil then bloomProps.Intensity = spec.bloomIntensity end
+		if spec.bloomSize ~= nil then bloomProps.Size = spec.bloomSize end
+		if spec.bloomThreshold ~= nil then bloomProps.Threshold = spec.bloomThreshold end
+		applyProps(bloom, bloomProps, duration)
+	end
+
+	local rays = Lighting:FindFirstChild("DK_SunRays") :: SunRaysEffect?
+	if rays then
+		local rayProps: { [string]: any } = {}
+		if spec.raysIntensity ~= nil then rayProps.Intensity = spec.raysIntensity end
+		if spec.raysSpread ~= nil then rayProps.Spread = spec.raysSpread end
+		applyProps(rays, rayProps, duration)
+	end
+
+	local cc = Lighting:FindFirstChild("DK_Grade") :: ColorCorrectionEffect?
+	if cc then
+		local ccProps: { [string]: any } = {}
+		if spec.saturation ~= nil then ccProps.Saturation = spec.saturation end
+		if spec.contrast ~= nil then ccProps.Contrast = spec.contrast end
+		if spec.ccBrightness ~= nil then ccProps.Brightness = spec.ccBrightness end
+		if spec.tint ~= nil then ccProps.TintColor = hex(spec.tint) end
+		applyProps(cc, ccProps, duration)
+	end
+
+	local dof = Lighting:FindFirstChild("DK_Depth") :: DepthOfFieldEffect?
+	if dof then
+		local dofProps: { [string]: any } = {}
+		if spec.dofFar ~= nil then dofProps.FarIntensity = spec.dofFar end
+		if spec.dofNear ~= nil then dofProps.NearIntensity = spec.dofNear end
+		if spec.dofFocus ~= nil then dofProps.FocusDistance = spec.dofFocus end
+		if spec.dofRadius ~= nil then dofProps.InFocusRadius = spec.dofRadius end
+		applyProps(dof, dofProps, duration)
 	end
 end
 
-function AtmosphereService.applyRegion(regionId: number)
-	AtmosphereService.init()
+function AtmosphereService.init()
+	Lighting.GlobalShadows = true
+	Lighting.ShadowSoftness = 0.25
+	Lighting.EnvironmentDiffuseScale = 0.55
+	Lighting.EnvironmentSpecularScale = 0.6
+	Lighting.ExposureCompensation = -0.12
+	Lighting.GeographicLatitude = 12
+	ensureEffects()
+	if not initialized then
+		initialized = true
+		applySpec(AtmosphereService.PRESETS.HubSafe, 0, false)
+	end
+end
+
+-- Smoothly transition to a psychology-driven grading preset. Respects active
+-- Sprint 2 event lighting overrides unless `forceOverride` is true.
+function AtmosphereService.applyPreset(presetName: string, duration: number?, forceOverride: boolean?): boolean
+	local spec = AtmosphereService.PRESETS[presetName]
+	if not spec then return false end
+	if not initialized then AtmosphereService.init() end
+	if eventOverrideActive and not forceOverride then
+		activePresetName = presetName
+		return false
+	end
+	cancelTweens()
+	activePresetName = presetName
+	local tweenTime = if duration ~= nil then math.max(0, duration) else 0.85
+	applySpec(spec, tweenTime, false)
+	return true
+end
+
+-- Bright species-matched escape tint: keeps terrain bright while subtly
+-- tinting bloom/atmosphere/grade toward the stolen egg's species palette.
+function AtmosphereService.applyEscapeTint(speciesColor: Color3, duration: number?): boolean
+	if not initialized then AtmosphereService.init() end
+	if eventOverrideActive then return false end
+	local tweenTime = if duration ~= nil then math.max(0, duration) else 0.55
+	local brightTint = Color3.new(1, 1, 1):Lerp(speciesColor, 0.24)
+	local atmTint = Color3.new(1, 1, 1):Lerp(speciesColor, 0.35)
+	local cc = Lighting:FindFirstChild("DK_Grade") :: ColorCorrectionEffect?
+	if cc then
+		applyProps(cc, { TintColor = brightTint, Saturation = 0.16, Contrast = 0.08, Brightness = 0.03 }, tweenTime)
+	end
+	local atm = Lighting:FindFirstChild("DK_Atmosphere") :: Atmosphere?
+	if atm then
+		applyProps(atm, { Color = atmTint, Decay = speciesColor:Lerp(Color3.new(1, 1, 1), 0.45), Density = 0.18 }, tweenTime)
+	end
+	return true
+end
+
+-- Triggers the brief golden Bloom + DepthOfField HatchDopamine burst, then
+-- smoothly restores the previous preset or active Sprint 2 event lighting.
+function AtmosphereService.pulseHatchDopamine(holdSeconds: number?, inSeconds: number?, outSeconds: number?)
+	if not initialized then AtmosphereService.init() end
+	pulseToken += 1
+	local myToken = pulseToken
+	local fadeIn = if inSeconds ~= nil then math.max(0.05, inSeconds) else 0.25
+	local hold = if holdSeconds ~= nil then math.max(0.1, holdSeconds) else 0.9
+	local fadeOut = if outSeconds ~= nil then math.max(0.1, outSeconds) else 0.75
+
+	cancelTweens()
+	-- Only touch grading/bloom/DoF so active Sprint 2 event sky/clock stay intact.
+	applySpec(AtmosphereService.PRESETS.HatchDopamine, fadeIn, true)
+
+	task.delay(fadeIn + hold, function()
+		if pulseToken ~= myToken then return end
+		cancelTweens()
+		if eventOverrideActive and activeEventSpec then
+			AtmosphereService.applyEvent(activeEventSpec)
+		else
+			local restoreSpec = AtmosphereService.PRESETS[activePresetName] or AtmosphereService.PRESETS.HubSafe
+			applySpec(restoreSpec, fadeOut, false)
+		end
+	end)
+end
+
+function AtmosphereService.applyHub(duration: number?)
+	if not initialized then AtmosphereService.init() end
+	eventOverrideActive = false
+	activeEventSpec = nil
+	activePresetName = "HubSafe"
+	cancelTweens()
+	local tweenTime = if duration ~= nil then math.max(0, duration) else 0
+	applySpec(AtmosphereService.PRESETS.HubSafe, tweenTime, false)
+end
+
+function AtmosphereService.applyRegion(regionId: number, duration: number?)
+	if not initialized then AtmosphereService.init() end
+	if eventOverrideActive then return end
 	local region = Regions.get(regionId)
 	local l = region.lighting
-	Lighting.ClockTime = l.clock
-	Lighting.Brightness = l.brightness
-	Lighting.Ambient = hex(l.ambient)
-	Lighting.OutdoorAmbient = hex(l.outdoor)
-	Lighting.FogColor = hex(l.fogColor)
-	Lighting.FogStart = l.fogStart
-	Lighting.FogEnd = l.fogEnd
-	local atm = Lighting:FindFirstChild("DK_Atmosphere") :: Atmosphere
-	if atm then
-		atm.Haze = l.haze
-		atm.Density = l.density
-		atm.Color = hex(l.fogColor)
-		atm.Decay = hex(l.tint):Lerp(hex(l.fogColor), 0.4)
-	end
-	local bloom = Lighting:FindFirstChild("DK_Bloom") :: BloomEffect
-	if bloom then
-		bloom.Intensity = l.bloom
-	end
-	local cc = Lighting:FindFirstChild("DK_Grade") :: ColorCorrectionEffect
-	if cc then
-		cc.TintColor = hex(l.tint)
-		cc.Saturation = 0.3
-		cc.Contrast = 0.09
+	local wild = AtmosphereService.PRESETS.WildTension
+	cancelTweens()
+	activePresetName = "WildTension"
+	local tweenTime = if duration ~= nil then math.max(0, duration) else 0.75
+
+	-- Blend region biome lighting with WildTension's cooler shadow contrast
+	-- and tighter Atmosphere density.
+	local blended: PresetSpec = {
+		clock = l.clock,
+		brightness = l.brightness,
+		ambient = l.ambient,
+		outdoor = l.outdoor,
+		fogColor = l.fogColor,
+		fogStart = l.fogStart,
+		fogEnd = l.fogEnd,
+		atmDensity = math.max(l.density or 0.24, wild.atmDensity or 0.32),
+		atmHaze = l.haze,
+		atmColor = l.fogColor,
+		atmDecay = l.fogColor,
+		bloomIntensity = l.bloom,
+		bloomSize = wild.bloomSize,
+		bloomThreshold = wild.bloomThreshold,
+		saturation = wild.saturation,
+		contrast = wild.contrast,
+		ccBrightness = wild.ccBrightness,
+		tint = l.tint,
+		dofFar = wild.dofFar,
+		dofNear = wild.dofNear,
+		dofFocus = wild.dofFocus,
+		dofRadius = wild.dofRadius,
+	}
+	applySpec(blended, tweenTime, false)
+	local atm = Lighting:FindFirstChild("DK_Atmosphere") :: Atmosphere?
+	if atm and l.tint and l.fogColor then
+		applyProps(atm, { Decay = hex(l.tint):Lerp(hex(l.fogColor), 0.4) }, tweenTime)
 	end
 end
 
+-- Sprint 2 global mutation event lighting override. Applies immediately so
+-- server-authoritative event transitions and acceptance checks stay exact.
 function AtmosphereService.applyEvent(lightingSpec: any)
 	if type(lightingSpec) ~= "table" then return end
-	AtmosphereService.init()
+	if not initialized then AtmosphereService.init() end
+	cancelTweens()
+	eventOverrideActive = true
+	activeEventSpec = lightingSpec
+
 	Lighting.ClockTime = lightingSpec.clock or Lighting.ClockTime
 	Lighting.Brightness = lightingSpec.brightness or Lighting.Brightness
 	if lightingSpec.ambient then Lighting.Ambient = hex(lightingSpec.ambient) end
@@ -146,7 +423,7 @@ function AtmosphereService.applyEvent(lightingSpec: any)
 	if lightingSpec.fogColor then Lighting.FogColor = hex(lightingSpec.fogColor) end
 	if lightingSpec.fogStart then Lighting.FogStart = lightingSpec.fogStart end
 	if lightingSpec.fogEnd then Lighting.FogEnd = lightingSpec.fogEnd end
-	local atm = Lighting:FindFirstChild("DK_Atmosphere") :: Atmosphere
+	local atm = Lighting:FindFirstChild("DK_Atmosphere") :: Atmosphere?
 	if atm then
 		if lightingSpec.haze then atm.Haze = lightingSpec.haze end
 		if lightingSpec.density then atm.Density = lightingSpec.density end
@@ -157,16 +434,35 @@ function AtmosphereService.applyEvent(lightingSpec: any)
 			end
 		end
 	end
-	local bloom = Lighting:FindFirstChild("DK_Bloom") :: BloomEffect
+	local bloom = Lighting:FindFirstChild("DK_Bloom") :: BloomEffect?
 	if bloom and lightingSpec.bloom then
 		bloom.Intensity = lightingSpec.bloom
 	end
-	local cc = Lighting:FindFirstChild("DK_Grade") :: ColorCorrectionEffect
+	local cc = Lighting:FindFirstChild("DK_Grade") :: ColorCorrectionEffect?
 	if cc then
 		if lightingSpec.tint then cc.TintColor = hex(lightingSpec.tint) end
 		cc.Saturation = 0.32
 		cc.Contrast = 0.14
 	end
+	local dof = Lighting:FindFirstChild("DK_Depth") :: DepthOfFieldEffect?
+	if dof then
+		dof.FarIntensity = 0
+		dof.NearIntensity = 0
+	end
+end
+
+function AtmosphereService.clearEvent(duration: number?)
+	eventOverrideActive = false
+	activeEventSpec = nil
+	local targetPreset = AtmosphereService.PRESETS[activePresetName] and activePresetName or "HubSafe"
+	AtmosphereService.applyPreset(targetPreset, duration or 0.75, true)
+end
+
+function AtmosphereService.getState(): { activePreset: string, eventOverrideActive: boolean }
+	return {
+		activePreset = activePresetName,
+		eventOverrideActive = eventOverrideActive,
+	}
 end
 
 return AtmosphereService

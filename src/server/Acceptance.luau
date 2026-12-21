@@ -15,6 +15,7 @@ local Divine = require(script.Parent.Game.Divine)
 local Arena = require(script.Parent.Game.Arena)
 local Products = require(script.Parent.Game.Products)
 local Session = require(script.Parent.Game.Session)
+local AtmosphereService = require(script.Parent.World.Atmosphere)
 local Events = require(script.Parent.Game.Events)
 local Retention = require(script.Parent.Game.Retention)
 local Runtime = require(script.Parent.Game.Runtime)
@@ -39,6 +40,11 @@ function Acceptance.run()
 	profile.coins = 60000
 	task.wait(4)
 
+	-- Auto-claimed Kingdom on join
+	local autoClaimedPlot = profile.kingdom and Kingdoms.plots[profile.kingdom.plotId]
+	log("auto-claim-on-join", autoClaimedPlot ~= nil and autoClaimedPlot.ownerUserId == player.UserId,
+		"plot=" .. tostring(profile.kingdom and profile.kingdom.plotId) .. " name=" .. tostring(profile.kingdom and profile.kingdom.name))
+
 	local nest = nil
 	for _ = 1, 40 do
 		nest = World.nests["n1_1"]
@@ -50,6 +56,13 @@ function Acceptance.run()
 		return
 	end
 	log("nest-exists", true, nest.id .. " family=" .. nest.familyId)
+
+	-- Egg scale & sleeping guardian idle state
+	local shell = nest.egg and nest.egg.model and nest.egg.model:FindFirstChild("Shell") :: BasePart?
+	local maxDim = shell and math.max(shell.Size.X, shell.Size.Y, shell.Size.Z) or 99
+	log("egg-scale", shell ~= nil and maxDim <= 4.5, string.format("maxDim=%.2f", maxDim))
+	local guardState = nest.guardian and nest.guardian.model and nest.guardian.model:GetAttribute("GuardianState")
+	log("guardian-sleep-idle", guardState == "sleep" or guardState == "patrol", "state=" .. tostring(guardState))
 
 	-- Steal
 	root.CFrame = CFrame.new(nest.position + Vector3.new(0, 5, 10))
@@ -116,21 +129,33 @@ function Acceptance.run()
 		local countAfter = World.trapCount[player.UserId] or Config.BEAR_TRAP_COUNT
 		log("bear-trap", placedTrap and trapped and countAfter == countBefore - 1, "placed=" .. tostring(placedTrap) .. " trapped=" .. tostring(trapped) .. " traps=" .. tostring(countAfter))
 
-		-- Crossing the safe line banks the whole pile and the guardian gives up.
+		-- Crossing the safe line stops guardian pursuit WITHOUT auto-banking;
+		-- the player keeps physically carrying the eggs to their Kingdom pen.
 		local eggsBeforePlace = #profile.eggs
 		root.CFrame = CFrame.new(0, 22, 30)
-		task.wait(1.2)
-		local banked = World.carried[player.UserId] == nil and #profile.eggs == eggsBeforePlace + 2
-		log("safe-line-banks", banked, "carried=" .. tostring(World.carried[player.UserId] ~= nil) .. " eggs=" .. #profile.eggs .. " guardian=" .. nest.guardian.state)
+		task.wait(1.0)
+		local stillCarrying = World.carried[player.UserId] ~= nil and #(World.carried[player.UserId] :: any) == 2
+		local safeCleared = stillCarrying and World.carried[player.UserId][1].safeCleared == true
+		log("safe-line-keeps-carry", stillCarrying and safeCleared, "carried=" .. tostring(stillCarrying) .. " safeCleared=" .. tostring(safeCleared) .. " guardian=" .. nest.guardian.state)
+
+		-- Stepping into own Kingdom pen auto-deposits all carried eggs.
+		local myPlotId = (profile.kingdom and profile.kingdom.plotId) or 1
+		local penPos = Kingdoms.penPosition(myPlotId)
+		if penPos then
+			root.CFrame = CFrame.new(penPos + Vector3.new(0, 3, 0))
+			task.wait(1.0)
+		end
+		local deposited = World.carried[player.UserId] == nil and #profile.eggs == eggsBeforePlace + 2
+		log("pen-auto-deposit", deposited, "carried=" .. tostring(World.carried[player.UserId] ~= nil) .. " eggs=" .. #profile.eggs)
 	else
 		log("pickup-dropped", false, "no grounded egg")
 	end
 
-	-- Kingdom claim: the starter compound is free, so a brand-new player with
-	-- 250 gold can claim immediately.
+	-- Kingdom ownership (auto-claimed on join, or free claim if none).
 	local coinsBeforeClaim = profile.coins
-	local claimed = Kingdoms.claim(player, 1)
-	local plot = Kingdoms.plots[1]
+	local plotId = (profile.kingdom and profile.kingdom.plotId) or 1
+	local claimed = (profile.kingdom ~= nil) or Kingdoms.claim(player, plotId)
+	local plot = Kingdoms.plots[plotId]
 	log("kingdom-claim", claimed and plot.ownerUserId == player.UserId and profile.coins == coinsBeforeClaim,
 		"tier=" .. tostring(plot.tier) .. " spent=" .. tostring(coinsBeforeClaim - profile.coins) .. " name=" .. tostring(plot.name))
 
@@ -488,6 +513,24 @@ function Acceptance.run()
 			and math.abs(restoredClock - hubClock) < 0.5
 		log("event-atmosphere-shift", atmoOk,
 			string.format("hub=%.1f blood=%.1f restored=%.1f", hubClock, bloodClock, restoredClock))
+
+		-- 3b. Psychology-driven atmosphere presets & Sprint 2 event override guard
+		local hubApplied = AtmosphereService.applyPreset("HubSafe", 0)
+		local wildApplied = AtmosphereService.applyPreset("WildTension", 0)
+		local wildCC = Lighting:FindFirstChild("DK_Grade") :: ColorCorrectionEffect?
+		local wildContrastOk = wildCC ~= nil and math.abs(wildCC.Contrast - 0.12) < 0.02
+		local chaseApplied = AtmosphereService.applyPreset("ChaseAdrenaline", 0)
+		local chaseSatOk = wildCC ~= nil and wildCC.Contrast >= 0.10 and Lighting.Brightness >= 1.9
+		local tintApplied = AtmosphereService.applyEscapeTint(Color3.fromRGB(255, 160, 60), 0)
+		AtmosphereService.pulseHatchDopamine(0.05, 0.05, 0.05)
+		chaseApplied = chaseApplied and tintApplied
+		-- Verify Sprint 2 event override is not clobbered by normal zone preset calls
+		Events.trigger(2, os.time())
+		local blockedDuringEvent = not AtmosphereService.applyPreset("HubSafe", 0)
+		Events.endEvent(os.time() + 1)
+		AtmosphereService.applyHub(0)
+		log("atmosphere-presets", hubApplied and wildApplied and wildContrastOk and chaseApplied and chaseSatOk and blockedDuringEvent,
+			string.format("hub=%s wild=%s chase=%s eventGuard=%s", tostring(hubApplied), tostring(wildContrastOk), tostring(chaseSatOk), tostring(blockedDuringEvent)))
 
 		-- 4. Boosted mutation roll & distinct egg VFX/highlight during active event
 		local activeNow = os.time()

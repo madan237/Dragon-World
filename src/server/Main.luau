@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local Regions = require(Shared.Regions)
+local Eggs = require(Shared.Eggs)
 local Net = require(Shared.Net)
 
 local Profiles = require(script.Parent.Data.Profiles)
@@ -22,6 +23,7 @@ local Arena = require(script.Parent.Game.Arena)
 local Divine = require(script.Parent.Game.Divine)
 local Events = require(script.Parent.Game.Events)
 local Session = require(script.Parent.Game.Session)
+local Audit = require(script.Parent.Audit)
 
 local Main = {}
 
@@ -49,6 +51,23 @@ function Main.start()
 		end)
 	end
 
+	-- Live 1-line scene self-audit: workspace:SetAttribute("DKAudit", true)
+	local function triggerAudit()
+		if workspace:GetAttribute("DKAudit") == true then
+			task.spawn(function()
+				local ok, err = pcall(Audit.run)
+				if not ok then warn("[AUDIT] server error: " .. tostring(err)) end
+				task.delay(0.6, function()
+					if workspace:GetAttribute("DKAudit") == true then
+						workspace:SetAttribute("DKAudit", false)
+					end
+				end)
+			end)
+		end
+	end
+	workspace:GetAttributeChangedSignal("DKAudit"):Connect(triggerAudit)
+	if workspace:GetAttribute("DKAudit") == true then triggerAudit() end
+
 	-- Treadmill, belt animation and training gains.
 	RunService.Heartbeat:Connect(function(dt)
 		Kingdoms.trainTick(dt)
@@ -73,16 +92,29 @@ function Main.start()
 			if not ok then warn("[Tick] " .. tostring(err)) end
 		end
 	end)
+	local lastAtmosphereKey = "hub"
 	task.spawn(function()
 		while true do
 			task.wait(1)
 			local ok, err = pcall(function()
 				Divine.tick()
 				Events.tick()
-				-- Lazy region streaming + atmosphere every second.
+				-- Lazy region streaming + psychology-driven atmosphere every second.
 				local atmosphereRegion = nil
 				local inWilderness = false
+				local inChase = false
+				local chaseSpeciesId: string? = nil
 				for _, player in Players:GetPlayers() do
+					local stack = World.carried[player.UserId]
+					if stack and #stack > 0 then
+						for _, egg in stack do
+							if not egg.safeCleared then
+								inChase = true
+								chaseSpeciesId = egg.speciesId
+								break
+							end
+						end
+					end
 					local char = player.Character
 					local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 					if root then
@@ -96,13 +128,41 @@ function Main.start()
 						end
 					end
 				end
+				if not inChase then
+					for _, nest in World.nests do
+						if nest.guardian and nest.guardian.state == "pursue" then
+							inChase = true
+							break
+						end
+					end
+				end
 				local eventLighting = Events.currentLighting()
 				if eventLighting then
-					AtmosphereService.applyEvent(eventLighting)
+					if lastAtmosphereKey ~= "event" then
+						lastAtmosphereKey = "event"
+						AtmosphereService.applyEvent(eventLighting)
+					end
+				elseif inChase then
+					local chaseKey = "chase_" .. (chaseSpeciesId or "default")
+					if lastAtmosphereKey ~= chaseKey then
+						lastAtmosphereKey = chaseKey
+						if chaseSpeciesId then
+							AtmosphereService.applyEscapeTint(Eggs.design(chaseSpeciesId).accentColor, 0.55)
+						else
+							AtmosphereService.applyPreset("ChaseAdrenaline", 0.65)
+						end
+					end
 				elseif inWilderness and atmosphereRegion then
-					AtmosphereService.applyRegion(atmosphereRegion)
+					local regionKey = "region_" .. tostring(atmosphereRegion)
+					if lastAtmosphereKey ~= regionKey then
+						lastAtmosphereKey = regionKey
+						AtmosphereService.applyRegion(atmosphereRegion, 0.75)
+					end
 				else
-					AtmosphereService.applyHub()
+					if lastAtmosphereKey ~= "hub" then
+						lastAtmosphereKey = "hub"
+						AtmosphereService.applyHub(0.85)
+					end
 				end
 			end)
 			if not ok then warn("[WorldTick] " .. tostring(err)) end

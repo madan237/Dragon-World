@@ -12,15 +12,18 @@ local Render = require(script.Render)
 local HUD = require(script.HUD)
 local Effects = require(script.Effects)
 local Sfx = require(script.Sfx)
+local AudioSpatial = require(script.AudioSpatial)
 local HatchVFX = require(script.HatchVFX)
 local StealFeel = require(script.StealFeel)
 local EggFX = require(script.EggFX)
 local TreadmillVFX = require(script.TreadmillVFX)
 local OnboardingGuide = require(script.OnboardingGuide)
+local AuditClient = require(script.AuditClient)
 
 HUD.build()
 Render.start()
 Sfx.preload()
+AudioSpatial.init()
 EggFX.start()
 TreadmillVFX.start()
 OnboardingGuide.start()
@@ -38,6 +41,18 @@ event.OnClientEvent:Connect(function(kind, payload)
 		warn("[Client] event " .. tostring(kind) .. " failed: " .. tostring(err))
 	end
 end)
+
+-- Live 1-line client HUD & audio self-audit: workspace:SetAttribute("DKAudit", true)
+local function triggerClientAudit()
+	if workspace:GetAttribute("DKAudit") == true then
+		task.spawn(function()
+			local ok, err = pcall(AuditClient.run)
+			if not ok then warn("[AUDIT] client error: " .. tostring(err)) end
+		end)
+	end
+end
+workspace:GetAttributeChangedSignal("DKAudit"):Connect(triggerClientAudit)
+if workspace:GetAttribute("DKAudit") == true then triggerClientAudit() end
 
 -- Countdown refresh for the Divine banner.
 task.spawn(function()

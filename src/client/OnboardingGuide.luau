@@ -1,9 +1,9 @@
 --!strict
 -- First-60-Seconds Onboarding Guide:
--- Renders a glowing client guide Beam + floating arrow from the player to the
--- nearest Region 1 starter nest until StoleFirstEgg is completed, and
--- permanently clears all onboarding guide instances once HatchedFirstDragon
--- is completed.
+-- Renders a sleek low ground trail Beam + small glowing ground target ring
+-- (<= 1.5 studs) locked onto the nearest actual spawned starter nest egg until
+-- StoleFirstEgg is completed, and permanently clears all onboarding visuals
+-- once HatchedFirstDragon is completed.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,7 +23,7 @@ local conn: RBXScriptConnection? = nil
 local startAttachment: Attachment? = nil
 local endAttachment: Attachment? = nil
 local beam: Beam? = nil
-local arrowGui: BillboardGui? = nil
+local targetRing: Part? = nil
 local currentTarget: BasePart? = nil
 local lastScan = 0
 
@@ -40,9 +40,9 @@ local function destroyVisuals()
 		endAttachment:Destroy()
 		endAttachment = nil
 	end
-	if arrowGui then
-		arrowGui:Destroy()
-		arrowGui = nil
+	if targetRing then
+		targetRing:Destroy()
+		targetRing = nil
 	end
 	currentTarget = nil
 end
@@ -59,7 +59,7 @@ function OnboardingGuide.clearPermanently()
 	end
 end
 
-local function findNearestStarterNest(origin: Vector3): BasePart?
+local function findNearestStarterEgg(origin: Vector3): BasePart?
 	local wilderness = workspace:FindFirstChild("DK_Wilderness")
 	if not wilderness then return nil end
 	local bestPart: BasePart? = nil
@@ -68,18 +68,24 @@ local function findNearestStarterNest(origin: Vector3): BasePart?
 		if string.sub(region.Name, 1, 9) == "Region_1_" then
 			for _, child in region:GetChildren() do
 				if string.sub(child.Name, 1, 8) == "Nest_n1_" then
-					local anchor = child:FindFirstChild("StealAnchor")
-					if anchor and anchor:IsA("BasePart") then
-						local d = (anchor.Position - origin).Magnitude
-						if d < bestDist then
-							bestDist = d
-							bestPart = anchor
+					local eggsFolder = child:FindFirstChild("Eggs")
+					local candidate: BasePart? = nil
+					if eggsFolder then
+						for _, eggModel in eggsFolder:GetChildren() do
+							if eggModel:IsA("Model") and eggModel:GetAttribute("Carried") ~= true then
+								local shell = eggModel:FindFirstChild("Shell")
+								if shell and shell:IsA("BasePart") then
+									candidate = shell
+									break
+								end
+							end
 						end
-					elseif child:IsA("Model") and child.PrimaryPart then
-						local d = (child.PrimaryPart.Position - origin).Magnitude
+					end
+					if candidate then
+						local d = (candidate.Position - origin).Magnitude
 						if d < bestDist then
 							bestDist = d
-							bestPart = child.PrimaryPart
+							bestPart = candidate
 						end
 					end
 				end
@@ -97,7 +103,7 @@ local function ensureVisuals(root: BasePart, target: BasePart)
 	if not startAttachment then
 		local a0 = Instance.new("Attachment")
 		a0.Name = "DK_OnboardingStart"
-		a0.Position = Vector3.new(0, 0.4, 0)
+		a0.Position = Vector3.new(0, -2.2, 0)
 		a0.Parent = root
 		startAttachment = a0
 	end
@@ -109,7 +115,7 @@ local function ensureVisuals(root: BasePart, target: BasePart)
 	if not endAttachment then
 		local a1 = Instance.new("Attachment")
 		a1.Name = "DK_OnboardingEnd"
-		a1.Position = Vector3.new(0, 2.2, 0)
+		a1.Position = Vector3.new(0, -0.6, 0)
 		a1.Parent = target
 		endAttachment = a1
 	end
@@ -119,23 +125,23 @@ local function ensureVisuals(root: BasePart, target: BasePart)
 		b.Name = "DK_OnboardingBeam"
 		b.Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 224, 112)),
-			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 178, 56)),
+			ColorSequenceKeypoint.new(0.6, Color3.fromRGB(255, 188, 72)),
 			ColorSequenceKeypoint.new(1, Color3.fromRGB(112, 232, 184)),
 		})
 		b.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.12),
-			NumberSequenceKeypoint.new(0.85, 0.18),
-			NumberSequenceKeypoint.new(1, 0.35),
+			NumberSequenceKeypoint.new(0, 0.28),
+			NumberSequenceKeypoint.new(0.85, 0.22),
+			NumberSequenceKeypoint.new(1, 0.4),
 		})
 		b.LightEmission = 1
 		b.LightInfluence = 0
-		b.Width0 = 0.75
-		b.Width1 = 1.25
-		b.TextureSpeed = 2.4
-		b.TextureLength = 4
+		b.Width0 = 0.32
+		b.Width1 = 0.45
+		b.TextureSpeed = 2.0
+		b.TextureLength = 3.5
 		b.FaceCamera = true
-		b.CurveSize0 = 2.5
-		b.CurveSize1 = 2.5
+		b.CurveSize0 = 0.4
+		b.CurveSize1 = 0.4
 		b.Parent = root
 		beam = b
 	end
@@ -145,47 +151,21 @@ local function ensureVisuals(root: BasePart, target: BasePart)
 		beam.Enabled = true
 	end
 
-	if arrowGui and arrowGui.Adornee ~= target then
-		arrowGui:Destroy()
-		arrowGui = nil
-	end
-	if not arrowGui then
-		local bb = Instance.new("BillboardGui")
-		bb.Name = "DK_OnboardingArrow"
-		bb.Size = UDim2.fromOffset(186, 46)
-		bb.StudsOffset = Vector3.new(0, 5.5, 0)
-		bb.AlwaysOnTop = true
-		bb.MaxDistance = 420
-		bb.Adornee = target
-
-		local pill = Instance.new("Frame")
-		pill.Size = UDim2.fromScale(1, 1)
-		pill.BackgroundColor3 = Color3.fromRGB(24, 18, 38)
-		pill.BackgroundTransparency = 0.12
-		pill.Parent = bb
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 12)
-		corner.Parent = pill
-		local stroke = Instance.new("UIStroke")
-		stroke.Color = Color3.fromRGB(255, 214, 92)
-		stroke.Thickness = 2
-		stroke.Parent = pill
-
-		local lbl = Instance.new("TextLabel")
-		lbl.Size = UDim2.new(1, -12, 1, 0)
-		lbl.Position = UDim2.fromOffset(6, 0)
-		lbl.BackgroundTransparency = 1
-		lbl.Font = Enum.Font.GothamBlack
-		lbl.Text = "⬇ STEAL FIRST EGG"
-		lbl.TextColor3 = Color3.fromRGB(255, 224, 112)
-		lbl.TextScaled = true
-		lbl.Parent = pill
-
-		bb.Parent = target
-		arrowGui = bb
-	end
-	if arrowGui then
-		arrowGui.Enabled = true
+	if not targetRing or not targetRing.Parent then
+		local ring = Instance.new("Part")
+		ring.Name = "DK_OnboardingRing"
+		ring.Shape = Enum.PartType.Cylinder
+		ring.Size = Vector3.new(0.08, 1.45, 1.45)
+		ring.Color = Color3.fromRGB(255, 214, 92)
+		ring.Material = Enum.Material.Neon
+		ring.Transparency = 0.35
+		ring.Anchored = true
+		ring.CanCollide = false
+		ring.CanQuery = false
+		ring.CanTouch = false
+		ring.CastShadow = false
+		ring.Parent = workspace
+		targetRing = ring
 	end
 end
 
@@ -198,7 +178,7 @@ local function updateStateFromOnboarding(onboarding: any)
 	if onboarding.StoleFirstEgg == true then
 		stoleFirstEgg = true
 		if beam then beam.Enabled = false end
-		if arrowGui then arrowGui.Enabled = false end
+		if targetRing then targetRing.Transparency = 1 end
 	end
 end
 
@@ -223,7 +203,7 @@ function OnboardingGuide.start()
 		end
 		if stoleFirstEgg or hatchedFirstDragon then
 			if beam then beam.Enabled = false end
-			if arrowGui then arrowGui.Enabled = false end
+			if targetRing then targetRing.Transparency = 1 end
 			return
 		end
 		local player = Players.LocalPlayer
@@ -236,16 +216,20 @@ function OnboardingGuide.start()
 		local now = os.clock()
 		if not currentTarget or not currentTarget.Parent or now - lastScan >= 0.5 then
 			lastScan = now
-			currentTarget = findNearestStarterNest(root.Position)
+			currentTarget = findNearestStarterEgg(root.Position)
 		end
 		if currentTarget then
 			ensureVisuals(root, currentTarget)
-			if arrowGui then
-				local bob = math.sin(now * 4.5) * 0.65
-				arrowGui.StudsOffset = Vector3.new(0, 5.5 + bob, 0)
+			if targetRing then
+				local pulse = 1.25 + math.sin(now * 4.5) * 0.18
+				targetRing.Size = Vector3.new(0.08, pulse, pulse)
+				targetRing.Transparency = 0.28 + math.sin(now * 4.5) * 0.12
+				local basePos = currentTarget.Position - Vector3.new(0, currentTarget.Size.Y * 0.48, 0)
+				targetRing.CFrame = CFrame.new(basePos) * CFrame.Angles(0, 0, math.pi / 2)
 			end
-		elseif beam then
-			beam.Enabled = false
+		else
+			if beam then beam.Enabled = false end
+			if targetRing then targetRing.Transparency = 1 end
 		end
 	end)
 end

@@ -16,6 +16,7 @@ local Profiles = require(script.Parent.Parent.Data.Profiles)
 local Kingdoms = require(script.Parent.Kingdoms)
 local Products = require(script.Parent.Products)
 local Retention = require(script.Parent.Retention)
+local AtmosphereService = require(script.Parent.Parent.World.Atmosphere)
 
 local Inventory = {}
 -- Hook set by Session for AnalyticsService onboarding funnel events.
@@ -280,6 +281,7 @@ local function completeHatch(player: Player, profile: any, egg: any, index: numb
 	if hatchPos then
 		Net.broadcast(Net.EV.FX, { kind = "hatch_pulse", position = hatchPos, element = sp.element, rarity = sp.rarity })
 	end
+	AtmosphereService.pulseHatchDopamine()
 	Net.send(player, Net.EV.POWER, { unlocked = Powers.unlockedFor(profile.dragons) })
 	if plotId then
 		Kingdoms.rebuild(plotId)

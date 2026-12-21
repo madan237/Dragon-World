@@ -103,6 +103,10 @@ type Rig = {
 	yawRate: number,
 	lastFwd: Vector3,
 	displaySlot: number?,
+	lastGuardianState: string?,
+	zzzEmitter: ParticleEmitter?,
+	alertHighlight: Highlight?,
+	alertUntil: number,
 }
 
 Render.rigs = {} :: { [BasePart]: Rig }
@@ -275,36 +279,40 @@ local function buildMeshRig(rig: Rig, model: Model, sp: any, tier: number, s: nu
 	return true
 end
 
-local function poseMeshRig(rig: Rig, cf: CFrame, pitch: number, bank: number, t: number, fp: number, e: number, squash: number, bob: number, s: number)
+local function poseMeshRig(rig: Rig, cf: CFrame, pitch: number, bank: number, t: number, fp: number, e: number, squash: number, bob: number, s: number, gState: string?)
 	local m = rig.mesh
 	if not m then return end
 	local ms = m.scale
 	local spec = m.spec
-	local meshBase = cf * CFrame.Angles(pitch, 0, bank * 0.85) * CFrame.new(0, 0.25 * s + bob, 0)
+	local isSleep = gState == "sleep"
+	local isWake = gState == "wake"
+	local isPatrol = gState == "patrol"
+	local yDrop = isSleep and (-1.15 * s) or (isWake and (0.45 * s) or 0)
+	local meshBase = cf * CFrame.Angles(pitch + (isSleep and -0.14 or 0), 0, bank * 0.85) * CFrame.new(0, 0.25 * s + bob + yDrop, 0)
 	local function around(pivotLocal: Vector3, rot: CFrame, offset: Vector3): CFrame
 		local p = pivotLocal * ms
 		return meshBase * CFrame.new(p) * rot * CFrame.new(offset * ms - p)
 	end
-	local breathe = math.sin(t * 1.35 + rig.phase)
-	m.body.CFrame = meshBase * CFrame.new(spec.body.offset * ms) * CFrame.Angles(0, 0, breathe * 0.02)
+	local breathe = math.sin(t * (isSleep and 0.9 or 1.35) + rig.phase)
+	m.body.CFrame = meshBase * CFrame.new(spec.body.offset * ms) * CFrame.Angles(0, 0, breathe * (isSleep and 0.035 or 0.02))
 	local idle = 1 - 0.55 * e
-	local nod = math.sin(fp - 0.7) * 0.05 * (0.35 + e) + math.sin(t * 2.1 + rig.phase) * 0.03
-	local lookYaw = math.sin(t * 0.85 + rig.phase * 1.7) * 0.14 * idle + bank * 0.3
+	local nod = isSleep and (-0.28 + breathe * 0.04) or (isWake and 0.26 or (math.sin(fp - 0.7) * 0.05 * (0.35 + e) + math.sin(t * 2.1 + rig.phase) * 0.03))
+	local lookYaw = isSleep and (math.sin(t * 0.4 + rig.phase) * 0.04) or (isPatrol and (math.sin(t * 1.9 + rig.phase) * 0.34) or (math.sin(t * 0.85 + rig.phase * 1.7) * 0.14 * idle + bank * 0.3))
 	m.head.CFrame = around(spec.headPivot, CFrame.Angles(nod * 0.8 + pitch * 0.25, lookYaw, -bank * 0.22), spec.head.offset)
 	local up = math.sin(fp)
 	local upStroke = 0.5 + 0.5 * math.sin(fp - 0.35)
-	local flapAmp = 0.16 + e * 0.55 + squash * 0.12
-	local flap = 0.08 + up * flapAmp * (1 - 0.35 * squash)
-	local sweep = 0.05 + 0.15 * e * upStroke + squash * 0.32
+	local flapAmp = isSleep and 0.03 or (isWake and 0.55 or (0.16 + e * 0.55 + squash * 0.12))
+	local flap = isSleep and (-0.32 + breathe * 0.03) or (isWake and 0.48 or (0.08 + up * flapAmp * (1 - 0.35 * squash)))
+	local sweep = isSleep and 0.35 or (isWake and -0.22 or (0.05 + 0.15 * e * upStroke + squash * 0.32))
 	if m.wingL and spec.wingL then
 		m.wingL.CFrame = around(Vector3.new(-spec.wingPivot.X, spec.wingPivot.Y, spec.wingPivot.Z), CFrame.Angles(0, sweep, -flap), spec.wingL.offset)
 	end
 	if m.wingR and spec.wingR then
 		m.wingR.CFrame = around(spec.wingPivot, CFrame.Angles(0, -sweep, flap), spec.wingR.offset)
 	end
-	local swim = t * (1.9 + e * 3.2) + rig.phase
-	local tailYaw = math.sin(swim) * (0.14 + 0.16 * e) + bank * 0.35
-	local tailLift = (-0.04 - 0.1 * e) + math.sin(swim * 0.85 + 1.1) * (0.06 + 0.06 * e) + pitch * 0.3
+	local swim = t * (isSleep and 0.6 or (isPatrol and 2.8 or (1.9 + e * 3.2))) + rig.phase
+	local tailYaw = math.sin(swim) * (isSleep and 0.04 or (isPatrol and 0.26 or (0.14 + 0.16 * e))) + bank * 0.35
+	local tailLift = isSleep and -0.14 or ((-0.04 - 0.1 * e) + math.sin(swim * 0.85 + 1.1) * (0.06 + 0.06 * e) + pitch * 0.3)
 	m.tail.CFrame = around(spec.tailPivot, CFrame.Angles(tailLift, tailYaw, 0), spec.tail.offset)
 	put(
 		rig,
@@ -359,6 +367,10 @@ function Render.buildRig(root: BasePart, speciesId: string, scale: number, pursu
 		squash = 0,
 		yawRate = 0,
 		lastFwd = Vector3.new(0, 0, -1),
+		lastGuardianState = nil,
+		zzzEmitter = nil,
+		alertHighlight = nil,
+		alertUntil = 0,
 	}
 	local tier = Rarities.get(sp.rarity).tier
 	local celColor = GOLD:Lerp(c.accent, 0.35)
@@ -521,6 +533,34 @@ function Render.buildRig(root: BasePart, speciesId: string, scale: number, pursu
 		tr.Parent = rig.parts.tailtip
 	end
 	end -- procedural rigs
+	if root.Name == "GuardianRoot" then
+		local zAtt = Instance.new("Attachment")
+		zAtt.Name = "DK_SleepZzzAtt"
+		zAtt.Position = Vector3.new(0, 2.6 * s, -2.0 * s)
+		zAtt.Parent = root
+		local zEm = Instance.new("ParticleEmitter")
+		zEm.Name = "DK_SleepZzz"
+		zEm.Texture = SPARKLE_TEX
+		zEm.Color = ColorSequence.new(Color3.fromRGB(205, 232, 255), Color3.fromRGB(140, 190, 255))
+		zEm.LightEmission = 0.8
+		zEm.Rate = 2.2
+		zEm.Lifetime = NumberRange.new(1.2, 1.8)
+		zEm.Speed = NumberRange.new(1.2, 2.0)
+		zEm.SpreadAngle = Vector2.new(16, 16)
+		zEm.Acceleration = Vector3.new(0, 1.5, 0)
+		zEm.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.35),
+			NumberSequenceKeypoint.new(0.6, 0.65),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		zEm.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.25),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		zEm.Enabled = root:GetAttribute("GuardianState") == "sleep"
+		zEm.Parent = zAtt
+		rig.zzzEmitter = zEm
+	end
 	Render.rigs[root] = rig
 	-- Elemental aura particles around every dragon rig (destroyed with the
 	-- root). Arena fighters and the hatch reveal burn brightest.
@@ -619,22 +659,52 @@ poseRig = function(rig: Rig, t: number, dt: number)
 	local pitch = rig.pitch
 	rig.lastFwd = flatLook
 
+	-- Guardian living state (sleep / patrol / wake / pursue) -----------------
+	local gState = root:GetAttribute("GuardianState") :: string?
+	if gState ~= rig.lastGuardianState then
+		rig.lastGuardianState = gState
+		if rig.zzzEmitter then
+			rig.zzzEmitter.Enabled = (gState == "sleep")
+		end
+		if gState == "wake" then
+			rig.alertUntil = t + 0.75
+			if not rig.alertHighlight or not rig.alertHighlight.Parent then
+				local hl = Instance.new("Highlight")
+				hl.Name = "DK_AlertFlash"
+				hl.FillColor = Color3.fromRGB(255, 92, 64)
+				hl.OutlineColor = Color3.fromRGB(255, 224, 110)
+				hl.FillTransparency = 0.45
+				hl.OutlineTransparency = 0.05
+				hl.Parent = rig.model
+				rig.alertHighlight = hl
+			end
+		end
+	end
+	if rig.alertHighlight and t >= rig.alertUntil then
+		rig.alertHighlight:Destroy()
+		rig.alertHighlight = nil
+	end
+	local isSleep = gState == "sleep"
+	local isWake = gState == "wake"
+	local isPatrol = gState == "patrol"
+
 	-- 2. Wing beat clock -----------------------------------------------------
-	local flapRate = 2.1 + e * 7.4 + squash * 3.0
+	local flapRate = isSleep and 0.9 or (isWake and 9.5 or (isPatrol and 3.4 or (2.1 + e * 7.4 + squash * 3.0)))
 	rig.flapPhase = (rig.flapPhase + step * flapRate) % (math.pi * 2)
 	local fp = rig.flapPhase
 	local up = math.sin(fp)
 	local upStroke = 0.5 + 0.5 * math.sin(fp - 0.35)
 	local lag = math.sin(fp - 0.62)
 	local tipLag = math.sin(fp - 1.3)
-	local breathe = math.sin(t * 1.35 + rig.phase)
-	local bob = (math.sin(fp - 1.15) * (0.16 + 0.45 * e) + breathe * 0.10 * (1 - 0.4 * e)) * s
+	local breathe = math.sin(t * (isSleep and 0.9 or 1.35) + rig.phase)
+	local bob = isSleep and (breathe * 0.08 * s) or ((math.sin(fp - 1.15) * (0.16 + 0.45 * e) + breathe * 0.10 * (1 - 0.4 * e)) * s)
+	local yDrop = isSleep and (-1.35 * s) or (isWake and (0.5 * s) or 0)
 
-	local base = cf * CFrame.Angles(pitch, 0, bank * 0.85) * CFrame.new(0, 1.2 * s + bob, 0)
+	local base = cf * CFrame.Angles(pitch + (isSleep and -0.14 or 0), 0, bank * 0.85) * CFrame.new(0, 1.2 * s + bob + yDrop, 0)
 
 	-- Sculpted mesh rigs animate their body / head / wings / tail directly.
 	if rig.mesh then
-		poseMeshRig(rig, cf, pitch, bank, t, fp, e, squash, bob, s)
+		poseMeshRig(rig, cf, pitch, bank, t, fp, e, squash, bob, s, gState)
 		return
 	end
 

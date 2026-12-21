@@ -9,8 +9,64 @@
 -- procedural part geometry when a mesh cannot be fetched.
 
 local AssetService = game:GetService("AssetService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Models = {}
+
+-- Priority Blender asset overrides. Populate an entry with an uploaded
+-- "rbxassetid://..." OR import the matching .glb into
+-- ReplicatedStorage/BlenderAssets/<AssetName> via Studio Import 3D.
+-- Empty strings fall back cleanly to the AI-sculpted / procedural assets.
+Models.BLENDER_ASSETS = {
+	Aetherion = "",
+	Astraea = "",
+	Castle_Tier1 = "",
+	Castle_Tier2 = "",
+	Castle_Tier3 = "",
+	Cinderpeak = "",
+	Cluster_BasaltRock = "",
+	Cluster_Crystal = "",
+	Cluster_FrozenGeode = "",
+	Colosseum_Portal = "",
+	Egg_Colossal = "",
+	Egg_Large = "",
+	Egg_Medium = "",
+	Egg_Small = "",
+	Egg_Tiny = "",
+	Egg_Titan = "",
+	Hatchery_Gazebo = "",
+	Landmark_AstralStair = "",
+	Mossmaw = "",
+	Nyxara = "",
+	Pyraxis = "",
+	Sanctuary_Gate = "",
+	Treadmill_Station = "",
+	Tree_CelestialBlossom = "",
+	Tree_EmeraldFern = "",
+	Tree_FrozenPine = "",
+	Tree_MeadowBroadleaf = "",
+	Tree_SwampWillow = "",
+	Verdanthea = "",
+} :: { [string]: string }
+
+-- Default mapping from existing logical keys / dragon sets to Blender asset names.
+Models.BLENDER_KEY_MAP = {
+	tree = "Tree_MeadowBroadleaf",
+	castle = "Castle_Tier1",
+	treadmill = "Treadmill_Station",
+	egg = "Egg_Medium",
+	rune_egg = "Egg_Small",
+	crystal = "Cluster_Crystal",
+	rock = "Cluster_BasaltRock",
+	bush = "Tree_EmeraldFern",
+	dragon_e = "Verdanthea",
+	dragon_c = "Aetherion",
+	dragon_serpent = "Nyxara",
+	dragon_golem = "Cinderpeak",
+	dragon_angel = "Astraea",
+	dragon_stag = "Mossmaw",
+	dragon_beetle = "Pyraxis",
+} :: { [string]: string }
 
 type AssetDef = {
 	mesh: string,
@@ -165,6 +221,105 @@ Models.DRAGONS = {
 } :: { [string]: DragonSpec }
 
 local templates: { [string]: any } = {}
+local blenderTemplates: { [string]: any } = {}
+
+local function configureVisualParts(inst: Instance, tint: Color3?)
+	if inst:IsA("BasePart") then
+		inst.Anchored = true
+		inst.CanCollide = false
+		inst.CanQuery = false
+		inst.CanTouch = false
+		inst.CastShadow = true
+		if tint then
+			inst.Color = inst.Color:Lerp(tint, 0.35)
+		end
+	end
+	for _, d in inst:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+			d.CastShadow = true
+			if tint then
+				d.Color = d.Color:Lerp(tint, 0.35)
+			end
+		end
+	end
+end
+
+-- Resolve a Blender template from ReplicatedStorage/BlenderAssets/<AssetName>
+-- first, then from Models.BLENDER_ASSETS[AssetName] if an rbxassetid:// is set.
+function Models.resolveBlender(assetName: string): Instance?
+	local folder = ReplicatedStorage:FindFirstChild("BlenderAssets")
+	if folder then
+		local direct = folder:FindFirstChild(assetName)
+		if direct and (direct:IsA("Model") or direct:IsA("BasePart")) then
+			return direct
+		end
+	end
+	local assetId = Models.BLENDER_ASSETS[assetName]
+	if type(assetId) ~= "string" or assetId == "" or string.sub(assetId, 1, 13) ~= "rbxassetid://" then
+		return nil
+	end
+	local cached = blenderTemplates[assetName]
+	if cached == false then return nil end
+	if cached ~= nil then return cached :: Instance end
+	local ok, res = pcall(function()
+		return AssetService:CreateMeshPartAsync(assetId, {
+			CollisionFidelity = Enum.CollisionFidelity.Box,
+			RenderFidelity = Enum.RenderFidelity.Automatic,
+		})
+	end)
+	if not ok or not res then
+		blenderTemplates[assetName] = false
+		return nil
+	end
+	local meshPart = res :: MeshPart
+	meshPart.Name = assetName
+	configureVisualParts(meshPart, nil)
+	meshPart.Parent = nil
+	blenderTemplates[assetName] = meshPart
+	return meshPart
+end
+
+function Models.cloneBlender(assetName: string, tint: Color3?): Instance?
+	local tpl = Models.resolveBlender(assetName)
+	if not tpl then return nil end
+	local copy = tpl:Clone()
+	configureVisualParts(copy, tint)
+	return copy
+end
+
+-- Place a Blender Model or BasePart upright with its bounding-box base at `pos`,
+-- scaled uniformly to `height` studs. Returns nil if no Blender asset exists.
+function Models.placeBlender(assetName: string, parent: Instance, pos: Vector3, height: number, yaw: number?, tint: Color3?): Instance?
+	local copy = Models.cloneBlender(assetName, tint)
+	if not copy then return nil end
+	local rot = CFrame.Angles(0, yaw or 0, 0)
+	if copy:IsA("Model") then
+		local _, bboxSize = copy:GetBoundingBox()
+		if bboxSize.Y > 0.001 then
+			local s = height / bboxSize.Y
+			copy:ScaleTo(math.max(0.01, s))
+		end
+		local curPivot = copy:GetPivot()
+		local bboxCF, scaledSize = copy:GetBoundingBox()
+		local bottomOffset = curPivot.Position.Y - (bboxCF.Position.Y - scaledSize.Y * 0.5)
+		copy:PivotTo(CFrame.new(pos + Vector3.new(0, bottomOffset, 0)) * rot)
+		copy.Parent = parent
+		return copy
+	elseif copy:IsA("BasePart") then
+		local sy = math.max(0.001, copy.Size.Y)
+		local s = height / sy
+		copy.Size = copy.Size * s
+		copy.CFrame = CFrame.new(pos + Vector3.new(0, height * 0.5, 0)) * rot
+		copy.Parent = parent
+		return copy
+	end
+	copy:Destroy()
+	return nil
+end
 
 local function buildTemplate(key: string): MeshPart?
 	local def = ASSETS[key]
@@ -192,7 +347,15 @@ local function buildTemplate(key: string): MeshPart?
 end
 
 -- Returns a fresh MeshPart for a registered key, or nil when unavailable.
+-- Prioritizes a matching Blender MeshPart when available.
 function Models.create(key: string): MeshPart?
+	local blenderName = Models.BLENDER_KEY_MAP[key] or key
+	local blenderTpl = Models.resolveBlender(blenderName)
+	if blenderTpl and blenderTpl:IsA("MeshPart") then
+		local copy = blenderTpl:Clone()
+		configureVisualParts(copy, nil)
+		return copy
+	end
 	local cached = templates[key]
 	if cached == false then return nil end
 	if cached == nil then
@@ -213,14 +376,42 @@ function Models.create(key: string): MeshPart?
 end
 
 function Models.assetSize(key: string): Vector3?
+	local blenderName = Models.BLENDER_KEY_MAP[key] or key
+	local blenderTpl = Models.resolveBlender(blenderName)
+	if blenderTpl and blenderTpl:IsA("BasePart") then
+		return blenderTpl.Size
+	end
 	local def = ASSETS[key]
 	return def and def.size or nil
 end
 
 -- Assemble a sculpted dragon from a set ("dragon_e", "dragon_c", ...) as static
--- anchored parts under `parent`, rooted at `cf`, scaled by `scale`. Returns the
--- model (with a "body" MeshPart child) or nil if the set is unavailable.
+-- anchored parts under `parent`, rooted at `cf`, scaled by `scale`. Prioritizes
+-- a matching Blender dragon model when imported or configured.
 function Models.dragon(parent: Instance, cf: CFrame, scale: number, setName: string, tint: Color3?, namePrefix: string?): Model?
+	local blenderName = Models.BLENDER_KEY_MAP[setName] or setName
+	local blenderCopy = Models.cloneBlender(blenderName, tint)
+	if blenderCopy then
+		local model: Model
+		if blenderCopy:IsA("Model") then
+			model = blenderCopy
+		else
+			model = Instance.new("Model")
+			blenderCopy.Parent = model
+		end
+		model.Name = (namePrefix or "Dragon") .. "_" .. setName
+		local _, bboxSize = model:GetBoundingBox()
+		local targetHeight = 6.5 * scale
+		if bboxSize.Y > 0.001 then
+			model:ScaleTo(math.max(0.01, targetHeight / bboxSize.Y))
+		end
+		local curPivot = model:GetPivot()
+		local bboxCF, scaledSize = model:GetBoundingBox()
+		local bottomOffset = curPivot.Position.Y - (bboxCF.Position.Y - scaledSize.Y * 0.5)
+		model:PivotTo(cf * CFrame.new(0, bottomOffset, 0))
+		model.Parent = parent
+		return model
+	end
 	local spec = Models.DRAGONS[setName]
 	if not spec then return nil end
 	local model = Instance.new("Model")
@@ -249,8 +440,13 @@ function Models.dragon(parent: Instance, cf: CFrame, scale: number, setName: str
 end
 
 -- Place a single mesh upright with its base resting on `pos`, scaled uniformly
--- so its height is `height` studs. Returns nil if the mesh is unavailable.
-function Models.place(key: string, parent: Instance, pos: Vector3, height: number, yaw: number?, tint: Color3?): MeshPart?
+-- so its height is `height` studs. Prioritizes BlenderAssets when present.
+function Models.place(key: string, parent: Instance, pos: Vector3, height: number, yaw: number?, tint: Color3?): Instance?
+	local blenderName = Models.BLENDER_KEY_MAP[key] or key
+	local blenderPlaced = Models.placeBlender(blenderName, parent, pos, height, yaw, tint)
+	if blenderPlaced then
+		return blenderPlaced
+	end
 	local part = Models.create(key)
 	local def = ASSETS[key]
 	if not part or not def then return nil end
@@ -263,8 +459,30 @@ function Models.place(key: string, parent: Instance, pos: Vector3, height: numbe
 end
 
 -- Place a sculpted egg with its base at `bottomCenter`, `height` studs tall.
-function Models.egg(parent: Instance, bottomCenter: Vector3, height: number, tint: Color3?, runeStyle: boolean?): MeshPart?
+-- Prioritizes BlenderAssets when present and returns a BasePart handle.
+function Models.egg(parent: Instance, bottomCenter: Vector3, height: number, tint: Color3?, runeStyle: boolean?): BasePart?
 	local key = runeStyle and "rune_egg" or "egg"
+	local blenderName = Models.BLENDER_KEY_MAP[key] or key
+	local blenderPlaced = Models.placeBlender(blenderName, parent, bottomCenter, height, math.rad(18), tint)
+	if blenderPlaced then
+		if blenderPlaced:IsA("BasePart") then
+			return blenderPlaced
+		elseif blenderPlaced:IsA("Model") then
+			local rootPart = blenderPlaced.PrimaryPart or blenderPlaced:FindFirstChildWhichIsA("BasePart", true)
+			if rootPart then
+				for _, d in blenderPlaced:GetDescendants() do
+					if d:IsA("BasePart") and d ~= rootPart then
+						local weld = Instance.new("WeldConstraint")
+						weld.Part0 = rootPart
+						weld.Part1 = d
+						weld.Parent = rootPart
+					end
+				end
+				return rootPart
+			end
+			blenderPlaced:Destroy()
+		end
+	end
 	local part = Models.create(key)
 	local def = ASSETS[key]
 	if not part or not def then return nil end

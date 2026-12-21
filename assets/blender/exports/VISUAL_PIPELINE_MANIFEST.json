@@ -1,0 +1,869 @@
+{
+  "generated_at": "2026-12-21T15:11:16.137289+00:00",
+  "roblox_tri_limit": 10000,
+  "fracture_tri_limit": 1500,
+  "validation_passed": true,
+  "validation_errors": [],
+  "nyxara_normalization": {
+    "file": "Nyxara.glb",
+    "rel_path": "assets/blender/exports/Nyxara.glb",
+    "bytes": 327576,
+    "tris": 11536,
+    "meshes": 119,
+    "max_submesh_tris": 432,
+    "world_dims_yup": [
+      3.561,
+      4.685,
+      8.77
+    ],
+    "raw_max_span": 4.403,
+    "under_10k_tris": false,
+    "animations": [],
+    "bones": []
+  },
+  "optimized_exports": [
+    {
+      "file": "Aetherion.glb",
+      "rel_path": "assets/blender/exports/optimized/Aetherion.glb",
+      "bytes": 364804,
+      "tris": 8723,
+      "meshes": 187,
+      "max_submesh_tris": 191,
+      "world_dims_yup": [
+        10.84,
+        4.906,
+        9.569
+      ],
+      "raw_max_span": 4.753,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Astraea.glb",
+      "rel_path": "assets/blender/exports/optimized/Astraea.glb",
+      "bytes": 334644,
+      "tris": 8750,
+      "meshes": 153,
+      "max_submesh_tris": 354,
+      "world_dims_yup": [
+        10.608,
+        4.427,
+        7.346
+      ],
+      "raw_max_span": 4.771,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Castle_Tier2.glb",
+      "rel_path": "assets/blender/exports/optimized/Castle_Tier2.glb",
+      "bytes": 423712,
+      "tris": 8634,
+      "meshes": 138,
+      "max_submesh_tris": 133,
+      "world_dims_yup": [
+        12.728,
+        8.26,
+        6.985
+      ],
+      "raw_max_span": 8.428,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Castle_Tier3.glb",
+      "rel_path": "assets/blender/exports/optimized/Castle_Tier3.glb",
+      "bytes": 490220,
+      "tris": 8617,
+      "meshes": 196,
+      "max_submesh_tris": 92,
+      "world_dims_yup": [
+        16.126,
+        10.9,
+        8.657
+      ],
+      "raw_max_span": 10.192,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Cinderpeak.glb",
+      "rel_path": "assets/blender/exports/optimized/Cinderpeak.glb",
+      "bytes": 314220,
+      "tris": 8742,
+      "meshes": 116,
+      "max_submesh_tris": 368,
+      "world_dims_yup": [
+        7.614,
+        3.469,
+        7.134
+      ],
+      "raw_max_span": 3.089,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Nyxara.glb",
+      "rel_path": "assets/blender/exports/optimized/Nyxara.glb",
+      "bytes": 311460,
+      "tris": 8717,
+      "meshes": 119,
+      "max_submesh_tris": 318,
+      "world_dims_yup": [
+        3.555,
+        4.693,
+        8.77
+      ],
+      "raw_max_span": 4.401,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Pyraxis.glb",
+      "rel_path": "assets/blender/exports/optimized/Pyraxis.glb",
+      "bytes": 369600,
+      "tris": 8732,
+      "meshes": 164,
+      "max_submesh_tris": 284,
+      "world_dims_yup": [
+        12.718,
+        5.242,
+        9.651
+      ],
+      "raw_max_span": 5.573,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Verdanthea.glb",
+      "rel_path": "assets/blender/exports/optimized/Verdanthea.glb",
+      "bytes": 399764,
+      "tris": 8686,
+      "meshes": 261,
+      "max_submesh_tris": 161,
+      "world_dims_yup": [
+        7.102,
+        5.073,
+        8.23
+      ],
+      "raw_max_span": 3.067,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    }
+  ],
+  "fracture_exports": [
+    {
+      "file": "Egg_Colossal_Shards.glb",
+      "rel_path": "assets/blender/exports/fractures/Egg_Colossal_Shards.glb",
+      "bytes": 31800,
+      "tris": 604,
+      "meshes": 10,
+      "max_submesh_tris": 92,
+      "world_dims_yup": [
+        1.24,
+        1.62,
+        1.24
+      ],
+      "raw_max_span": 1.138,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Egg_Large_Shards.glb",
+      "rel_path": "assets/blender/exports/fractures/Egg_Large_Shards.glb",
+      "bytes": 34912,
+      "tris": 720,
+      "meshes": 10,
+      "max_submesh_tris": 112,
+      "world_dims_yup": [
+        0.92,
+        1.42,
+        0.92
+      ],
+      "raw_max_span": 0.863,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Egg_Medium_Shards.glb",
+      "rel_path": "assets/blender/exports/fractures/Egg_Medium_Shards.glb",
+      "bytes": 35636,
+      "tris": 740,
+      "meshes": 10,
+      "max_submesh_tris": 108,
+      "world_dims_yup": [
+        0.86,
+        1.04,
+        0.86
+      ],
+      "raw_max_span": 0.815,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Egg_Small_Shards.glb",
+      "rel_path": "assets/blender/exports/fractures/Egg_Small_Shards.glb",
+      "bytes": 35900,
+      "tris": 748,
+      "meshes": 10,
+      "max_submesh_tris": 126,
+      "world_dims_yup": [
+        0.7,
+        0.8,
+        0.7
+      ],
+      "raw_max_span": 0.607,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Egg_Tiny_Shards.glb",
+      "rel_path": "assets/blender/exports/fractures/Egg_Tiny_Shards.glb",
+      "bytes": 34692,
+      "tris": 692,
+      "meshes": 10,
+      "max_submesh_tris": 94,
+      "world_dims_yup": [
+        0.62,
+        0.55,
+        0.62
+      ],
+      "raw_max_span": 0.488,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Egg_Titan_Shards.glb",
+      "rel_path": "assets/blender/exports/fractures/Egg_Titan_Shards.glb",
+      "bytes": 36944,
+      "tris": 456,
+      "meshes": 10,
+      "max_submesh_tris": 78,
+      "world_dims_yup": [
+        1.28,
+        1.5,
+        1.28
+      ],
+      "raw_max_span": 1.001,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "GroundSlam_Shards.glb",
+      "rel_path": "assets/blender/exports/fractures/GroundSlam_Shards.glb",
+      "bytes": 33704,
+      "tris": 420,
+      "meshes": 11,
+      "max_submesh_tris": 64,
+      "world_dims_yup": [
+        3.668,
+        0.321,
+        3.631
+      ],
+      "raw_max_span": 2.446,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    }
+  ],
+  "rigged_exports": [
+    {
+      "file": "Mossmaw_Rigged.glb",
+      "rel_path": "assets/blender/exports/rigged/Mossmaw_Rigged.glb",
+      "bytes": 454080,
+      "tris": 8588,
+      "meshes": 1,
+      "max_submesh_tris": 8588,
+      "world_dims_yup": [
+        6.211,
+        3.224,
+        6.304
+      ],
+      "raw_max_span": 6.21,
+      "under_10k_tris": true,
+      "animations": [
+        "AlertRoar",
+        "LungeAttack",
+        "PatrolWalk",
+        "RideGlide"
+      ],
+      "bones": [
+        "Root",
+        "BackLeftLeg",
+        "BackLeftLowerLeg",
+        "BackRightLeg",
+        "BackRightLowerLeg",
+        "FrontLeftLeg",
+        "FrontLeftLowerLeg",
+        "FrontRightLeg",
+        "FrontRightLowerLeg",
+        "Spine",
+        "LeftWing",
+        "LeftWingTip",
+        "Neck",
+        "Head",
+        "Jaw",
+        "RightWing",
+        "RightWingTip",
+        "Tail",
+        "TailTip"
+      ]
+    }
+  ],
+  "base_exports": [
+    {
+      "file": "Aetherion.glb",
+      "rel_path": "assets/blender/exports/Aetherion.glb",
+      "bytes": 565924,
+      "tris": 19844,
+      "meshes": 187,
+      "max_submesh_tris": 498,
+      "world_dims_yup": [
+        10.849,
+        4.902,
+        9.576
+      ],
+      "raw_max_span": 4.756,
+      "under_10k_tris": false,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Astraea.glb",
+      "rel_path": "assets/blender/exports/Astraea.glb",
+      "bytes": 362564,
+      "tris": 11560,
+      "meshes": 153,
+      "max_submesh_tris": 498,
+      "world_dims_yup": [
+        10.61,
+        4.417,
+        7.36
+      ],
+      "raw_max_span": 4.771,
+      "under_10k_tris": false,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Castle_Tier1.glb",
+      "rel_path": "assets/blender/exports/Castle_Tier1.glb",
+      "bytes": 240880,
+      "tris": 6540,
+      "meshes": 68,
+      "max_submesh_tris": 200,
+      "world_dims_yup": [
+        7.565,
+        6.56,
+        5.514
+      ],
+      "raw_max_span": 6.664,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Castle_Tier2.glb",
+      "rel_path": "assets/blender/exports/Castle_Tier2.glb",
+      "bytes": 478976,
+      "tris": 13044,
+      "meshes": 138,
+      "max_submesh_tris": 200,
+      "world_dims_yup": [
+        12.728,
+        8.26,
+        6.985
+      ],
+      "raw_max_span": 8.428,
+      "under_10k_tris": false,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Castle_Tier3.glb",
+      "rel_path": "assets/blender/exports/Castle_Tier3.glb",
+      "bytes": 675052,
+      "tris": 18392,
+      "meshes": 196,
+      "max_submesh_tris": 200,
+      "world_dims_yup": [
+        16.126,
+        10.9,
+        8.665
+      ],
+      "raw_max_span": 10.192,
+      "under_10k_tris": false,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Cinderpeak.glb",
+      "rel_path": "assets/blender/exports/Cinderpeak.glb",
+      "bytes": 324512,
+      "tris": 10556,
+      "meshes": 116,
+      "max_submesh_tris": 456,
+      "world_dims_yup": [
+        7.614,
+        3.492,
+        7.149
+      ],
+      "raw_max_span": 3.093,
+      "under_10k_tris": false,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Cluster_BasaltRock.glb",
+      "rel_path": "assets/blender/exports/Cluster_BasaltRock.glb",
+      "bytes": 21972,
+      "tris": 444,
+      "meshes": 10,
+      "max_submesh_tris": 80,
+      "world_dims_yup": [
+        3.819,
+        2.024,
+        2.651
+      ],
+      "raw_max_span": 2.28,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Cluster_Crystal.glb",
+      "rel_path": "assets/blender/exports/Cluster_Crystal.glb",
+      "bytes": 25652,
+      "tris": 584,
+      "meshes": 17,
+      "max_submesh_tris": 80,
+      "world_dims_yup": [
+        4.074,
+        4.175,
+        2.847
+      ],
+      "raw_max_span": 3.2,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Cluster_FrozenGeode.glb",
+      "rel_path": "assets/blender/exports/Cluster_FrozenGeode.glb",
+      "bytes": 29604,
+      "tris": 740,
+      "meshes": 14,
+      "max_submesh_tris": 168,
+      "world_dims_yup": [
+        3.514,
+        3.065,
+        3.114
+      ],
+      "raw_max_span": 2.076,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Colosseum_Portal.glb",
+      "rel_path": "assets/blender/exports/Colosseum_Portal.glb",
+      "bytes": 94464,
+      "tris": 2120,
+      "meshes": 33,
+      "max_submesh_tris": 448,
+      "world_dims_yup": [
+        10.1,
+        8.45,
+        9.2
+      ],
+      "raw_max_span": 9.2,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Egg_Colossal.glb",
+      "rel_path": "assets/blender/exports/Egg_Colossal.glb",
+      "bytes": 98520,
+      "tris": 2730,
+      "meshes": 43,
+      "max_submesh_tris": 240,
+      "world_dims_yup": [
+        1.711,
+        2.097,
+        1.625
+      ],
+      "raw_max_span": 2.29,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Egg_Large.glb",
+      "rel_path": "assets/blender/exports/Egg_Large.glb",
+      "bytes": 76604,
+      "tris": 2094,
+      "meshes": 31,
+      "max_submesh_tris": 240,
+      "world_dims_yup": [
+        1.517,
+        1.82,
+        1.442
+      ],
+      "raw_max_span": 2.032,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Egg_Medium.glb",
+      "rel_path": "assets/blender/exports/Egg_Medium.glb",
+      "bytes": 74840,
+      "tris": 2028,
+      "meshes": 29,
+      "max_submesh_tris": 240,
+      "world_dims_yup": [
+        1.406,
+        1.461,
+        1.316
+      ],
+      "raw_max_span": 2.203,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Egg_Small.glb",
+      "rel_path": "assets/blender/exports/Egg_Small.glb",
+      "bytes": 60236,
+      "tris": 1596,
+      "meshes": 24,
+      "max_submesh_tris": 240,
+      "world_dims_yup": [
+        1.312,
+        1.193,
+        1.238
+      ],
+      "raw_max_span": 2.281,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Egg_Tiny.glb",
+      "rel_path": "assets/blender/exports/Egg_Tiny.glb",
+      "bytes": 45168,
+      "tris": 1116,
+      "meshes": 19,
+      "max_submesh_tris": 240,
+      "world_dims_yup": [
+        1.233,
+        0.913,
+        1.156
+      ],
+      "raw_max_span": 2.153,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Egg_Titan.glb",
+      "rel_path": "assets/blender/exports/Egg_Titan.glb",
+      "bytes": 83156,
+      "tris": 2076,
+      "meshes": 33,
+      "max_submesh_tris": 240,
+      "world_dims_yup": [
+        1.531,
+        1.882,
+        1.468
+      ],
+      "raw_max_span": 2.3,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Hatchery_Gazebo.glb",
+      "rel_path": "assets/blender/exports/Hatchery_Gazebo.glb",
+      "bytes": 138368,
+      "tris": 3644,
+      "meshes": 49,
+      "max_submesh_tris": 288,
+      "world_dims_yup": [
+        6.2,
+        6.05,
+        6.2
+      ],
+      "raw_max_span": 6.2,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Landmark_AstralStair.glb",
+      "rel_path": "assets/blender/exports/Landmark_AstralStair.glb",
+      "bytes": 255280,
+      "tris": 7040,
+      "meshes": 83,
+      "max_submesh_tris": 336,
+      "world_dims_yup": [
+        9.031,
+        13.285,
+        9.219
+      ],
+      "raw_max_span": 11.2,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Mossmaw.glb",
+      "rel_path": "assets/blender/exports/Mossmaw.glb",
+      "bytes": 301660,
+      "tris": 9814,
+      "meshes": 106,
+      "max_submesh_tris": 456,
+      "world_dims_yup": [
+        6.21,
+        3.248,
+        6.355
+      ],
+      "raw_max_span": 2.422,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Nyxara.glb",
+      "rel_path": "assets/blender/exports/Nyxara.glb",
+      "bytes": 327576,
+      "tris": 11536,
+      "meshes": 119,
+      "max_submesh_tris": 432,
+      "world_dims_yup": [
+        3.561,
+        4.685,
+        8.77
+      ],
+      "raw_max_span": 4.403,
+      "under_10k_tris": false,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Pyraxis.glb",
+      "rel_path": "assets/blender/exports/Pyraxis.glb",
+      "bytes": 463372,
+      "tris": 14760,
+      "meshes": 164,
+      "max_submesh_tris": 528,
+      "world_dims_yup": [
+        12.718,
+        5.234,
+        9.674
+      ],
+      "raw_max_span": 5.574,
+      "under_10k_tris": false,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Sanctuary_Gate.glb",
+      "rel_path": "assets/blender/exports/Sanctuary_Gate.glb",
+      "bytes": 107468,
+      "tris": 2868,
+      "meshes": 35,
+      "max_submesh_tris": 240,
+      "world_dims_yup": [
+        9.5,
+        7.56,
+        4.15
+      ],
+      "raw_max_span": 8,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Treadmill_Station.glb",
+      "rel_path": "assets/blender/exports/Treadmill_Station.glb",
+      "bytes": 95052,
+      "tris": 2312,
+      "meshes": 30,
+      "max_submesh_tris": 108,
+      "world_dims_yup": [
+        6.4,
+        4.1,
+        2.6
+      ],
+      "raw_max_span": 6.4,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Tree_CelestialBlossom.glb",
+      "rel_path": "assets/blender/exports/Tree_CelestialBlossom.glb",
+      "bytes": 137804,
+      "tris": 3152,
+      "meshes": 101,
+      "max_submesh_tris": 80,
+      "world_dims_yup": [
+        4.144,
+        6.467,
+        4.149
+      ],
+      "raw_max_span": 5.216,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Tree_EmeraldFern.glb",
+      "rel_path": "assets/blender/exports/Tree_EmeraldFern.glb",
+      "bytes": 138344,
+      "tris": 3120,
+      "meshes": 125,
+      "max_submesh_tris": 72,
+      "world_dims_yup": [
+        3.796,
+        6.964,
+        3.855
+      ],
+      "raw_max_span": 5.407,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Tree_FrozenPine.glb",
+      "rel_path": "assets/blender/exports/Tree_FrozenPine.glb",
+      "bytes": 40020,
+      "tris": 772,
+      "meshes": 16,
+      "max_submesh_tris": 80,
+      "world_dims_yup": [
+        5.003,
+        8.91,
+        5.003
+      ],
+      "raw_max_span": 7.6,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Tree_MeadowBroadleaf.glb",
+      "rel_path": "assets/blender/exports/Tree_MeadowBroadleaf.glb",
+      "bytes": 41472,
+      "tris": 1076,
+      "meshes": 21,
+      "max_submesh_tris": 80,
+      "world_dims_yup": [
+        5.012,
+        6.949,
+        4.36
+      ],
+      "raw_max_span": 4.32,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Tree_SwampWillow.glb",
+      "rel_path": "assets/blender/exports/Tree_SwampWillow.glb",
+      "bytes": 104384,
+      "tris": 2492,
+      "meshes": 80,
+      "max_submesh_tris": 80,
+      "world_dims_yup": [
+        4.975,
+        6.147,
+        4.603
+      ],
+      "raw_max_span": 4.768,
+      "under_10k_tris": true,
+      "animations": [],
+      "bones": []
+    },
+    {
+      "file": "Verdanthea.glb",
+      "rel_path": "assets/blender/exports/Verdanthea.glb",
+      "bytes": 613232,
+      "tris": 18744,
+      "meshes": 261,
+      "max_submesh_tris": 456,
+      "world_dims_yup": [
+        7.258,
+        5.092,
+        8.329
+      ],
+      "raw_max_span": 2.832,
+      "under_10k_tris": false,
+      "animations": [],
+      "bones": []
+    }
+  ],
+  "textures": [
+    {
+      "file": "flipbook_fire_4x4.png",
+      "rel_path": "assets/textures/flipbook_fire_4x4.png",
+      "bytes": 581502,
+      "width": 1024,
+      "height": 1024,
+      "bit_depth": 8,
+      "has_alpha": true
+    },
+    {
+      "file": "flipbook_void_4x4.png",
+      "rel_path": "assets/textures/flipbook_void_4x4.png",
+      "bytes": 580445,
+      "width": 1024,
+      "height": 1024,
+      "bit_depth": 8,
+      "has_alpha": true
+    },
+    {
+      "file": "flipbook_frost_4x4.png",
+      "rel_path": "assets/textures/flipbook_frost_4x4.png",
+      "bytes": 560905,
+      "width": 1024,
+      "height": 1024,
+      "bit_depth": 8,
+      "has_alpha": true
+    },
+    {
+      "file": "ca_red.png",
+      "rel_path": "assets/textures/ca_red.png",
+      "bytes": 291336,
+      "width": 1024,
+      "height": 1024,
+      "bit_depth": 8,
+      "has_alpha": true
+    },
+    {
+      "file": "ca_cyan.png",
+      "rel_path": "assets/textures/ca_cyan.png",
+      "bytes": 317125,
+      "width": 1024,
+      "height": 1024,
+      "bit_depth": 8,
+      "has_alpha": true
+    }
+  ]
+}

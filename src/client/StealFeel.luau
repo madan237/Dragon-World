@@ -1,10 +1,9 @@
 --!strict
--- Steal-run feel: the runner trail, the carried-egg blaze, sprint FOV, the
--- chase alarm + heartbeat and the world-space guard timer. The RUN!! banner,
--- Drop and Bear Trap buttons are HUD; this module owns what happens in the
--- world, on the camera and in the mix.
---
--- Everything is local and fail-inert: no sound or effect can break a run.
+-- Steal-run feel: two-hand physical egg carry stance, species-tinted runner
+-- trail and carry sparkles, sleek low ground return beam straight to the
+-- player's own Kingdom pen, strict PlaceEggPrompt gating on own pen only,
+-- sprint FOV, bright species-tinted escape rim vignette, Juice impacts,
+-- AudioSpatial 3D cues + chase tension, and world-space guard timer.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,8 +11,11 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
+local Eggs = require(Shared.Eggs)
 local Net = require(Shared.Net)
 local Sfx = require(script.Parent.Sfx)
+local AudioSpatial = require(script.Parent.AudioSpatial)
+local Juice = require(script.Parent.Juice)
 local HatchVFX = require(script.Parent.HatchVFX)
 
 local StealFeel = {}
@@ -21,15 +23,24 @@ local StealFeel = {}
 local localPlayer = Players.LocalPlayer
 
 local carrying = 0
+local safeCleared = false
+local hasUnplacedEggs = false
+local carryColor = Color3.fromRGB(255, 210, 96)
 local guardPos: Vector3? = nil
 local guardStun = 0
 local lastAlarm = 0
 local nextHeartbeat = 0
 local trail: Trail? = nil
 local blaze: Folder? = nil
+local returnBeam: Beam? = nil
+local returnStart: Attachment? = nil
+local returnEnd: Attachment? = nil
+local escapeGui: ScreenGui? = nil
+local escapeStrokes: { UIStroke } = {}
 local fov = 70
 local guardGuis: { [string]: BillboardGui } = {}
 local guardModels: { [string]: Model? } = {}
+local lastPromptCheck = 0
 
 local function character(): Model?
 	return localPlayer.Character
@@ -41,7 +52,147 @@ local function rootPart(): BasePart?
 	return root and (root :: BasePart) or nil
 end
 
--- Runner trail + carried-egg blaze -------------------------------------------
+local function findOwnPenPart(): BasePart?
+	local hub = workspace:FindFirstChild("DK_Hub")
+	if not hub then return nil end
+	local plots = hub:FindFirstChild("Plots")
+	if not plots then return nil end
+	for _, plotModel in plots:GetChildren() do
+		if plotModel:GetAttribute("OwnerUserId") == localPlayer.UserId then
+			local floor = plotModel:FindFirstChild("EggPenFloor")
+			if floor and floor:IsA("BasePart") then
+				return floor
+			end
+			local post = plotModel:FindFirstChild("EggPenPost")
+			if post and post:IsA("BasePart") then
+				return post
+			end
+		end
+	end
+	return nil
+end
+
+local function syncPenPrompts()
+	local hub = workspace:FindFirstChild("DK_Hub")
+	if not hub then return end
+	local plots = hub:FindFirstChild("Plots")
+	if not plots then return end
+	local canPlace = carrying > 0 or hasUnplacedEggs
+	for _, plotModel in plots:GetChildren() do
+		local isMine = plotModel:GetAttribute("OwnerUserId") == localPlayer.UserId
+		local post = plotModel:FindFirstChild("EggPenPost")
+		if post then
+			local prompt = post:FindFirstChild("PlaceEggPrompt")
+			if prompt and prompt:IsA("ProximityPrompt") then
+				prompt.Enabled = isMine and canPlace
+			end
+		end
+	end
+end
+
+-- Bright species-matched rim vignette (never dims the screen) ----------------
+
+local function ensureEscapeRim()
+	if escapeGui and escapeGui.Parent then return end
+	local pg = localPlayer:FindFirstChild("PlayerGui")
+	if not pg then return end
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "DK_EscapeRim"
+	gui.IgnoreGuiInset = true
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 4
+	gui.Enabled = false
+	gui.Parent = pg
+
+	local frame = Instance.new("Frame")
+	frame.Size = UDim2.fromScale(1, 1)
+	frame.BackgroundTransparency = 1
+	frame.Parent = gui
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 14
+	stroke.Transparency = 0.72
+	stroke.Color = carryColor
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = frame
+
+	escapeGui = gui
+	escapeStrokes = { stroke }
+end
+
+-- Runner trail + carried-egg blaze + return beam -----------------------------
+
+local function destroyReturnBeam()
+	if returnBeam then
+		returnBeam:Destroy()
+		returnBeam = nil
+	end
+	if returnStart then
+		returnStart:Destroy()
+		returnStart = nil
+	end
+	if returnEnd then
+		returnEnd:Destroy()
+		returnEnd = nil
+	end
+end
+
+local function ensureReturnBeam()
+	local hrp = rootPart()
+	local pen = findOwnPenPart()
+	if not hrp or not pen then
+		if returnBeam then returnBeam.Enabled = false end
+		return
+	end
+	if returnStart and returnStart.Parent ~= hrp then
+		returnStart:Destroy()
+		returnStart = nil
+	end
+	if not returnStart then
+		local a0 = Instance.new("Attachment")
+		a0.Name = "DK_ReturnStart"
+		a0.Position = Vector3.new(0, -2.2, 0)
+		a0.Parent = hrp
+		returnStart = a0
+	end
+	if returnEnd and returnEnd.Parent ~= pen then
+		returnEnd:Destroy()
+		returnEnd = nil
+	end
+	if not returnEnd then
+		local a1 = Instance.new("Attachment")
+		a1.Name = "DK_ReturnEnd"
+		a1.Position = Vector3.new(0, 0.4, 0)
+		a1.Parent = pen
+		returnEnd = a1
+	end
+	if not returnBeam or not returnBeam.Parent then
+		local b = Instance.new("Beam")
+		b.Name = "DK_ReturnPenBeam"
+		b.LightEmission = 1
+		b.LightInfluence = 0
+		b.Width0 = 0.34
+		b.Width1 = 0.52
+		b.TextureSpeed = 2.4
+		b.TextureLength = 4
+		b.FaceCamera = true
+		b.CurveSize0 = 0.5
+		b.CurveSize1 = 0.5
+		b.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.25),
+			NumberSequenceKeypoint.new(0.85, 0.2),
+			NumberSequenceKeypoint.new(1, 0.45),
+		})
+		b.Parent = hrp
+		returnBeam = b
+	end
+	if returnBeam then
+		returnBeam.Color = ColorSequence.new(carryColor, Color3.fromRGB(112, 236, 176))
+		returnBeam.Attachment0 = returnStart
+		returnBeam.Attachment1 = returnEnd
+		returnBeam.Enabled = true
+	end
+end
 
 local function ensureRunnerFx()
 	local hrp = rootPart()
@@ -59,12 +210,11 @@ local function ensureRunnerFx()
 		tr.Name = "DK_RunnerTrail"
 		tr.Attachment0 = a0
 		tr.Attachment1 = a1
-		tr.Color = ColorSequence.new(Color3.fromRGB(150, 232, 255), Color3.fromRGB(64, 148, 255))
 		tr.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.1),
+			NumberSequenceKeypoint.new(0, 0.12),
 			NumberSequenceKeypoint.new(1, 1),
 		})
-		tr.Lifetime = 0.4
+		tr.Lifetime = 0.42
 		tr.MinLength = 0
 		tr.WidthScale = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 1),
@@ -75,72 +225,147 @@ local function ensureRunnerFx()
 		tr.Parent = hrp
 		trail = tr
 	end
+	if trail then
+		trail.Color = ColorSequence.new(carryColor:Lerp(Color3.new(1, 1, 1), 0.25), carryColor)
+	end
 	if not blaze or not blaze.Parent then
 		local folder = Instance.new("Folder")
 		folder.Name = "DK_CarryBlaze"
 		folder.Parent = hrp
 		local light = Instance.new("PointLight")
 		light.Name = "CarryLight"
-		light.Color = Color3.fromRGB(255, 226, 150)
-		light.Brightness = 2.6
-		light.Range = 17
+		light.Color = carryColor
+		light.Brightness = 2.2
+		light.Range = 16
 		light.Shadows = false
 		light.Parent = folder
 		local att = Instance.new("Attachment")
 		att.Name = "CarrySpark"
-		att.Position = Vector3.new(0, 3.1, -2.6)
+		att.Position = Vector3.new(0, 0.35, -2.05)
 		att.Parent = folder
 		local em = Instance.new("ParticleEmitter")
 		em.Name = "CarrySparkles"
 		em.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-		em.Color = ColorSequence.new(Color3.fromRGB(255, 246, 210), Color3.fromRGB(255, 196, 81))
+		em.Color = ColorSequence.new(Color3.new(1, 1, 1):Lerp(carryColor, 0.35), carryColor)
 		em.LightEmission = 1
-		em.Rate = 26
-		em.Lifetime = NumberRange.new(0.4, 0.9)
-		em.Speed = NumberRange.new(1, 3.5)
-		em.SpreadAngle = Vector2.new(180, 180)
-		em.Acceleration = Vector3.new(0, 2.6, 0)
+		em.Rate = 22
+		em.Lifetime = NumberRange.new(0.4, 0.85)
+		em.Speed = NumberRange.new(1, 3.2)
+		em.SpreadAngle = Vector2.new(160, 160)
+		em.Acceleration = Vector3.new(0, 2.2, 0)
 		em.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.9),
-			NumberSequenceKeypoint.new(0.45, 0.55),
+			NumberSequenceKeypoint.new(0, 0.75),
+			NumberSequenceKeypoint.new(0.45, 0.45),
 			NumberSequenceKeypoint.new(1, 0),
 		})
 		em.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.05),
+			NumberSequenceKeypoint.new(0, 0.08),
 			NumberSequenceKeypoint.new(1, 1),
 		})
 		em.ZOffset = 1
 		em.Parent = att
 		blaze = folder
+	else
+		local light = blaze:FindFirstChild("CarryLight") :: PointLight?
+		if light then light.Color = carryColor end
+		local att = blaze:FindFirstChild("CarrySpark")
+		local em = att and att:FindFirstChild("CarrySparkles") :: ParticleEmitter?
+		if em then
+			em.Color = ColorSequence.new(Color3.new(1, 1, 1):Lerp(carryColor, 0.35), carryColor)
+		end
 	end
 end
 
-function StealFeel.setCarry(count: number)
+function StealFeel.setCarry(count: number, speciesColor: Color3?, isSafe: boolean?)
 	carrying = math.max(0, math.floor(count))
+	safeCleared = isSafe == true
+	if speciesColor then
+		carryColor = speciesColor
+	end
+	syncPenPrompts()
 	if carrying > 0 then
 		ensureRunnerFx()
+		ensureReturnBeam()
+		ensureEscapeRim()
 		if trail then trail.Enabled = true end
+		if escapeGui then
+			escapeGui.Enabled = not safeCleared
+			for _, st in escapeStrokes do
+				st.Color = carryColor
+			end
+		end
+		if safeCleared then
+			AudioSpatial.setChaseTension(0)
+		end
 	else
 		if trail then trail.Enabled = false end
 		if blaze then
 			blaze:Destroy()
 			blaze = nil
 		end
+		destroyReturnBeam()
+		if escapeGui then escapeGui.Enabled = false end
+		AudioSpatial.setChaseTension(0)
 	end
 end
 
 localPlayer.CharacterAdded:Connect(function()
 	trail = nil
 	blaze = nil
+	destroyReturnBeam()
 	fov = 70
 	if carrying > 0 then
-		task.defer(ensureRunnerFx)
+		task.defer(function()
+			ensureRunnerFx()
+			ensureReturnBeam()
+		end)
 	end
 end)
 
--- Sprint FOV: widens with the pile while you sprint, stands down during the
--- hatch cinematic (which owns the camera).
+-- Two-hand egg carry stance (R15 & R6 compatible) ----------------------------
+RunService.Stepped:Connect(function()
+	if carrying <= 0 then return end
+	local char = character()
+	if not char then return end
+	local rightUpper = char:FindFirstChild("RightUpperArm")
+	local leftUpper = char:FindFirstChild("LeftUpperArm")
+	local rShoulder = rightUpper and rightUpper:FindFirstChild("RightShoulder")
+	local lShoulder = leftUpper and leftUpper:FindFirstChild("LeftShoulder")
+	if rShoulder and rShoulder:IsA("Motor6D") then
+		rShoulder.Transform = CFrame.Angles(math.rad(68), math.rad(-18), math.rad(-12))
+	end
+	if lShoulder and lShoulder:IsA("Motor6D") then
+		lShoulder.Transform = CFrame.Angles(math.rad(68), math.rad(18), math.rad(12))
+	end
+	local torso = char:FindFirstChild("Torso")
+	if torso then
+		local rs = torso:FindFirstChild("Right Shoulder")
+		local ls = torso:FindFirstChild("Left Shoulder")
+		if rs and rs:IsA("Motor6D") then
+			rs.Transform = CFrame.Angles(0, 0, math.rad(68))
+		end
+		if ls and ls:IsA("Motor6D") then
+			ls.Transform = CFrame.Angles(0, 0, math.rad(-68))
+		end
+	end
+end)
+
+-- Sprint FOV + return beam refresh + prompt gating ---------------------------
 RunService.RenderStepped:Connect(function(dt)
+	local now = os.clock()
+	if now - lastPromptCheck >= 0.4 then
+		lastPromptCheck = now
+		syncPenPrompts()
+		if carrying > 0 then
+			ensureReturnBeam()
+		end
+	end
+	if escapeGui and escapeGui.Enabled then
+		local pulse = 0.62 + math.sin(now * 6) * 0.14
+		for _, st in escapeStrokes do
+			st.Transparency = pulse
+		end
+	end
 	if HatchVFX.isActive() then return end
 	local cam = workspace.CurrentCamera
 	local char = character()
@@ -159,19 +384,19 @@ local function chaseAlarm()
 	local t = os.clock()
 	if t - lastAlarm < 3 then return end
 	lastAlarm = t
-	Sfx.play("chase_alarm", 0.55)
+	Sfx.play("chase_alarm", 0.58)
 end
 
 task.spawn(function()
 	while true do
 		task.wait(0.2)
 		local t = os.clock()
-		if carrying > 0 and t >= nextHeartbeat then
+		if carrying > 0 and not safeCleared and t >= nextHeartbeat then
 			local near = 400
 			local rp = rootPart()
 			if guardPos and rp then near = (guardPos - rp.Position).Magnitude end
-			-- A trapped guard is not a threat: the pulse calms right down.
 			local urgency = guardStun > 0 and 0.1 or math.clamp(1 - near / 160, 0, 1)
+			AudioSpatial.setChaseTension(urgency * 0.85)
 			nextHeartbeat = t + (0.95 - urgency * 0.4)
 			Sfx.play("heartbeat", 0.35 + urgency * 0.35)
 		end
@@ -245,10 +470,28 @@ local function updateGuardTimer(nestId: string, stun: number, state: string)
 end
 
 function StealFeel.onEvent(kind: string, payload: any)
-	if kind == Net.EV.CARGO then
+	if kind == Net.EV.SNAPSHOT and type(payload) == "table" and type(payload.profile) == "table" then
+		local eggs = payload.profile.eggs or {}
+		local unplaced = false
+		for _, egg in eggs do
+			if not egg.placed then
+				unplaced = true
+				break
+			end
+		end
+		hasUnplacedEggs = unplaced
+		syncPenPrompts()
+	elseif kind == Net.EV.CARGO then
 		if type(payload) == "table" then
 			local count = tonumber(payload.count) or (payload.eggs and #payload.eggs) or (payload.egg and 1) or 0
-			StealFeel.setCarry(count)
+			local color: Color3? = nil
+			if type(payload.eggs) == "table" and #payload.eggs > 0 then
+				local lastEgg = payload.eggs[#payload.eggs]
+				if type(lastEgg) == "table" and type(lastEgg.speciesId) == "string" then
+					color = Eggs.design(lastEgg.speciesId).accentColor
+				end
+			end
+			StealFeel.setCarry(count, color, payload.safe == true)
 		end
 	elseif kind == Net.EV.GUARDIAN then
 		if type(payload) == "table" and typeof(payload.position) == "Vector3" then
@@ -258,6 +501,49 @@ function StealFeel.onEvent(kind: string, payload: any)
 			if payload.state == "pursue" and payload.target == localPlayer.UserId and guardStun <= 0 then
 				chaseAlarm()
 			end
+		end
+	elseif kind == Net.EV.FX and type(payload) == "table" then
+		local fxKind = payload.kind
+		local pos = typeof(payload.position) == "Vector3" and payload.position or nil
+		if fxKind == "egg_grab" then
+			Juice.shake(0.35, 2.2)
+			Juice.hitstop(0.055)
+			Juice.chromaticFlash(0.42, 0.14)
+			Juice.rumble(0.4, 0.16)
+			if pos then
+				AudioSpatial.playAt("egg_grab", pos, { volume = 0.85, attenuationCurve = "NearField" })
+			else
+				Sfx.play("egg_grab", 0.85)
+			end
+		elseif fxKind == "guardian_roar" and pos then
+			AudioSpatial.playAt("dragon_roar", pos, { volume = 0.95, attenuationCurve = "BossRoar" })
+			local hrp = rootPart()
+			if hrp and (hrp.Position - pos).Magnitude < 120 then
+				Juice.shake(0.45, 2.0)
+				Juice.rumble(0.5, 0.22)
+			end
+		elseif fxKind == "guardian_stomp" and pos then
+			local hrp = rootPart()
+			if hrp then
+				local d = (hrp.Position - pos).Magnitude
+				if d < 90 then
+					Juice.shake(math.clamp(1 - d / 90, 0.1, 0.5), 3.0)
+					if d < 32 then
+						Juice.spawnFractureBurst("GroundSlam", pos, carryColor)
+					end
+				end
+			end
+		elseif fxKind == "safe_relief" and payload.userId == localPlayer.UserId then
+			AudioSpatial.setChaseTension(0)
+			if pos then
+				AudioSpatial.playAt("reward", pos, { volume = 0.85, attenuationCurve = "NearField" })
+			else
+				Sfx.play("reward", 0.85)
+			end
+		elseif fxKind == "egg_placed" and pos then
+			Juice.shake(0.22, 3.0)
+			Juice.rumble(0.28, 0.14)
+			AudioSpatial.playAt("reward", pos, { volume = 0.9, attenuationCurve = "NearField" })
 		end
 	end
 end

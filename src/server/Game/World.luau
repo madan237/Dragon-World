@@ -55,6 +55,9 @@ type Guardian = {
 	untargetable: { [number]: number },
 	lastPosition: Vector3,
 	roarAt: number,
+	sleepUntil: number,
+	patrolUntil: number,
+	patrolAngle: number,
 }
 
 type Nest = {
@@ -385,7 +388,7 @@ local function buildEggVisual(parent: Instance, speciesId: string, mutation: str
 		model:SetAttribute("Mutation", mutation)
 	end
 	CollectionService:AddTag(model, "DK_CelestialEgg")
-	local h = math.max(2.4, design.height * 2.2)
+	local h = math.clamp(2.4 + (tier - 1) * 0.11, 2.4, 3.2)
 	local w = h * 0.72
 	local shellMaterial = Enum.Material.SmoothPlastic
 	if tier >= 7 then
@@ -442,38 +445,18 @@ local function buildEggVisual(parent: Instance, speciesId: string, mutation: str
 		local a = (i / 5) * math.pi * 2
 		Build.ball(model, CFrame.new(math.cos(a) * w * 0.42, h * 0.45 + math.sin(a * 1.7) * h * 0.24, math.sin(a) * w * 0.42), Vector3.new(w * 0.14, w * 0.14, w * 0.14), design.accentColor, Enum.Material.Neon)
 	end
-	local glow = Build.glow(model, CFrame.new(0, h + 0.4, 0), Vector3.new(0.9, 0.9, 0.9), design.accentColor)
-	glow.Name = "EggGlow"
-	-- 4-point star flare at the crown (three crossed blades read as a star
-	-- from any angle); EggFX pulses it.
-	for i = 1, 3 do
-		local size: Vector3
-		if i == 1 then
-			size = Vector3.new(0.05, 1.6, 0.05)
-		elseif i == 2 then
-			size = Vector3.new(1.6, 0.05, 0.05)
-		else
-			size = Vector3.new(0.05, 0.05, 1.6)
-		end
-		local flare = Build.part({
-			size = size * (0.7 + tier * 0.06),
-			cf = CFrame.new(0, h + 1.0, 0),
-			color = WHITE_GOLD,
-			material = Enum.Material.Neon,
-		}, model)
-		flare.Name = "StarFlare"
-		flare.CanCollide = false
-	end
-	-- Ground halo disc.
+	-- Clean ground-seated species ring glow (no floating cubes or star blades above eggs).
 	local halo = Build.part({
-		size = Vector3.new(0.08, w * 1.9, w * 1.9),
-		cf = CFrame.new(0, 0.1, 0) * CFrame.Angles(0, 0, math.pi / 2),
-		color = tier >= 4 and GOLD or design.accentColor,
-		material = tier >= 4 and Enum.Material.Neon or Enum.Material.Glass,
-		transparency = tier >= 4 and 0.55 or 0.72,
+		size = Vector3.new(0.08, w * 1.85, w * 1.85),
+		cf = CFrame.new(0, 0.08, 0) * CFrame.Angles(0, 0, math.pi / 2),
+		color = tier >= 4 and design.accentColor:Lerp(GOLD, 0.35) or design.accentColor,
+		material = Enum.Material.Neon,
+		transparency = tier >= 4 and 0.42 or 0.58,
 		shape = Enum.PartType.Cylinder,
 	}, model)
 	halo.Name = "Halo"
+	halo.CanCollide = false
+	halo.CastShadow = false
 	-- Rising white-gold sparkles, brighter with rarity.
 	local sparkAnchor = Build.part({ name = "SparkAnchor", size = Vector3.new(0.2, 0.2, 0.2), cf = CFrame.new(0, h * 0.7, 0), color = Color3.new(1, 1, 1), transparency = 1 }, model)
 	local spark = Instance.new("ParticleEmitter")
@@ -658,6 +641,7 @@ function World.createNest(regionId: number, slot: number)
 	local guardianSpecies = Species.forFamily(family.id)[1]
 	guardianRoot:SetAttribute("SpeciesId", guardianSpecies.id)
 	guardianRoot:SetAttribute("NestId", id)
+	guardianRoot:SetAttribute("GuardianState", "sleep")
 	local guardian: Guardian = {
 		nestId = id,
 		root = guardianRoot,
@@ -673,6 +657,9 @@ function World.createNest(regionId: number, slot: number)
 		untargetable = {},
 		lastPosition = pos,
 		roarAt = 0,
+		sleepUntil = now() + 8 + slot * 3,
+		patrolUntil = 0,
+		patrolAngle = slot * 1.4,
 	}
 
 	local nest: Nest = {
@@ -723,7 +710,7 @@ function World.restockNest(nest: Nest, immediate: boolean, forcedRng: (() -> num
 	local mutation = Events.rollEggMutation(rng)
 	local holder = nest.model:FindFirstChild("Eggs") :: Folder
 	local visual = buildEggVisual(holder, species.id, mutation)
-	visual:PivotTo(CFrame.new(nest.position + Vector3.new(0, 2.2, 0)))
+	visual:PivotTo(CFrame.new(nest.position + Vector3.new(0, 0.9, 0)))
 	local egg = {
 		uid = Util.uid("egg"),
 		speciesId = species.id,
@@ -760,6 +747,9 @@ end
 local function setGuardianState(guardian: Guardian, state: string)
 	if guardian.state == state then return end
 	guardian.state = state
+	if guardian.root and guardian.root.Parent then
+		guardian.root:SetAttribute("GuardianState", state)
+	end
 	Net.broadcast(Net.EV.GUARDIAN, { nestId = guardian.nestId, state = state, position = guardian.root.Position })
 end
 
@@ -774,24 +764,32 @@ local function carriedCount(userId: number): number
 end
 
 local function cargoPayload(userId: number): any
+	local stack = World.carried[userId] or {}
 	local list = {}
-	for _, egg in World.carried[userId] or {} do
+	local allSafe = #stack > 0
+	for _, egg in stack do
+		if not egg.safeCleared then allSafe = false end
 		table.insert(list, { uid = egg.uid, speciesId = egg.speciesId, rarity = egg.rarity, sizeClass = egg.sizeClass, mutation = egg.mutation })
 	end
-	return { eggs = list, count = #list, traps = World.trapCount[userId] or Config.BEAR_TRAP_COUNT }
+	return { eggs = list, count = #list, safe = allSafe, traps = World.trapCount[userId] or Config.BEAR_TRAP_COUNT }
 end
 
 local function sendCargo(player: Player)
 	Net.send(player, Net.EV.CARGO, cargoPayload(player.UserId))
 end
 
--- Where each carried egg sits in the runner's arms: a small pile, two per row.
-local function holdCFrame(rootCF: CFrame, index: number): CFrame
+-- Where each carried egg sits in the runner's hands in front of their chest.
+local function holdCFrame(rootCF: CFrame, index: number, total: number): CFrame
+	if total <= 1 then
+		return rootCF
+			* CFrame.new(0, 0.35, -2.05)
+			* CFrame.Angles(math.rad(-10), 0, 0)
+	end
 	local row = math.floor((index - 1) / 2)
 	local side = ((index - 1) % 2 == 0) and -1 or 1
 	return rootCF
-		* CFrame.new(side * (0.85 + row * 0.2), 3.1 + row * 1.5, -2.6)
-		* CFrame.Angles(math.rad(-8), side * 0.2, side * 0.1)
+		* CFrame.new(side * (0.48 + row * 0.14), 0.35 + row * 1.15, -2.05)
+		* CFrame.Angles(math.rad(-10), side * 0.18, side * 0.08)
 end
 
 -- The whole pile's slowdown: every egg's size/weight penalty plus a flat extra
@@ -1246,9 +1244,29 @@ function World.tick()
 		if root and root.Parent then
 			local targetPos = guardianTargetPosition(g)
 			if g.state == "sleep" then
-				root.CFrame = CFrame.new(g.home + Vector3.new(0, math.sin(t * 1.4 + nest.slot) * 0.15, 0))
+				root.CFrame = CFrame.new(g.home + Vector3.new(0, math.sin(t * 1.2 + nest.slot) * 0.1, 0))
 				if not nest.egg and t >= nest.restockAt then
 					World.restockNest(nest, false)
+				end
+				if t >= g.sleepUntil then
+					g.patrolUntil = t + 8 + (nest.slot % 3) * 3
+					setGuardianState(g, "patrol")
+				end
+			elseif g.state == "patrol" then
+				g.patrolAngle += 0.42 * TICK
+				local radius = 11.5
+				local px = nest.position.X + math.cos(g.patrolAngle) * radius
+				local pz = nest.position.Z + math.sin(g.patrolAngle) * radius
+				local ground = Regions.heightAt(nest.regionId, px, pz)
+				local newPos = Vector3.new(px, ground + 2.2, pz)
+				local tangent = Vector3.new(-math.sin(g.patrolAngle), 0, math.cos(g.patrolAngle))
+				root.CFrame = CFrame.lookAt(newPos, newPos + tangent)
+				if not nest.egg and t >= nest.restockAt then
+					World.restockNest(nest, false)
+				end
+				if t >= g.patrolUntil then
+					g.sleepUntil = t + 10 + nest.slot * 2
+					setGuardianState(g, "return")
 				end
 			elseif g.state == "wake" then
 				root.CFrame = CFrame.new(g.home + Vector3.new(0, 2 + math.sin(t * 3) * 1.4, 0))
@@ -1306,6 +1324,7 @@ function World.tick()
 				local delta = g.home - root.Position
 				local dist = delta.Magnitude
 				if dist < 3 then
+					g.sleepUntil = t + 10 + nest.slot * 2
 					setGuardianState(g, "sleep")
 				else
 					local step = math.min(g.speed * 0.8 * TICK, dist)
@@ -1319,9 +1338,9 @@ function World.tick()
 	tickAutoCollect()
 end
 
--- Carried eggs follow their carrier's hands as a pile. The pile slows the
--- runner, and the moment they cross the region's safe line every egg is
--- banked into their profile (World.bankCarried) and the guardian gives up.
+-- Carried eggs stay physically in the player's hands all the way home.
+-- Crossing the Safe Zone stops guardian pursuit without vanishing the egg;
+-- stepping into your own Kingdom pen automatically places the carried eggs.
 function World.updateCarriers(_dt: number)
 	for userId, stack in pairs(World.carried) do
 		local player = Players:GetPlayerByUserId(userId)
@@ -1333,14 +1352,37 @@ function World.updateCarriers(_dt: number)
 			if player then World.dropEgg(player, "left") end
 			World.carried[userId] = nil
 		else
+			local total = #stack
 			for i, egg in stack do
-				egg.model:PivotTo(holdCFrame(root.CFrame, i))
+				egg.model:PivotTo(holdCFrame(root.CFrame, i, total))
 			end
 			local mult = math.max(Config.CARRY_SPEED_FLOOR / Config.WALK_SPEED, 1 - stackPenalty(player, stack))
 			for _, egg in stack do egg.carryMultiplier = mult end
 			local region = Regions.atZ(root.Position.Z)
 			if root.Position.Z <= region.safeZ then
-				World.bankCarried(player)
+				local newlySafe = false
+				for _, egg in stack do
+					if not egg.safeCleared then
+						egg.safeCleared = true
+						newlySafe = true
+					end
+					local nest = World.nests[egg.nestId]
+					if nest and nest.guardian.target == userId then
+						nest.guardian.target = nil
+						setGuardianState(nest.guardian, "return")
+					end
+				end
+				if newlySafe then
+					sendCargo(player)
+					Net.broadcast(Net.EV.FX, { kind = "safe_relief", position = root.Position, userId = userId })
+					Net.send(player, Net.EV.TOAST, { text = "Safe zone! Carry the egg home to your Kingdom pen!", kind = "good" })
+				end
+			end
+			local profile = Runtime.profile(userId)
+			if profile and profile.kingdom and Kingdoms.inPenZone(profile.kingdom.plotId, root.Position) then
+				while World.carried[userId] and #World.carried[userId] > 0 do
+					if not World.placeEgg(player) then break end
+				end
 			end
 		end
 	end

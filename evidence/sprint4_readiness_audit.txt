@@ -1,0 +1,121 @@
+DRAGON KINGDOM — SPRINT 4 READINESS AUDIT
+Generated: 2026-12-21
+Branch: main (Sprint 1 & 2 commit 4762ef8; Sprint 3 commit 6619f59; Sprint 4 Blender wiring + mobile HUD audit uncommitted)
+
+========================================================================
+1. STATIC LINT, BUILD & STUDIO ACCEPTANCE SUITE STATUS
+========================================================================
+Local Static Verification (scripts/check.sh):
+- Selene:     0 errors, 0 warnings, 0 parse errors
+- Rojo build: DragonKingdom.rbxlx built cleanly
+
+Live Roblox Studio Acceptance Suite (src/server/Acceptance.luau):
+- Live Execution Count: 0 PASS / 0 FAIL executed live (42 single-player + 2 multiplayer = 44 registered stages)
+- Blocker: Sandbox environment blocks spawning /Applications/RobloxStudio.app/Contents/MacOS/StudioMCP (Node spawn EPERM), so live Studio playtest could not be invoked from this CLI session.
+- To run all 42 single-player stages live in Roblox Studio:
+    1. Open DragonKingdom.rbxlx in Roblox Studio (or run `node scripts/sync_studio.mjs` from an unsandboxed Terminal).
+    2. In Studio Command Bar before Play Solo, run:
+         workspace:SetAttribute("DKAutoTest", true)
+    3. Click Play (F5) and check Output for 42 `[ACCEPT] ... PASS` lines (plus `multiplayer` skip in 1-player mode, or 44/44 PASS in a 2-player Local Server test).
+
+Registered Stages Breakdown (44 total):
+- Core Gameplay (21): nest-exists, steal, guardian-wakes, guardian-pursues,
+  capture-drops-egg, pickup-dropped, steal-stack, bear-trap, safe-line-banks,
+  kingdom-claim, starter-compound, place-in-pen, hatch-at-pen, kingdom-upgrade,
+  treadmill-off-belt, treadmill, treadmill-step-off, income, divine-realm,
+  colosseum, sell-dragon
+- Sprint 1 Monetization & Analytics (10): monetization-zero-ids,
+  receipt-unconfigured, receipt-validation, starter-pack, instant-hatch,
+  instant-hatch-token, server-luck-boost, treadmill-product, gamepass-perks,
+  onboarding-funnel
+- Sprint 2 Mutation Events (5): mutation-multipliers, event-rotation-timer,
+  event-atmosphere-shift, event-egg-mutation-vfx, mutation-hatch-persist
+- Sprint 3 Onboarding, Retention & Sinks (6): first-hatch-5s, playtime-rewards,
+  login-streak-7day, friend-boost-income, dragon-index-set-bonus,
+  rebirth-progression
+- Multiplayer-Only (2): second-player-theft, conquest-2p
+
+Mobile Landscape HUD Audit Fixes Applied (src/client/HUD.luau):
+- DK_EventTimer / DK_DivineBanner / DK_LuckBanner: dynamically bounded between
+  left rail and right DK_FriendBadge in both compact (h < 340) and standard
+  phone landscape (667x375, 844x390) to prevent horizontal overlap.
+- Left 3x3 rail (REWARDS, INDEX, REBIRTH, etc.): tightened cell size to 58x48
+  on short screens (h < 420) so bottom of rail sits at Y=224, preserving 151px
+  clearance above the mobile thumbstick zone on 375px-tall phones.
+- DK_StarterPackPopup vs DK_FirstHatchPopup: suppressed Starter Pack popup while
+  the 5-second First Hatch celebration popup is visible, re-evaluating on dismiss.
+
+========================================================================
+2. EXACT 7 CONFIG IDs TO PASTE ONCE PUBLISHED (src/shared/Config.luau)
+========================================================================
+All 7 IDs currently ship as 0 (safely hidden in client UI until populated):
+
+Config.ROBUX_PRODUCTS (4 Developer Products — lines 99–104):
+  1. Config.ROBUX_PRODUCTS.treadmill        = 0
+  2. Config.ROBUX_PRODUCTS.starterPack      = 0
+  3. Config.ROBUX_PRODUCTS.instantHatch     = 0
+  4. Config.ROBUX_PRODUCTS.serverLuckBoost  = 0
+
+Config.ROBUX_GAMEPASSES (3 Gamepasses — lines 105–109):
+  5. Config.ROBUX_GAMEPASSES.extraSlots     = 0
+  6. Config.ROBUX_GAMEPASSES.vip            = 0
+  7. Config.ROBUX_GAMEPASSES.autoCollect    = 0
+
+========================================================================
+3. BLENDER GLB PRE-FLIGHT & IMPORT 3D LIST (assets/blender/exports/)
+========================================================================
+Summary:
+- Total GLB files inspected: 29
+- Embedded image textures:   0 across all 29 files (PBR material colors only, 3–13 materials/file)
+- Per-submesh triangle cap:  Max individual sub-mesh across all 29 files is 528 tris
+                             (well under Roblox's 10,000-tri per-MeshPart limit).
+- Wiring in project:         default.project.json preserves ReplicatedStorage/BlenderAssets
+                             ($ignoreUnknownInstances: true). src/shared/Models.luau checks
+                             ReplicatedStorage/BlenderAssets/<AssetName> and
+                             Models.BLENDER_ASSETS[<AssetName>] before AI/procedural fallbacks.
+
+A. IMPORT-READY AS-IS (21 files — under 10,000 total triangles):
+  1.  Castle_Tier1.glb          (6,540 tris | 68 meshes  | max 200 | 6.66x4.00x6.66)
+  2.  Cluster_BasaltRock.glb    (  444 tris | 10 meshes  | max  80 | 2.35x2.28x2.37)
+  3.  Cluster_Crystal.glb       (  584 tris | 17 meshes  | max  80 | 2.10x4.31x2.03)
+  4.  Cluster_FrozenGeode.glb   (  740 tris | 14 meshes  | max 168 | 2.07x3.00x2.08)
+  5.  Colosseum_Portal.glb      (2,120 tris | 33 meshes  | max 448 | 9.20x4.40x9.20)
+  6.  Egg_Colossal.glb          (2,730 tris | 43 meshes  | max 240 | 2.00x3.20x2.00)
+  7.  Egg_Large.glb             (2,094 tris | 31 meshes  | max 240 | 2.04x2.89x2.00)
+  8.  Egg_Medium.glb            (2,028 tris | 29 meshes  | max 240 | 2.05x2.25x2.01)
+  9.  Egg_Small.glb             (1,596 tris | 24 meshes  | max 240 | 2.11x2.28x2.00)
+  10. Egg_Tiny.glb              (1,116 tris | 19 meshes  | max 240 | 2.04x2.29x2.00)
+  11. Egg_Titan.glb             (2,076 tris | 33 meshes  | max 240 | 2.13x3.00x2.00)
+  12. Hatchery_Gazebo.glb       (3,644 tris | 49 meshes  | max 288 | 6.20x4.91x6.20)
+  13. Landmark_AstralStair.glb  (7,040 tris | 83 meshes  | max 336 | 8.62x12.34x8.62)
+  14. Mossmaw.glb               (9,814 tris | 106 meshes | max 456 | 6.21x3.95x5.20)
+  15. Sanctuary_Gate.glb        (2,868 tris | 35 meshes  | max 240 | 8.00x10.58x5.34)
+  16. Treadmill_Station.glb     (2,312 tris | 30 meshes  | max 108 | 6.40x5.20x2.60)
+  17. Tree_CelestialBlossom.glb (3,152 tris | 101 meshes | max  80 | 4.02x6.32x2.98)
+  18. Tree_EmeraldFern.glb      (3,120 tris | 125 meshes | max  72 | 2.00x6.41x3.00)
+  19. Tree_FrozenPine.glb       (  772 tris | 16 meshes  | max  80 | 4.80x8.60x4.80)
+  20. Tree_MeadowBroadleaf.glb  (1,076 tris | 21 meshes  | max  80 | 3.30x5.88x2.71)
+  21. Tree_SwampWillow.glb      (2,492 tris | 80 meshes  | max  80 | 4.89x5.99x4.26)
+
+B. FLAGGED OVER 10,000 TOTAL TRIANGLES (8 files — Blender CLI not installed for
+   headless decimation; safe to bulk-import in Studio as multi-part Models with
+   "Import File as Single Mesh" UNCHECKED since every sub-mesh is <= 528 tris,
+   or decimate in Blender if single-mesh import is desired):
+  22. Aetherion.glb             (19,844 tris | 187 meshes | max 498 | 10.85x6.01x8.91)
+  23. Astraea.glb               (11,560 tris | 153 meshes | max 498 | 10.61x5.39x6.53)
+  24. Castle_Tier2.glb          (13,044 tris | 138 meshes | max 200 | 8.43x5.40x8.43)
+  25. Castle_Tier3.glb          (18,392 tris | 196 meshes | max 200 | 12.92x8.54x10.19)
+  26. Cinderpeak.glb            (10,556 tris | 116 meshes | max 456 | 7.61x4.34x5.95)
+  27. Nyxara.glb                (11,536 tris | 119 meshes | max 432 | 102.49x47.02x125.80)
+                                 ^ NOTE: ~10x scale outlier; normalize on import or let
+                                   Models.placeBlender / Models.dragon auto-scale at runtime.
+  28. Pyraxis.glb               (14,760 tris | 164 meshes | max 528 | 12.72x6.32x8.62)
+  29. Verdanthea.glb            (18,744 tris | 261 meshes | max 456 | 7.11x5.75x7.02)
+
+Import Instructions (Roblox Studio):
+- Use Studio > Avatar/Home > Import 3D (bulk-select `.glb` files), keep
+  "Import File as Single Mesh" UNCHECKED for the 8 flagged files, and drop
+  the imported Models directly into `ReplicatedStorage/BlenderAssets` keeping
+  the exact base names above (without `.glb`).
+- Alternatively, publish each imported Model as a Roblox asset and paste its
+  `rbxassetid://...` into `Models.BLENDER_ASSETS` in `src/shared/Models.luau`.

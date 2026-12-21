@@ -240,7 +240,9 @@ local function setCharacter(player: Player, char: Model)
 	end
 	local root = char:WaitForChild("HumanoidRootPart", 10) :: BasePart?
 	if root then
-		root.CFrame = CFrame.new(Config.SPAWN + Vector3.new(math.random(-6, 6), 4, math.random(-6, 6)))
+		local spawnPos = Config.SPAWN + Vector3.new(math.random(-6, 6), 4, math.random(-6, 6))
+		-- Orient the player cleanly facing north toward the Wilderness Gate loop.
+		root.CFrame = CFrame.lookAt(spawnPos, Vector3.new(0, spawnPos.Y, 20))
 	end
 	Session.syncVipTag(player)
 end
@@ -522,8 +524,9 @@ function Session.start()
 		player.CharacterAdded:Connect(function(char) setCharacter(player, char) end)
 		player.CharacterRemoving:Connect(function() World.dropEgg(player, "respawn") end)
 		Kingdoms.restore(player)
+		Kingdoms.autoClaim(player)
 		onPlayerReady(player, profile)
-		Runtime.toast(player, "Steal eggs. Raise dragons. Build your kingdom.", "info")
+		Runtime.toast(player, "Your Kingdom is ready! Run north to steal your first dragon egg.", "info")
 	end)
 	for _, player in Players:GetPlayers() do
 		-- Players already in the session when the server script starts.
@@ -533,6 +536,7 @@ function Session.start()
 			player.CharacterAdded:Connect(function(char) setCharacter(player, char) end)
 			player.CharacterRemoving:Connect(function() World.dropEgg(player, "respawn") end)
 			Kingdoms.restore(player)
+			Kingdoms.autoClaim(player)
 			if player.Character then setCharacter(player, player.Character) end
 			onPlayerReady(player, profile)
 		end

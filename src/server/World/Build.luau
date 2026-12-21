@@ -145,15 +145,16 @@ function Build.broadleaf(parent: Instance, pos: Vector3, region: any, rng: () ->
 		return
 	end
 	local trunkColor = Color3.fromHex(region.palette.rock):Lerp(Color3.fromRGB(95, 62, 38), 0.55)
-	local h = (8 + rng() * 8) * scale
-	local lean = CFrame.Angles((rng() - 0.5) * 0.08, 0, (rng() - 0.5) * 0.08)
-	Build.cyl(parent, CFrame.new(pos) * lean * CFrame.new(0, h * 0.5, 0), h, (1.2 + scale * 0.7), trunkColor, Enum.Material.Wood)
-	-- two visible roots keep trunks from looking like floating posts
+	local h = (8 + rng() * 7) * scale
+	local lean = CFrame.Angles((rng() - 0.5) * 0.06, 0, (rng() - 0.5) * 0.06)
+	Build.cyl(parent, CFrame.new(pos) * lean * CFrame.new(0, h * 0.5 - 0.6, 0), h + 1.2, (1.3 + scale * 0.75), trunkColor, Enum.Material.Wood)
+	-- visible roots + angled branches keep trunks grounded and connected to canopy
 	for i = 1, 3 do
 		local a = (i / 3) * math.pi * 2 + rng()
-		Build.cyl(parent, CFrame.new(pos + v3(math.cos(a) * 1.4 * scale, 0.5, math.sin(a) * 1.4 * scale)) * CFrame.Angles(0, -a, math.rad(70)), 3.2 * scale, 0.8 * scale, trunkColor, Enum.Material.Wood)
+		Build.cyl(parent, CFrame.new(pos + v3(math.cos(a) * 1.4 * scale, 0.3, math.sin(a) * 1.4 * scale)) * CFrame.Angles(0, -a, math.rad(72)), 3.4 * scale, 0.85 * scale, trunkColor, Enum.Material.Wood)
+		Build.cyl(parent, CFrame.new(pos + v3(math.cos(a) * 1.8 * scale, h * 0.78, math.sin(a) * 1.8 * scale)) * CFrame.Angles(0, -a, math.rad(40)), 4.0 * scale, 0.65 * scale, trunkColor, Enum.Material.Wood)
 	end
-	Build.canopy(parent, pos + v3(0, h + 2 * scale, 0), (5.5 + rng() * 2.6) * scale, colors, rng, 4 + math.floor(rng() * 3))
+	Build.canopy(parent, pos + v3(0, h - 0.4 * scale, 0), (5.2 + rng() * 2.2) * scale, colors, rng, 5 + math.floor(rng() * 2))
 	if rng() > 0.55 then
 		-- hanging vine + seed pods
 		local a = rng() * math.pi * 2
@@ -184,8 +185,8 @@ function Build.willow(parent: Instance, pos: Vector3, region: any, rng: () -> nu
 	local colors = Build.clusterColors(region)
 	local trunkColor = Color3.fromHex(region.palette.rock):Lerp(Color3.fromRGB(70, 54, 38), 0.6)
 	local h = (8 + rng() * 6) * scale
-	Build.cyl(parent, CFrame.new(pos + v3(0, h * 0.5, 0)), h, 1.4 * scale, trunkColor, Enum.Material.Wood)
-	Build.canopy(parent, pos + v3(0, h + 1.5 * scale, 0), 6 * scale, colors, rng, 4)
+	Build.cyl(parent, CFrame.new(pos + v3(0, h * 0.5 - 0.6, 0)), h + 1.2, 1.45 * scale, trunkColor, Enum.Material.Wood)
+	Build.canopy(parent, pos + v3(0, h - 0.4 * scale, 0), 5.6 * scale, colors, rng, 5)
 	for i = 1, 10 do
 		local a = rng() * math.pi * 2
 		local r = (2 + rng() * 4) * scale
@@ -255,8 +256,8 @@ function Build.blossom(parent: Instance, pos: Vector3, region: any, rng: () -> n
 	local colors = Build.clusterColors(region)
 	local trunkColor = Color3.fromHex(region.palette.rock):Lerp(Color3.fromRGB(94, 64, 46), 0.5)
 	local h = (7 + rng() * 6) * scale
-	Build.cyl(parent, CFrame.new(pos + v3(0, h * 0.5, 0)), h, 1.2 * scale, trunkColor, Enum.Material.Wood)
-	Build.canopy(parent, pos + v3(0, h + 1.2 * scale, 0), 5.4 * scale, { colors[2], colors[4], colors[1] }, rng, 4, Enum.Material.LeafyGrass)
+	Build.cyl(parent, CFrame.new(pos + v3(0, h * 0.5 - 0.6, 0)), h + 1.2, 1.25 * scale, trunkColor, Enum.Material.Wood)
+	Build.canopy(parent, pos + v3(0, h - 0.3 * scale, 0), 5.2 * scale, { colors[2], colors[4], colors[1] }, rng, 5, Enum.Material.LeafyGrass)
 	for _ = 1, 10 do
 		local a = rng() * math.pi * 2
 		local r = (2 + rng() * 4) * scale
@@ -488,16 +489,6 @@ function Build.roof(parent: Instance, cf: CFrame, size: Vector3, color: Color3, 
 	local right = Build.wedge(parent, cf * CFrame.new(size.X * 0.25, size.Y * 0.5, 0) * CFrame.Angles(0, math.pi, math.rad(-28)), v3(size.X * 0.55, size.Y, size.Z), color, m)
 	left.CastShadow = true
 	right.CastShadow = true
-end
-
-function Build.banner(parent: Instance, pos: Vector3, colorA: Color3, colorB: Color3, height: number?)
-	local h = height or 12
-	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, h * 0.5, 0)), h, 0.35, Color3.fromRGB(72, 58, 44), Enum.Material.Wood)
-	local cloth = Build.box(parent, CFrame.new(pos + Vector3.new(0, h - 2.5, 0.25)), Vector3.new(2.8, 5.2, 0.12), colorA, Enum.Material.Fabric)
-	cloth.CastShadow = true
-	Build.box(parent, CFrame.new(pos + Vector3.new(0, h - 5.2, 0.25)), Vector3.new(2.9, 0.4, 0.16), colorB, Enum.Material.Fabric)
-	Build.ball(parent, CFrame.new(pos + Vector3.new(0, h - 2.4, 0.36)), Vector3.new(0.8, 0.8, 0.2), colorB, Enum.Material.Neon)
-	Build.ball(parent, CFrame.new(pos + Vector3.new(0, h + 0.25, 0)), Vector3.new(0.6, 0.6, 0.6), colorB, Enum.Material.Metal)
 end
 
 return Build
