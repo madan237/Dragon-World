@@ -21,6 +21,7 @@ local Arena = require(script.Parent.Arena)
 local Divine = require(script.Parent.Divine)
 local Products = require(script.Parent.Products)
 local Events = require(script.Parent.Events)
+local Retention = require(script.Parent.Retention)
 
 local Session = {}
 
@@ -56,7 +57,73 @@ function Session.logOnboarding(player: Player, stepName: string): boolean
 		warn("[Analytics] onboarding step failed: " .. tostring(stepName) .. " " .. tostring(err))
 	end
 	print(string.format("[Analytics] %s onboarding step %d: %s", player.Name, stepNumber, stepName))
+	if stepName == "StoleFirstEgg" or stepName == "HatchedFirstDragon" then
+		Retention.sync(player)
+	end
 	return true
+end
+
+-- Attach or update the overhead Rebirth rank title (stacked cleanly with DK_VipTag).
+function Session.syncRankTag(player: Player)
+	local char = player.Character
+	local head = char and char:FindFirstChild("Head")
+	if not head or not head:IsA("BasePart") then return end
+	local existing = head:FindFirstChild("DK_RankTag")
+	local profile = Runtime.profile(player.UserId)
+	local rebirths = profile and math.max(0, math.floor(tonumber(profile.rebirths) or 0)) or 0
+	local rank = Retention.rebirthRank(rebirths)
+	if not rank then
+		if existing then existing:Destroy() end
+		return
+	end
+	local isVip = Products.isVip(player)
+	local offset = Vector3.new(0, isVip and 4.1 or 2.8, 0)
+	local accent = Color3.fromHex(rank.colorHex)
+	local text = string.format("✦ %s [R%d]", rank.title, rebirths)
+	if existing and existing:IsA("BillboardGui") then
+		existing.StudsOffset = offset
+		local lbl = existing:FindFirstChild("RankLabel", true)
+		if lbl and lbl:IsA("TextLabel") then
+			lbl.Text = text
+			lbl.TextColor3 = accent
+		end
+		local stroke = existing:FindFirstChild("RankStroke", true)
+		if stroke and stroke:IsA("UIStroke") then
+			stroke.Color = accent
+		end
+		return
+	end
+	local bb = Instance.new("BillboardGui")
+	bb.Name = "DK_RankTag"
+	bb.Size = UDim2.fromOffset(172, 26)
+	bb.StudsOffset = offset
+	bb.AlwaysOnTop = false
+	bb.MaxDistance = 85
+	bb.Adornee = head
+	local pill = Instance.new("Frame")
+	pill.Size = UDim2.fromScale(1, 1)
+	pill.BackgroundColor3 = Color3.fromRGB(22, 16, 36)
+	pill.BackgroundTransparency = 0.14
+	pill.Parent = bb
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, 13)
+	c.Parent = pill
+	local st = Instance.new("UIStroke")
+	st.Name = "RankStroke"
+	st.Color = accent
+	st.Thickness = 2
+	st.Parent = pill
+	local lbl = Instance.new("TextLabel")
+	lbl.Name = "RankLabel"
+	lbl.Size = UDim2.new(1, -12, 1, 0)
+	lbl.Position = UDim2.fromOffset(6, 0)
+	lbl.BackgroundTransparency = 1
+	lbl.Font = Enum.Font.GothamBlack
+	lbl.Text = text
+	lbl.TextColor3 = accent
+	lbl.TextScaled = true
+	lbl.Parent = pill
+	bb.Parent = head
 end
 
 -- Attach or remove the overhead VIP tag on a player's character head.
@@ -67,37 +134,40 @@ function Session.syncVipTag(player: Player)
 	local existing = head:FindFirstChild("DK_VipTag")
 	if not Products.isVip(player) then
 		if existing then existing:Destroy() end
+		Session.syncRankTag(player)
 		return
 	end
-	if existing then return end
-	local bb = Instance.new("BillboardGui")
-	bb.Name = "DK_VipTag"
-	bb.Size = UDim2.fromOffset(92, 26)
-	bb.StudsOffset = Vector3.new(0, 2.8, 0)
-	bb.AlwaysOnTop = false
-	bb.MaxDistance = 80
-	bb.Adornee = head
-	local pill = Instance.new("Frame")
-	pill.Size = UDim2.fromScale(1, 1)
-	pill.BackgroundColor3 = Color3.fromRGB(24, 18, 36)
-	pill.BackgroundTransparency = 0.12
-	pill.Parent = bb
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, 13)
-	c.Parent = pill
-	local st = Instance.new("UIStroke")
-	st.Color = Color3.fromRGB(245, 196, 81)
-	st.Thickness = 2
-	st.Parent = pill
-	local lbl = Instance.new("TextLabel")
-	lbl.Size = UDim2.fromScale(1, 1)
-	lbl.BackgroundTransparency = 1
-	lbl.Font = Enum.Font.GothamBlack
-	lbl.Text = "★ VIP"
-	lbl.TextColor3 = Color3.fromRGB(255, 224, 112)
-	lbl.TextScaled = true
-	lbl.Parent = pill
-	bb.Parent = head
+	if not existing then
+		local bb = Instance.new("BillboardGui")
+		bb.Name = "DK_VipTag"
+		bb.Size = UDim2.fromOffset(92, 26)
+		bb.StudsOffset = Vector3.new(0, 2.8, 0)
+		bb.AlwaysOnTop = false
+		bb.MaxDistance = 80
+		bb.Adornee = head
+		local pill = Instance.new("Frame")
+		pill.Size = UDim2.fromScale(1, 1)
+		pill.BackgroundColor3 = Color3.fromRGB(24, 18, 36)
+		pill.BackgroundTransparency = 0.12
+		pill.Parent = bb
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0, 13)
+		c.Parent = pill
+		local st = Instance.new("UIStroke")
+		st.Color = Color3.fromRGB(245, 196, 81)
+		st.Thickness = 2
+		st.Parent = pill
+		local lbl = Instance.new("TextLabel")
+		lbl.Size = UDim2.fromScale(1, 1)
+		lbl.BackgroundTransparency = 1
+		lbl.Font = Enum.Font.GothamBlack
+		lbl.Text = "★ VIP"
+		lbl.TextColor3 = Color3.fromRGB(255, 224, 112)
+		lbl.TextScaled = true
+		lbl.Parent = pill
+		bb.Parent = head
+	end
+	Session.syncRankTag(player)
 end
 
 function Session.syncGamepasses(player: Player)
@@ -267,6 +337,14 @@ local function route(player: Player, kind: string, data: any)
 		Session.logOnboarding(player, "OpenedShop")
 	elseif kind == Net.REQ.CHECK_GAMEPASSES then
 		Session.syncGamepasses(player)
+	elseif kind == Net.REQ.CLAIM_PLAYTIME then
+		Retention.claimPlaytime(player, type(data.rewardId) == "string" and data.rewardId or "")
+	elseif kind == Net.REQ.CLAIM_STREAK then
+		Retention.claimStreak(player)
+	elseif kind == Net.REQ.REBIRTH then
+		Retention.performRebirth(player)
+	elseif kind == Net.REQ.SYNC_RETENTION then
+		Retention.sync(player)
 	end
 end
 
@@ -384,6 +462,25 @@ function Session.start()
 	Kingdoms.onUpgrade = function(player: Player)
 		Session.logOnboarding(player, "BoughtFirstUpgrade")
 	end
+	Runtime.speedMultiplierHook = Retention.walkspeedMultiplier
+	Retention.onRebirth = function(player: Player)
+		local profile = Runtime.profile(player.UserId)
+		if profile and profile.kingdom then
+			local plot = Kingdoms.plots[profile.kingdom.plotId]
+			if plot and plot.ownerUserId == player.UserId then
+				plot.treadmillTier = profile.kingdom.treadmillTier or 1
+				Kingdoms.rebuild(plot.id)
+			end
+			Net.send(player, Net.EV.KINGDOM, { kingdom = profile.kingdom, tier = profile.kingdom.tier or 1 })
+		end
+		Session.syncRankTag(player)
+	end
+	Retention.onGrantDragon = function(player: Player)
+		local profile = Runtime.profile(player.UserId)
+		if profile then
+			Inventory.send(profile)
+		end
+	end
 	MarketplaceService.ProcessReceipt = function(receipt)
 		local player = Players:GetPlayerByUserId(receipt.PlayerId)
 		if not player then return Enum.ProductPurchaseDecision.NotProcessedYet end
@@ -401,6 +498,7 @@ function Session.start()
 		end
 	end)
 	local function onPlayerReady(player: Player, profile: any)
+		Retention.initPlayer(player)
 		Net.send(player, Net.EV.SNAPSHOT, {
 			profile = Profiles.summary(profile),
 			inventory = Inventory.summary(profile),
@@ -411,7 +509,9 @@ function Session.start()
 		Net.send(player, Net.EV.SERVER_LUCK, Products.serverLuckPayload())
 		Events.syncPlayer(player)
 		Session.logOnboarding(player, "Joined")
+		Retention.sync(player)
 		task.spawn(Session.syncGamepasses, player)
+		task.spawn(Retention.refreshFriends)
 	end
 	Players.PlayerAdded:Connect(function(player)
 		local profile = Profiles.load(player)
@@ -445,9 +545,11 @@ function Session.start()
 		Session.sprint[player.UserId] = nil
 		Session.stamina[player.UserId] = nil
 		Products.releasePlayer(player.UserId)
+		Retention.releasePlayer(player.UserId)
 		World.releasePlayer(player.UserId)
 		Arena.releasePlayer(player.UserId)
 		Profiles.release(player)
+		task.defer(Retention.refreshFriends)
 	end)
 	task.spawn(function()
 		while true do

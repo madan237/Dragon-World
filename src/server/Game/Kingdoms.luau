@@ -20,6 +20,7 @@ local Build = require(script.Parent.Parent.World.Build)
 local Runtime = require(script.Parent.Runtime)
 local Profiles = require(script.Parent.Parent.Data.Profiles)
 local Products = require(script.Parent.Products)
+local Retention = require(script.Parent.Retention)
 
 local Kingdoms = {}
 
@@ -1095,7 +1096,9 @@ function Kingdoms.incomeTick()
 			local treadmillBonus = 1 + (profile.kingdom.treadmillTier - 1) * Config.TREADMILL_INCOME_BONUS
 			local player = Runtime.player(userId)
 			local vipBonus = Products.incomeMultiplier(player)
-			local exact = total * (Config.INCOME_TICK / 60) * (1 + collectionBonus) * kingdomBonus * treadmillBonus * vipBonus
+			local friendBonus = Retention.friendIncomeMultiplier(userId)
+			local rebirthBonus = Retention.rebirthIncomeMultiplier(profile)
+			local exact = total * (Config.INCOME_TICK / 60) * (1 + collectionBonus) * kingdomBonus * treadmillBonus * vipBonus * friendBonus * rebirthBonus
 			local carry = (profile.incomeCarry or 0) + exact
 			local amount = math.floor(carry)
 			profile.incomeCarry = carry - amount

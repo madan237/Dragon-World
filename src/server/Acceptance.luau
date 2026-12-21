@@ -16,9 +16,12 @@ local Arena = require(script.Parent.Game.Arena)
 local Products = require(script.Parent.Game.Products)
 local Session = require(script.Parent.Game.Session)
 local Events = require(script.Parent.Game.Events)
+local Retention = require(script.Parent.Game.Retention)
+local Runtime = require(script.Parent.Game.Runtime)
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local Eggs = require(game:GetService("ReplicatedStorage").Shared.Eggs)
 local Species = require(game:GetService("ReplicatedStorage").Shared.Species)
+local Families = require(game:GetService("ReplicatedStorage").Shared.Families)
 local Util = require(game:GetService("ReplicatedStorage").Shared.Util)
 
 local Acceptance = {}
@@ -556,6 +559,185 @@ function Acceptance.run()
 		log("sprint2-events", false, tostring(evErr))
 	end
 	Events.reset()
+
+	-- Sprint 3: First-60s Onboarding + Retention + Progression Sinks
+	local s3Saved = {
+		coins = profile.coins,
+		dragons = profile.dragons,
+		eggs = profile.eggs,
+		team = profile.team,
+		rebirths = profile.rebirths,
+		streak = profile.streak,
+		dragonIndex = profile.dragonIndex,
+		instantHatchTokens = profile.instantHatchTokens,
+		speedBoostUntil = profile.speedBoostUntil,
+		onboarding = profile.onboarding,
+		hatches = profile.stats.hatches,
+		treadmillTier = profile.kingdom and profile.kingdom.treadmillTier or 1,
+		kingdomTier = profile.kingdom and profile.kingdom.tier or 1,
+		passMap = Products._testPasses[player.UserId],
+		sessionStart = Retention.sessionStart[player.UserId],
+		sessionClaimed = Retention.sessionClaimed[player.UserId],
+		testFriends = Retention._testFriends[player.UserId],
+	}
+	local s3Ok, s3Err = pcall(function()
+		-- 1. Very first egg hatch duration = 5 seconds
+		profile.stats.hatches = 0
+		profile.onboarding = {}
+		local firstEgg = {
+			uid = "accept_first_hatch_5s",
+			speciesId = Species.List[1].id,
+			rarity = "Common",
+			sizeClass = "Small",
+			placed = true,
+			incubating = false,
+			hatched = false,
+		}
+		profile.eggs = { firstEgg }
+		local tStart = os.time()
+		local startedFirst = Inventory.startHatch(player, firstEgg.uid)
+		local duration = (firstEgg.readyAt or 0) - tStart
+		log("first-hatch-5s", startedFirst and duration >= Config.FIRST_HATCH_SECONDS - 1 and duration <= Config.FIRST_HATCH_SECONDS + 1,
+			string.format("started=%s duration=%ds expected=%ds", tostring(startedFirst), duration, Config.FIRST_HATCH_SECONDS))
+
+		-- 2. Playtime rewards: timing + idempotency + 60m instant-hatch token
+		local ptBase = 200000
+		Retention.initPlayer(player, ptBase)
+		profile.instantHatchTokens = 0
+		local coinsBeforePt = profile.coins
+		local earlyOk, earlyReason = Retention.claimPlaytime(player, "pt_5m", ptBase + 60)
+		local c5Ok, c5Reason = Retention.claimPlaytime(player, "pt_5m", ptBase + 300)
+		local dupOk, dupReason = Retention.claimPlaytime(player, "pt_5m", ptBase + 305)
+		local c60Ok, c60Reason = Retention.claimPlaytime(player, "pt_60m", ptBase + 3600)
+		local ptPass = (not earlyOk) and earlyReason == "not_ready"
+			and c5Ok and c5Reason == "claimed"
+			and (not dupOk) and dupReason == "already_claimed"
+			and c60Ok and c60Reason == "claimed"
+			and profile.coins > coinsBeforePt
+			and profile.instantHatchTokens == 1
+		log("playtime-rewards", ptPass,
+			string.format("early=%s 5m=%s dup=%s 60m=%s tokens=%d", earlyReason, c5Reason, dupReason, c60Reason, profile.instantHatchTokens))
+
+		-- 3. 7-Day Login Streak: UTC day progression + duplicate guard + Day 7 Rare dragon
+		profile.streak = { count = 0, lastClaimDay = 0 }
+		profile.dragons = {}
+		profile.team = {}
+		local day0 = 1700000000
+		local streakAllOk = true
+		local day7Dragon: any = nil
+		for d = 1, 7 do
+			local tDay = day0 + (d - 1) * 86400
+			local okClaim, _, granted = Retention.claimStreak(player, tDay)
+			if not okClaim then streakAllOk = false end
+			if d == 1 then
+				local sameDayOk, sameDayReason = Retention.claimStreak(player, tDay + 60)
+				if sameDayOk or sameDayReason ~= "already_claimed" then streakAllOk = false end
+			end
+			if d == 7 then day7Dragon = granted end
+		end
+		local streakPass = streakAllOk and profile.streak.count == 7 and day7Dragon ~= nil and day7Dragon.rarity == "Rare"
+		log("login-streak-7day", streakPass,
+			string.format("count=%d day7Rare=%s", profile.streak.count, tostring(day7Dragon and day7Dragon.rarity)))
+
+		-- 4. Friend Boost: +10% passive income per friend stacking in Kingdoms.incomeTick
+		local baseSp = Species.List[1]
+		profile.dragons = {
+			{ uid = "accept_fb_1", speciesId = baseSp.id, name = baseSp.name, element = baseSp.element, rarity = baseSp.rarity, sizeClass = "Small" },
+		}
+		profile.rebirths = 0
+		Products._testPasses[player.UserId] = { extraSlots = false, vip = false, autoCollect = false }
+		Retention._testFriends[player.UserId] = 0
+		profile.coins = 0
+		Kingdoms.incomeTick()
+		local soloIncome = profile.coins
+		Retention._testFriends[player.UserId] = 2
+		profile.coins = 0
+		Kingdoms.incomeTick()
+		local friendIncome = profile.coins
+		local friendMult = Retention.friendIncomeMultiplier(player.UserId)
+		local fbPass = soloIncome > 0 and math.abs(friendMult - 1.2) < 0.001 and friendIncome >= math.floor(soloIncome * 1.15)
+		log("friend-boost-income", fbPass,
+			string.format("mult=%.2fx solo=%d friends2=%d", friendMult, soloIncome, friendIncome))
+		Retention._testFriends[player.UserId] = 0
+
+		-- 5. Dragon Index discovery + mutation tracking + Family 1 +10% walkspeed perk
+		profile.dragonIndex = { species = {}, mutations = {} }
+		local baseSpeed = Runtime.speed(profile)
+		local fam1 = Families.List[1]
+		local fam1Members = Species.forFamily(fam1.id)
+		local completedFam: string? = nil
+		for idxM, sp in fam1Members do
+			local _, _, doneFam = Retention.recordDiscovery(profile, sp.id, idxM == 1 and "Void" or nil)
+			if doneFam then completedFam = doneFam end
+		end
+		Profiles.sanitize(profile)
+		local boostedSpeed = Runtime.speed(profile)
+		local idxStats = Retention.indexStats(profile)
+		local idxPass = completedFam ~= nil
+			and idxStats.speedBonus >= 0.099
+			and idxStats.mutationCounts.Void >= 1
+			and boostedSpeed > baseSpeed
+		log("dragon-index-set-bonus", idxPass,
+			string.format("completed=%s speed %.2f->%.2f voidMuts=%d", tostring(completedFam), baseSpeed, boostedSpeed, idxStats.mutationCounts.Void))
+
+		-- 6. Rebirth reset + permanent stacking income multiplier + DK_RankTag alongside DK_VipTag
+		profile.rebirths = 0
+		if profile.kingdom then
+			profile.kingdom.tier = math.max(2, profile.kingdom.tier or 2)
+			profile.kingdom.treadmillTier = 3
+		end
+		profile.coins = Retention.rebirthCost(0) + 500
+		local rebOk, rebReason = Retention.performRebirth(player)
+		Products._testPasses[player.UserId] = { extraSlots = false, vip = true, autoCollect = false }
+		Session.syncVipTag(player)
+		local head = player.Character and player.Character:FindFirstChild("Head")
+		local vipTag = head and head:FindFirstChild("DK_VipTag") :: BillboardGui?
+		local rankTag = head and head:FindFirstChild("DK_RankTag") :: BillboardGui?
+		local tagsCoexist = vipTag ~= nil and rankTag ~= nil and math.abs(rankTag.StudsOffset.Y - vipTag.StudsOffset.Y) > 0.5
+		-- Check income with rebirth multiplier (1.5x) + VIP (2x) = 3x solo
+		profile.coins = 0
+		Kingdoms.incomeTick()
+		local rebVipIncome = profile.coins
+		local rebPass = rebOk
+			and rebReason == "rebirthed"
+			and profile.rebirths == 1
+			and (profile.kingdom == nil or profile.kingdom.treadmillTier == 1)
+			and Retention.rebirthIncomeMultiplier(profile) == 1.5
+			and tagsCoexist
+			and rebVipIncome > soloIncome * 2
+		log("rebirth-progression", rebPass,
+			string.format("rebirths=%d mult=%.1fx tagsCoexist=%s income=%d", profile.rebirths, Retention.rebirthIncomeMultiplier(profile), tostring(tagsCoexist), rebVipIncome))
+	end)
+	if not s3Ok then
+		log("sprint3-retention", false, tostring(s3Err))
+	end
+
+	-- Restore Sprint 3 mutated state cleanly
+	profile.coins = s3Saved.coins
+	profile.dragons = s3Saved.dragons
+	profile.eggs = s3Saved.eggs
+	profile.team = s3Saved.team
+	profile.rebirths = s3Saved.rebirths
+	profile.streak = s3Saved.streak
+	profile.dragonIndex = s3Saved.dragonIndex
+	profile.instantHatchTokens = s3Saved.instantHatchTokens
+	profile.speedBoostUntil = s3Saved.speedBoostUntil
+	profile.onboarding = s3Saved.onboarding
+	profile.stats.hatches = s3Saved.hatches
+	if profile.kingdom then
+		profile.kingdom.treadmillTier = s3Saved.treadmillTier
+		profile.kingdom.tier = s3Saved.kingdomTier
+		if Kingdoms.plots[profile.kingdom.plotId] then
+			Kingdoms.plots[profile.kingdom.plotId].treadmillTier = s3Saved.treadmillTier
+			Kingdoms.rebuild(profile.kingdom.plotId)
+		end
+	end
+	Products._testPasses[player.UserId] = s3Saved.passMap
+	Retention.sessionStart[player.UserId] = s3Saved.sessionStart
+	Retention.sessionClaimed[player.UserId] = s3Saved.sessionClaimed
+	Retention._testFriends[player.UserId] = s3Saved.testFriends
+	Session.syncVipTag(player)
+	Retention.sync(player)
 
 	-- Multiplayer-only stages (need two real clients in the same server).
 	local players = Players:GetPlayers()

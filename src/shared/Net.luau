@@ -43,6 +43,10 @@ Net.REQ = {
 	USE_INSTANT_HATCH_TOKEN = "useInstantHatchToken",
 	SHOP_OPENED = "shopOpened",
 	CHECK_GAMEPASSES = "checkGamepasses",
+	CLAIM_PLAYTIME = "claimPlaytime",
+	CLAIM_STREAK = "claimStreak",
+	REBIRTH = "rebirth",
+	SYNC_RETENTION = "syncRetention",
 }
 
 -- Server -> client event kinds
@@ -70,6 +74,7 @@ Net.EV = {
 	GAMEPASSES = "gamepasses",
 	MONETIZATION = "monetization",
 	SERVER_EVENT = "serverEvent",
+	RETENTION = "retention",
 }
 
 function Net.event(): RemoteEvent

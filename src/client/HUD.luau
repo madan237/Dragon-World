@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Species = require(Shared.Species)
+local Families = require(Shared.Families)
 local Eggs = require(Shared.Eggs)
 local Rarities = require(Shared.Rarities)
 local Upgrades = require(Shared.Upgrades)
@@ -55,6 +56,16 @@ local state = {
 	speedBoostEndsAtLocal = 0,
 	starterPackDismissed = false,
 	priceCache = {} :: { [string]: string },
+	rewardsTab = "playtime" :: string,
+	indexRegion = 1,
+	sessionStartLocal = os.clock(),
+	retention = {
+		playtime = { elapsed = 0, claimed = {} },
+		streak = { count = 0, nextDay = 1, canClaim = false },
+		friends = { count = 0, multiplier = 1, bonusPercent = 0 },
+		dragonIndex = { species = {}, mutations = {}, discoveredCount = 0, totalSpecies = #Species.List, completedFamilies = {}, speedBonus = 0, luckBonus = 0, mutationCounts = { Volcanic = 0, Frost = 0, Void = 0 } },
+		rebirth = { count = 0, multiplier = 1, nextMultiplier = 1.5, cost = Config.REBIRTH_BASE_COINS, minTier = Config.REBIRTH_MIN_KINGDOM_TIER, canRebirth = false, reason = "need_kingdom_tier", rankTitle = nil, rankColorHex = nil },
+	} :: any,
 }
 
 local gui: ScreenGui
@@ -95,6 +106,12 @@ local eventAnnounceToken = 0
 local starterPopup: Frame
 local starterTimerLabel: TextLabel
 local starterBuyBtn: TextButton
+local friendBadge: Frame
+local friendBadgeLabel: TextLabel
+local firstHatchPopup: Frame
+local firstHatchTitle: TextLabel
+local firstHatchDetail: TextLabel
+local playtimeButtons: { { id: string, seconds: number, btn: TextButton } } = {}
 local challengeFrame: Frame
 local challengeLabel: TextLabel
 local sprintButton: TextButton
@@ -367,6 +384,9 @@ function HUD.build()
 		{ "EGGS", TEAL, function() HUD.open("eggs") end, Config.ICONS.egg },
 		{ "POWERS", GREEN, function() HUD.open("powers") end, Config.ICONS.sword },
 		{ "TROPHY", GOLD, function() HUD.open("trophies") end, Config.ICONS.trophy },
+		{ "REWARDS", GREEN, function() HUD.open("rewards") end, Config.ICONS.coin },
+		{ "INDEX", TEAL, function() HUD.open("index") end, Config.ICONS.dragon },
+		{ "REBIRTH", CORAL, function() HUD.open("rebirth") end, Config.ICONS.trophy },
 	}
 	for i, entry in railButtons do
 		local accent = entry[2]
@@ -731,6 +751,84 @@ function HUD.build()
 		fetchPrice(productId("starterPack"), Enum.InfoType.Product, starterBuyBtn, "GET PACK  ·  ")
 	end
 
+	-- Live Friend Boost badge (+10% passive income per Roblox friend in server)
+	friendBadge = new("Frame", {
+		Name = "DK_FriendBadge",
+		Size = UDim2.fromOffset(176, 30),
+		Position = UDim2.new(1, -186, 0, 74),
+		BackgroundColor3 = CARD,
+		BackgroundTransparency = 0.08,
+		Visible = false,
+		ZIndex = 4,
+	}, root)
+	corner(15, friendBadge)
+	stroke(GREEN, 2, 0.1, friendBadge)
+	friendBadgeLabel = textLabel(friendBadge, {
+		Text = "+10% FRIEND BOOST",
+		Size = UDim2.fromScale(1, 1),
+		TextColor3 = GREEN,
+		Font = Enum.Font.GothamBlack,
+		ZIndex = 5,
+	})
+	pad(6, friendBadgeLabel)
+
+	-- First-hatch celebration popup (shown when the player hatches their very first egg)
+	firstHatchPopup = new("Frame", {
+		Name = "DK_FirstHatchPopup",
+		Size = UDim2.new(1, -32, 0, 174),
+		Position = UDim2.fromScale(0.5, 0.48),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = CARD,
+		Visible = false,
+		ZIndex = 14,
+	}, root)
+	new("UISizeConstraint", { MaxSize = Vector2.new(380, 186), MinSize = Vector2.new(280, 164) }, firstHatchPopup)
+	corner(18, firstHatchPopup)
+	stroke(GOLD, 3, 0.05, firstHatchPopup)
+	pad(14, firstHatchPopup)
+	textLabel(firstHatchPopup, {
+		Text = "FIRST DRAGON HATCHED!",
+		Size = UDim2.new(1, 0, 0, 26),
+		TextColor3 = GOLD,
+		Font = Enum.Font.GothamBlack,
+		ZIndex = 15,
+	})
+	firstHatchTitle = textLabel(firstHatchPopup, {
+		Text = "",
+		Size = UDim2.new(1, 0, 0, 30),
+		Position = UDim2.fromOffset(0, 32),
+		TextColor3 = TEXT,
+		Font = Enum.Font.GothamBlack,
+		ZIndex = 15,
+	})
+	firstHatchDetail = textLabel(firstHatchPopup, {
+		Text = "",
+		Size = UDim2.new(1, 0, 0, 38),
+		Position = UDim2.fromOffset(0, 66),
+		TextColor3 = TEAL,
+		Font = Enum.Font.GothamBold,
+		TextWrapped = true,
+		TextScaled = false,
+		TextSize = 14,
+		ZIndex = 15,
+	})
+	local firstHatchOk = new("TextButton", {
+		Size = UDim2.new(1, 0, 0, 42),
+		Position = UDim2.new(0, 0, 1, -42),
+		BackgroundColor3 = GOLD,
+		Text = "AWESOME!",
+		Font = Enum.Font.GothamBlack,
+		TextColor3 = INK,
+		TextScaled = true,
+		ZIndex = 15,
+	}, firstHatchPopup)
+	corner(12, firstHatchOk)
+	pad(6, firstHatchOk)
+	firstHatchOk.MouseButton1Click:Connect(function()
+		Sfx.play("ui_click")
+		firstHatchPopup.Visible = false
+	end)
+
 	-- Action button (divine / arena context)
 	sprintButton = new("TextButton", {
 		Size = UDim2.fromOffset(132, 44),
@@ -897,9 +995,9 @@ function HUD.build()
 		local bannerOffset = (evt and 34 or 0) + (divine and 36 or 0) + (luck and 36 or 0)
 		hintLabel.Size = UDim2.new(1, -32, 0, 24)
 		if narrow then
-			railGrid.CellSize = UDim2.fromOffset(62, 58)
+			railGrid.CellSize = UDim2.fromOffset(58, 50)
 			railGrid.FillDirectionMaxCells = 2
-			rail.Size = UDim2.fromOffset(128, 184)
+			rail.Size = UDim2.fromOffset(120, 266)
 			local y = topBottom + 4
 			if eventBanner and evt then
 				eventBanner.Position = UDim2.new(0.5, 0, 0, y)
@@ -912,6 +1010,10 @@ function HUD.build()
 			if luckBanner then
 				luckBanner.Position = UDim2.new(0.5, 0, 0, y)
 				luckBanner.Size = UDim2.new(1, -32, 0, 32)
+			end
+			if friendBadge then
+				friendBadge.Size = UDim2.fromOffset(160, 28)
+				friendBadge.Position = UDim2.new(1, -172, 0, topBottom + bannerOffset + 34)
 			end
 			hintLabel.Visible = true
 			hintLabel.Position = UDim2.fromOffset(16, topBottom + bannerOffset + 4)
@@ -928,9 +1030,9 @@ function HUD.build()
 			cargoFrame.Size = UDim2.fromOffset(math.clamp(w - 24, 180, 380), 38)
 			cargoFrame.Position = UDim2.new(0.5, 0, 1, -188)
 		elseif compact then
-			railGrid.CellSize = UDim2.fromOffset(60, 56)
+			railGrid.CellSize = UDim2.fromOffset(56, 48)
 			railGrid.FillDirectionMaxCells = 3
-			rail.Size = UDim2.fromOffset(186, 116)
+			rail.Size = UDim2.fromOffset(176, 152)
 			local y = topBottom + 2
 			if eventBanner and evt then
 				eventBanner.Position = UDim2.new(0.5, 70, 0, y)
@@ -943,6 +1045,10 @@ function HUD.build()
 			if luckBanner then
 				luckBanner.Position = UDim2.new(0.5, 70, 0, y)
 				luckBanner.Size = UDim2.fromOffset(280, 30)
+			end
+			if friendBadge then
+				friendBadge.Size = UDim2.fromOffset(158, 26)
+				friendBadge.Position = UDim2.new(1, -168, 0, topBottom + 4)
 			end
 			-- Compact screens still show the onboarding hint: it sits in the
 			-- clear centre band between the rail and the action buttons, and
@@ -961,9 +1067,9 @@ function HUD.build()
 			cargoFrame.Size = UDim2.fromOffset(math.clamp(w - 320, 220, 380), 38)
 			cargoFrame.Position = UDim2.new(0.5, 0, 1, -124)
 		else
-			railGrid.CellSize = UDim2.fromOffset(62, 58)
+			railGrid.CellSize = UDim2.fromOffset(62, 54)
 			railGrid.FillDirectionMaxCells = 3
-			rail.Size = UDim2.fromOffset(192, 120)
+			rail.Size = UDim2.fromOffset(192, 170)
 			local y = topBottom + 2
 			if eventBanner and evt then
 				eventBanner.Position = UDim2.new(0.5, 0, 0, y)
@@ -976,6 +1082,10 @@ function HUD.build()
 			if luckBanner then
 				luckBanner.Position = UDim2.new(0.5, 0, 0, y)
 				luckBanner.Size = UDim2.fromOffset(320, 30)
+			end
+			if friendBadge then
+				friendBadge.Size = UDim2.fromOffset(180, 30)
+				friendBadge.Position = UDim2.new(1, -192, 0, topBottom + 8)
 			end
 			-- Keep the hint clear of the left rail and below any active banners.
 			hintLabel.Visible = true
@@ -1411,7 +1521,12 @@ local function renderKingdom()
 	end)
 	local income = 0
 	for _, d in state.inventory.dragons or {} do income += Species.get(d.speciesId).incomePerMinute * Eggs.mutationMultiplier(d.mutation) end
-	emptyNote(panelBody, "Your roost earns about " .. Util.formatNumber(math.floor(income)) .. " gold per minute before bonuses.")
+	local rebMult = (state.retention and state.retention.rebirth and state.retention.rebirth.multiplier) or 1
+	local frMult = (state.retention and state.retention.friends and state.retention.friends.multiplier) or 1
+	local bonusNote = ""
+	if rebMult > 1 then bonusNote ..= string.format("  ·  Rebirth %.1fx", rebMult) end
+	if frMult > 1 then bonusNote ..= string.format("  ·  Friends +%d%%", math.floor((frMult - 1) * 100 + 0.5)) end
+	emptyNote(panelBody, "Your roost earns about " .. Util.formatNumber(math.floor(income * rebMult * frMult)) .. " gold/min" .. bonusNote .. " (before Kingdom/VIP bonuses).")
 end
 
 local function renderPowers()
@@ -1454,7 +1569,411 @@ local function renderDivine()
 	end
 end
 
-local function renderPanel()
+local renderPanel: () -> ()
+
+local function renderRewards()
+	local ret = state.retention or {}
+	local pt = ret.playtime or { elapsed = 0, claimed = {} }
+	local streak = ret.streak or { count = 0, nextDay = 1, canClaim = false }
+	local elapsed = math.max(0, math.floor(os.clock() - state.sessionStartLocal))
+
+	-- Tab switcher: Playtime Rewards vs 7-Day Login Streak
+	local tabBar = new("Frame", { Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1, LayoutOrder = 1 }, panelBody)
+	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, tabBar)
+	local ptTab = new("TextButton", {
+		Size = UDim2.new(0.5, -4, 0, 44),
+		BackgroundColor3 = state.rewardsTab == "playtime" and GREEN or CARD2,
+		Text = "PLAYTIME REWARDS",
+		Font = Enum.Font.GothamBlack,
+		TextColor3 = state.rewardsTab == "playtime" and INK or TEXT,
+		TextScaled = true,
+		LayoutOrder = 1,
+	}, tabBar)
+	corner(10, ptTab)
+	pad(6, ptTab)
+	ptTab.MouseButton1Click:Connect(function()
+		Sfx.play("ui_click")
+		state.rewardsTab = "playtime"
+		renderPanel()
+	end)
+	local stTab = new("TextButton", {
+		Size = UDim2.new(0.5, -4, 0, 44),
+		BackgroundColor3 = state.rewardsTab == "streak" and GOLD or CARD2,
+		Text = streak.canClaim and "7-DAY STREAK  ·  READY!" or "7-DAY STREAK",
+		Font = Enum.Font.GothamBlack,
+		TextColor3 = state.rewardsTab == "streak" and INK or TEXT,
+		TextScaled = true,
+		LayoutOrder = 2,
+	}, tabBar)
+	corner(10, stTab)
+	pad(6, stTab)
+	stTab.MouseButton1Click:Connect(function()
+		Sfx.play("ui_click")
+		state.rewardsTab = "streak"
+		renderPanel()
+	end)
+
+	if state.rewardsTab == "playtime" then
+		textLabel(panelBody, {
+			Text = "SESSION PLAYTIME  ·  " .. Util.formatTime(elapsed) .. "  (resets each session)",
+			Size = UDim2.new(1, 0, 0, 22),
+			TextColor3 = TEAL,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Font = Enum.Font.GothamBold,
+			LayoutOrder = 2,
+		})
+		local compact = isCompact()
+		for i, def in Config.PLAYTIME_REWARDS do
+			local r = row(panelBody, compact and 74 or 94)
+			r.LayoutOrder = 10 + i
+			local claimed = pt.claimed and pt.claimed[def.id] == true
+			local ready = (not claimed) and elapsed >= def.seconds
+			stroke(claimed and MUTED or (ready and GREEN or CARD2), 1.5, 0.35, r)
+			textLabel(r, { Text = def.label .. " Milestone", Size = UDim2.new(1, -138, 0, 22), Position = UDim2.fromOffset(10, 10), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = ready and GREEN or TEXT, Font = Enum.Font.GothamBlack })
+			textLabel(r, { Text = def.rewardText, Size = UDim2.new(1, -138, 0, 36), Position = UDim2.fromOffset(10, 34), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = MUTED, Font = Enum.Font.GothamMedium, TextWrapped = true, TextScaled = false, TextSize = 13 })
+			local btnText = claimed and "CLAIMED" or (ready and "CLAIM" or Util.formatTime(def.seconds - elapsed))
+			local btn = new("TextButton", {
+				Size = UDim2.fromOffset(116, 44),
+				Position = UDim2.new(1, -10, 0.5, 0),
+				AnchorPoint = Vector2.new(1, 0.5),
+				BackgroundColor3 = claimed and CARD or (ready and GREEN or CARD),
+				Text = btnText,
+				Font = Enum.Font.GothamBlack,
+				TextColor3 = claimed and MUTED or (ready and INK or TEAL),
+				TextScaled = true,
+				Active = ready,
+				AutoButtonColor = ready,
+			}, r)
+			corner(10, btn)
+			pad(6, btn)
+			if not claimed then
+				table.insert(playtimeButtons, { id = def.id, seconds = def.seconds, btn = btn })
+				local rewardId = def.id
+				btn.MouseButton1Click:Connect(function()
+					Sfx.play("ui_click")
+					request(Net.REQ.CLAIM_PLAYTIME, { id = rewardId })
+				end)
+			end
+		end
+	else
+		local summary = row(panelBody, 66)
+		summary.LayoutOrder = 2
+		stroke(GOLD, 1.5, 0.3, summary)
+		textLabel(summary, {
+			Text = string.format("CURRENT STREAK: %d / 7 DAYS", streak.count or 0),
+			Size = UDim2.new(1, -156, 0, 24),
+			Position = UDim2.fromOffset(10, 10),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = GOLD,
+			Font = Enum.Font.GothamBlack,
+		})
+		textLabel(summary, {
+			Text = streak.canClaim and ("Day " .. tostring(streak.nextDay) .. " reward is ready to claim!") or "Today's reward claimed. Return tomorrow (UTC) to keep your streak!",
+			Size = UDim2.new(1, -156, 0, 24),
+			Position = UDim2.fromOffset(10, 36),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = MUTED,
+			Font = Enum.Font.GothamMedium,
+			TextScaled = false,
+			TextSize = 13,
+		})
+		local claimBtn = new("TextButton", {
+			Size = UDim2.fromOffset(132, 44),
+			Position = UDim2.new(1, -10, 0.5, 0),
+			AnchorPoint = Vector2.new(1, 0.5),
+			BackgroundColor3 = streak.canClaim and GOLD or CARD,
+			Text = streak.canClaim and ("CLAIM DAY " .. tostring(streak.nextDay)) or "CLAIMED TODAY",
+			Font = Enum.Font.GothamBlack,
+			TextColor3 = streak.canClaim and INK or MUTED,
+			TextScaled = true,
+			Active = streak.canClaim == true,
+			AutoButtonColor = streak.canClaim == true,
+		}, summary)
+		corner(10, claimBtn)
+		pad(6, claimBtn)
+		if streak.canClaim then
+			claimBtn.MouseButton1Click:Connect(function()
+				Sfx.play("ui_click")
+				request(Net.REQ.CLAIM_STREAK, {})
+			end)
+		end
+		for i, def in Config.STREAK_REWARDS do
+			local r = row(panelBody, 62)
+			r.LayoutOrder = 10 + i
+			local done = (streak.count or 0) >= def.day
+			local isNext = streak.canClaim and streak.nextDay == def.day
+			local accent = def.guaranteedRareDragon and PURPLE or (isNext and GOLD or (done and GREEN or CARD2))
+			stroke(accent, isNext and 2 or 1.5, isNext and 0.1 or 0.4, r)
+			textLabel(r, {
+				Text = "DAY " .. tostring(def.day) .. (def.guaranteedRareDragon and "  ·  JACKPOT" or ""),
+				Size = UDim2.new(1, -120, 0, 22),
+				Position = UDim2.fromOffset(10, 8),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextColor3 = def.guaranteedRareDragon and PURPLE or (isNext and GOLD or TEXT),
+				Font = Enum.Font.GothamBlack,
+			})
+			textLabel(r, {
+				Text = def.rewardText,
+				Size = UDim2.new(1, -120, 0, 22),
+				Position = UDim2.fromOffset(10, 32),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextColor3 = MUTED,
+				Font = Enum.Font.GothamMedium,
+			})
+			textLabel(r, {
+				Text = done and "DONE" or (isNext and "TODAY" or "LOCKED"),
+				Size = UDim2.fromOffset(96, 28),
+				Position = UDim2.new(1, -10, 0.5, 0),
+				AnchorPoint = Vector2.new(1, 0.5),
+				TextColor3 = done and GREEN or (isNext and GOLD or MUTED),
+				Font = Enum.Font.GothamBlack,
+			})
+		end
+	end
+end
+
+local function renderIndex()
+	local ret = state.retention or {}
+	local idx = ret.dragonIndex or { species = {}, mutations = {}, discoveredCount = 0, totalSpecies = #Species.List, completedFamilies = {}, speedBonus = 0, luckBonus = 0, mutationCounts = { Volcanic = 0, Frost = 0, Void = 0 } }
+	local speciesMap = idx.species or {}
+	local mutMap = idx.mutations or {}
+	local mutCounts = idx.mutationCounts or { Volcanic = 0, Frost = 0, Void = 0 }
+
+	-- Summary card: total discovered, mutations, and permanent set perks
+	local sum = row(panelBody, 84)
+	sum.LayoutOrder = 1
+	stroke(TEAL, 1.5, 0.25, sum)
+	textLabel(sum, {
+		Text = string.format("DRAGON INDEX  ·  %d / %d DISCOVERED  ·  %d SETS COMPLETE", idx.discoveredCount or 0, idx.totalSpecies or #Species.List, #(idx.completedFamilies or {})),
+		Size = UDim2.new(1, -20, 0, 22),
+		Position = UDim2.fromOffset(10, 8),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = TEAL,
+		Font = Enum.Font.GothamBlack,
+	})
+	textLabel(sum, {
+		Text = string.format("Active Set Perks:  +%d%% Walkspeed   ·   +%d%% Egg Luck", math.floor((idx.speedBonus or 0) * 100 + 0.5), math.floor((idx.luckBonus or 0) * 100 + 0.5)),
+		Size = UDim2.new(1, -20, 0, 20),
+		Position = UDim2.fromOffset(10, 34),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = GOLD,
+		Font = Enum.Font.GothamBold,
+	})
+	textLabel(sum, {
+		Text = string.format("Mutations Found:  Volcanic %d  ·  Frost %d  ·  Void %d", mutCounts.Volcanic or 0, mutCounts.Frost or 0, mutCounts.Void or 0),
+		Size = UDim2.new(1, -20, 0, 18),
+		Position = UDim2.fromOffset(10, 56),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = MUTED,
+		Font = Enum.Font.GothamMedium,
+	})
+
+	-- Region filter strip (Regions 1..15) so all 300 species browse smoothly on mobile & desktop
+	local regBar = new("Frame", { Size = UDim2.new(1, 0, 0, 38), BackgroundTransparency = 1, LayoutOrder = 2 }, panelBody)
+	new("UIGridLayout", {
+		CellSize = UDim2.new(1 / 8, -4, 0, 18),
+		CellPadding = UDim2.fromOffset(4, 2),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		FillDirection = Enum.FillDirection.Horizontal,
+		FillDirectionMaxCells = 8,
+	}, regBar)
+	for rId = 1, 15 do
+		local active = state.indexRegion == rId
+		local rb = new("TextButton", {
+			BackgroundColor3 = active and TEAL or CARD2,
+			Text = "R" .. tostring(rId),
+			Font = Enum.Font.GothamBlack,
+			TextColor3 = active and INK or MUTED,
+			TextScaled = true,
+			LayoutOrder = rId,
+		}, regBar)
+		corner(6, rb)
+		local targetRegion = rId
+		rb.MouseButton1Click:Connect(function()
+			Sfx.play("ui_click")
+			state.indexRegion = targetRegion
+			renderPanel()
+		end)
+	end
+
+	local order = 10
+	for famIdx, family in Families.List do
+		if family.regionId == state.indexRegion then
+			local members = Species.forFamily(family.id)
+			local found = 0
+			for _, sp in members do
+				if speciesMap[sp.id] then found += 1 end
+			end
+			local complete = #members > 0 and found >= #members
+			local perkLabel = (famIdx % 2 == 1) and "+10% Walkspeed" or "+15% Egg Luck"
+			order += 1
+			local header = row(panelBody, 48)
+			header.LayoutOrder = order
+			stroke(complete and GREEN or CARD2, 1.5, 0.25, header)
+			textLabel(header, {
+				Text = string.upper(family.name) .. " SET  (" .. tostring(found) .. "/" .. tostring(#members) .. ")",
+				Size = UDim2.new(1, -150, 0, 22),
+				Position = UDim2.fromOffset(10, 6),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextColor3 = complete and GREEN or GOLD,
+				Font = Enum.Font.GothamBlack,
+			})
+			textLabel(header, {
+				Text = "Set Perk: " .. perkLabel .. (complete and "  ·  UNLOCKED" or ""),
+				Size = UDim2.new(1, -20, 0, 16),
+				Position = UDim2.fromOffset(10, 28),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextColor3 = complete and TEAL or MUTED,
+				Font = Enum.Font.GothamMedium,
+			})
+			for _, sp in members do
+				order += 1
+				local discovered = speciesMap[sp.id] == true
+				local r = row(panelBody, 54)
+				r.LayoutOrder = order
+				r.BackgroundColor3 = discovered and CARD2 or INK
+				local swatch = new("Frame", {
+					Size = UDim2.fromOffset(34, 34),
+					Position = UDim2.fromOffset(10, 10),
+					BackgroundColor3 = discovered and sp.colors.primary or Color3.fromRGB(28, 26, 40),
+				}, r)
+				corner(17, swatch)
+				stroke(discovered and sp.colors.accent or Color3.fromRGB(58, 54, 78), 2, 0.2, swatch)
+				if not discovered then
+					textLabel(swatch, { Text = "?", Size = UDim2.fromScale(1, 1), TextColor3 = MUTED, Font = Enum.Font.GothamBlack })
+				end
+				textLabel(r, {
+					Text = discovered and sp.name or "???  (Undiscovered)",
+					Size = UDim2.new(1, -186, 0, 20),
+					Position = UDim2.fromOffset(54, 8),
+					TextXAlignment = Enum.TextXAlignment.Left,
+					TextColor3 = discovered and TEXT or MUTED,
+					Font = Enum.Font.GothamBold,
+				})
+				textLabel(r, {
+					Text = discovered and (sp.rarity .. "  ·  " .. sp.element) or (sp.rarity .. "  ·  Hatch to unlock"),
+					Size = UDim2.new(1, -186, 0, 16),
+					Position = UDim2.fromOffset(54, 30),
+					TextXAlignment = Enum.TextXAlignment.Left,
+					TextColor3 = discovered and rarityColor(sp.rarity) or Color3.fromRGB(108, 102, 126),
+					Font = Enum.Font.GothamMedium,
+				})
+				-- Volcanic / Frost / Void mutation badges
+				local spMuts = mutMap[sp.id] or {}
+				local badgeRow = new("Frame", {
+					Size = UDim2.fromOffset(124, 24),
+					Position = UDim2.new(1, -10, 0.5, 0),
+					AnchorPoint = Vector2.new(1, 0.5),
+					BackgroundTransparency = 1,
+				}, r)
+				new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Center }, badgeRow)
+				local mutDefs = {
+					{ key = "Volcanic", tag = "VOL", col = CORAL },
+					{ key = "Frost", tag = "FRS", col = TEAL },
+					{ key = "Void", tag = "VOD", col = PURPLE },
+				}
+				for _, md in mutDefs do
+					local hasMut = spMuts[md.key] == true
+					local chip = new("Frame", {
+						Size = UDim2.fromOffset(38, 22),
+						BackgroundColor3 = hasMut and md.col or CARD,
+						BackgroundTransparency = hasMut and 0.1 or 0.4,
+					}, badgeRow)
+					corner(6, chip)
+					textLabel(chip, {
+						Text = md.tag,
+						Size = UDim2.fromScale(1, 1),
+						TextColor3 = hasMut and INK or Color3.fromRGB(92, 86, 110),
+						Font = Enum.Font.GothamBlack,
+					})
+				end
+			end
+		end
+	end
+end
+
+local function renderRebirth()
+	local ret = state.retention or {}
+	local reb = ret.rebirth or { count = 0, multiplier = 1, nextMultiplier = 1.5, cost = Config.REBIRTH_BASE_COINS, minTier = Config.REBIRTH_MIN_KINGDOM_TIER, canRebirth = false, reason = "need_kingdom_tier", rankTitle = nil, rankColorHex = nil }
+	local rankColor = GOLD
+	if type(reb.rankColorHex) == "string" then
+		local okHex, parsed = pcall(Color3.fromHex, reb.rankColorHex)
+		if okHex and parsed then rankColor = parsed end
+	end
+
+	local card = row(panelBody, 112)
+	card.LayoutOrder = 1
+	stroke(CORAL, 2, 0.2, card)
+	textLabel(card, {
+		Text = "REBIRTHS:  " .. tostring(reb.count or 0) .. (reb.rankTitle and ("   ·   " .. string.upper(reb.rankTitle)) or ""),
+		Size = UDim2.new(1, -20, 0, 26),
+		Position = UDim2.fromOffset(10, 10),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = rankColor,
+		Font = Enum.Font.GothamBlack,
+	})
+	textLabel(card, {
+		Text = string.format("Current Permanent Income Multiplier:  %.1fx   →   Next:  %.1fx", reb.multiplier or 1, reb.nextMultiplier or 1.5),
+		Size = UDim2.new(1, -20, 0, 22),
+		Position = UDim2.fromOffset(10, 42),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = GOLD,
+		Font = Enum.Font.GothamBold,
+	})
+	textLabel(card, {
+		Text = string.format("Requirements:  Kingdom Tier %d+   ·   %s Gold", reb.minTier or 2, Util.formatNumber(reb.cost or Config.REBIRTH_BASE_COINS)),
+		Size = UDim2.new(1, -20, 0, 22),
+		Position = UDim2.fromOffset(10, 72),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = reb.canRebirth and GREEN or MUTED,
+		Font = Enum.Font.GothamBold,
+	})
+
+	local info = row(panelBody, 76)
+	info.LayoutOrder = 2
+	textLabel(info, {
+		Text = "RESETS: Coins & Treadmill Tier",
+		Size = UDim2.new(1, -20, 0, 22),
+		Position = UDim2.fromOffset(10, 10),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = CORAL,
+		Font = Enum.Font.GothamBold,
+	})
+	textLabel(info, {
+		Text = "KEEPS: Dragons, Kingdom Tier, Dragon Index, Streak, VIP & Gamepasses. Unlocks overhead Rank Title!",
+		Size = UDim2.new(1, -20, 0, 34),
+		Position = UDim2.fromOffset(10, 34),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = TEXT,
+		Font = Enum.Font.GothamMedium,
+		TextWrapped = true,
+		TextScaled = false,
+		TextSize = 13,
+	})
+
+	local btn = new("TextButton", {
+		Size = UDim2.new(1, 0, 0, 50),
+		BackgroundColor3 = reb.canRebirth and CORAL or CARD2,
+		Text = reb.canRebirth and string.format("REBIRTH NOW  (%.1fx INCOME)", reb.nextMultiplier or 1.5) or (reb.reason == "need_kingdom_tier" and ("NEED KINGDOM TIER " .. tostring(reb.minTier or 2)) or ("NEED " .. Util.formatNumber(reb.cost or Config.REBIRTH_BASE_COINS) .. " GOLD")),
+		Font = Enum.Font.GothamBlack,
+		TextColor3 = reb.canRebirth and INK or MUTED,
+		TextScaled = true,
+		Active = reb.canRebirth == true,
+		AutoButtonColor = reb.canRebirth == true,
+		LayoutOrder = 3,
+	}, panelBody)
+	corner(12, btn)
+	pad(8, btn)
+	if reb.canRebirth then
+		btn.MouseButton1Click:Connect(function()
+			Sfx.play("ui_click")
+			request(Net.REQ.REBIRTH, {})
+		end)
+	end
+end
+
+renderPanel = function()
+	playtimeButtons = {}
 	clearChildren(panelBody)
 	local kind = state.panel
 	if kind == "eggs" then renderEggs()
@@ -1464,6 +1983,9 @@ local function renderPanel()
 	elseif kind == "powers" then renderPowers()
 	elseif kind == "trophies" then renderTrophies()
 	elseif kind == "divine" then renderDivine()
+	elseif kind == "rewards" then renderRewards()
+	elseif kind == "index" then renderIndex()
+	elseif kind == "rebirth" then renderRebirth()
 	end
 end
 
@@ -1476,6 +1998,8 @@ function HUD.open(kind: string)
 	if starterPopup then starterPopup.Visible = false end
 	if kind == "shop" then
 		request(Net.REQ.SHOP_OPENED, {})
+	elseif kind == "rewards" or kind == "index" or kind == "rebirth" then
+		request(Net.REQ.SYNC_RETENTION, {})
 	end
 	renderPanel()
 end
@@ -1483,6 +2007,7 @@ end
 function HUD.close()
 	Sfx.play("ui_close")
 	state.panel = nil
+	playtimeButtons = {}
 	overlay.Visible = false
 	clearChildren(panelBody)
 	updateStarterPopup()
@@ -1814,6 +2339,14 @@ function HUD.onEvent(kind: string, payload: any)
 			table.insert(state.inventory.dragons, payload.dragon)
 			HUD.toast("Hatched " .. payload.dragon.name .. "!", "good")
 			HUD.reward(0, payload.dragon.name .. " joined your roost")
+			if payload.firstHatch == true and firstHatchPopup and payload.dragon then
+				local sp = Species.get(payload.dragon.speciesId)
+				local mutPrefix = payload.dragon.mutation and (payload.dragon.mutation .. " ") or ""
+				firstHatchTitle.Text = mutPrefix .. payload.dragon.name
+				firstHatchDetail.Text = string.format("%s  ·  %s  ·  Earns %s gold/min in your roost!", sp.rarity, sp.element, Util.formatNumber(sp.incomePerMinute * Eggs.mutationMultiplier(payload.dragon.mutation)))
+				firstHatchPopup.Visible = true
+				Sfx.play("reward")
+			end
 		elseif payload.action == "removed" then
 			for i, d in state.inventory.dragons do if d.uid == payload.uid then table.remove(state.inventory.dragons, i) break end end
 		end
@@ -1959,10 +2492,47 @@ function HUD.onEvent(kind: string, payload: any)
 			end
 			if HUD.layout then HUD.layout() end
 		end
+	elseif kind == Net.EV.RETENTION then
+		if payload then
+			state.retention = payload
+			if payload.playtime and type(payload.playtime.elapsed) == "number" then
+				state.sessionStartLocal = os.clock() - math.max(0, payload.playtime.elapsed)
+			end
+			if friendBadge and payload.friends then
+				local count = math.max(0, math.floor(tonumber(payload.friends.count) or 0))
+				local pct = math.max(0, math.floor(tonumber(payload.friends.bonusPercent) or 0))
+				local wasVis = friendBadge.Visible
+				friendBadge.Visible = count > 0
+				if count > 0 then
+					friendBadgeLabel.Text = string.format("+%d%% FRIENDS (%d)", pct, count)
+				end
+				if wasVis ~= friendBadge.Visible and HUD.layout then HUD.layout() end
+			end
+			if state.panel == "rewards" or state.panel == "index" or state.panel == "rebirth" or state.panel == "kingdom" then
+				renderPanel()
+			end
+		end
 	end
 end
 
 function HUD.tick()
+	if state.panel == "rewards" and state.rewardsTab == "playtime" and #playtimeButtons > 0 then
+		local elapsed = math.max(0, math.floor(os.clock() - state.sessionStartLocal))
+		for _, entry in playtimeButtons do
+			if entry.btn and entry.btn.Parent then
+				local ready = elapsed >= entry.seconds
+				if ready then
+					entry.btn.Text = "CLAIM"
+					entry.btn.BackgroundColor3 = GREEN
+					entry.btn.TextColor3 = INK
+					entry.btn.Active = true
+					entry.btn.AutoButtonColor = true
+				else
+					entry.btn.Text = Util.formatTime(entry.seconds - elapsed)
+				end
+			end
+		end
+	end
 	if state.speedBoostEndsAtLocal > 0 then
 		local boostLeft = math.max(0, state.speedBoostEndsAtLocal - os.clock())
 		if boostLeft > 0 then

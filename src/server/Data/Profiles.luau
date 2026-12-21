@@ -56,6 +56,9 @@ export type Profile = {
 	instantHatchTokens: number,
 	speedBoostUntil: number,
 	onboarding: { [string]: boolean },
+	streak: { count: number, lastClaimDay: number },
+	dragonIndex: { species: { [string]: boolean }, mutations: { [string]: { [string]: boolean } } },
+	rebirths: number,
 }
 
 local cache: { [number]: Profile } = {}
@@ -97,6 +100,9 @@ function Profiles.new(userId: number, name: string): Profile
 		instantHatchTokens = 0,
 		speedBoostUntil = 0,
 		onboarding = {},
+		streak = { count = 0, lastClaimDay = 0 },
+		dragonIndex = { species = {}, mutations = {} },
+		rebirths = 0,
 	}
 end
 
@@ -200,6 +206,54 @@ function Profiles.sanitize(raw: any, userId: number, name: string): Profile
 			end
 		end
 	end
+	if type(raw.streak) == "table" then
+		p.streak.count = math.clamp(math.floor(tonumber(raw.streak.count) or 0), 0, 7)
+		p.streak.lastClaimDay = math.max(0, math.floor(tonumber(raw.streak.lastClaimDay) or 0))
+	end
+	if type(raw.dragonIndex) == "table" then
+		if type(raw.dragonIndex.species) == "table" then
+			for spId, discovered in raw.dragonIndex.species do
+				if type(spId) == "string" and #spId <= 64 and discovered == true then
+					p.dragonIndex.species[spId] = true
+				end
+			end
+		end
+		if type(raw.dragonIndex.mutations) == "table" then
+			for spId, mutMap in raw.dragonIndex.mutations do
+				if type(spId) == "string" and #spId <= 64 and type(mutMap) == "table" then
+					local cleanMap: { [string]: boolean } = {}
+					local hasAny = false
+					for mutName, owned in mutMap do
+						if (mutName == "Volcanic" or mutName == "Frost" or mutName == "Void") and owned == true then
+							cleanMap[mutName] = true
+							hasAny = true
+						end
+					end
+					if hasAny then
+						p.dragonIndex.mutations[spId] = cleanMap
+					end
+				end
+			end
+		end
+	end
+	-- Backfill Dragon Index from existing collection and owned dragons.
+	for spId in p.collection do
+		p.dragonIndex.species[spId] = true
+	end
+	for _, d in p.dragons do
+		if type(d.speciesId) == "string" then
+			p.dragonIndex.species[d.speciesId] = true
+			if d.mutation == "Volcanic" or d.mutation == "Frost" or d.mutation == "Void" then
+				local m = p.dragonIndex.mutations[d.speciesId]
+				if not m then
+					m = {}
+					p.dragonIndex.mutations[d.speciesId] = m
+				end
+				m[d.mutation] = true
+			end
+		end
+	end
+	p.rebirths = math.max(0, math.floor(tonumber(raw.rebirths) or 0))
 	return p
 end
 
@@ -398,6 +452,8 @@ function Profiles.summary(profile: Profile)
 		instantHatchTokens = math.max(0, math.floor(tonumber(profile.instantHatchTokens) or 0)),
 		speedBoostUntil = tonumber(profile.speedBoostUntil) or 0,
 		speedBoostRemaining = math.max(0, (tonumber(profile.speedBoostUntil) or 0) - os.time()),
+		rebirths = math.max(0, math.floor(tonumber(profile.rebirths) or 0)),
+		onboarding = profile.onboarding or {},
 	}
 end
 

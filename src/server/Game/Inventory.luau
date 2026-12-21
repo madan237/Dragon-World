@@ -15,6 +15,7 @@ local Runtime = require(script.Parent.Runtime)
 local Profiles = require(script.Parent.Parent.Data.Profiles)
 local Kingdoms = require(script.Parent.Kingdoms)
 local Products = require(script.Parent.Products)
+local Retention = require(script.Parent.Retention)
 
 local Inventory = {}
 -- Hook set by Session for AnalyticsService onboarding funnel events.
@@ -212,9 +213,11 @@ function Inventory.startHatch(player: Player, uid: string): boolean
 		Runtime.toast(player, "All hatchery slots are busy.", "bad")
 		return false
 	end
-	Eggs.startIncubation(egg, os.time())
+	local isFirstHatch = (profile.stats.hatches or 0) == 0 and (not profile.onboarding or profile.onboarding.HatchedFirstDragon ~= true)
+	local overrideSeconds = isFirstHatch and (Config.FIRST_HATCH_SECONDS or 5) or nil
+	Eggs.startIncubation(egg, os.time(), overrideSeconds)
 	Profiles.markDirty(player.UserId)
-	Net.send(player, Net.EV.EGG, { action = "incubating", egg = { uid = egg.uid, readyAt = egg.readyAt } })
+	Net.send(player, Net.EV.EGG, { action = "incubating", egg = { uid = egg.uid, readyAt = egg.readyAt, isFirstHatch = isFirstHatch } })
 	return true
 end
 
@@ -257,7 +260,9 @@ local function completeHatch(player: Player, profile: any, egg: any, index: numb
 		obtainedAt = os.time(),
 	}
 	table.insert(profile.dragons, dragon)
+	local isFirstHatch = (profile.stats.hatches or 0) == 0 and (not profile.onboarding or profile.onboarding.HatchedFirstDragon ~= true)
 	Profiles.addCollection(profile, sp.id)
+	local _, _, completedFamily = Retention.recordDiscovery(profile, sp.id, egg.mutation)
 	local teamLimit = Config.TEAM_SIZE + Products.extraDragonSlots(player)
 	if #profile.team < teamLimit then table.insert(profile.team, dragon.uid) end
 	if sp.divine then profile.divineHatches += 1 end
@@ -267,6 +272,7 @@ local function completeHatch(player: Player, profile: any, egg: any, index: numb
 		action = "hatched",
 		dragon = { uid = dragon.uid, speciesId = dragon.speciesId, name = dragon.name, rarity = dragon.rarity, sizeClass = dragon.sizeClass, element = dragon.element, mutation = dragon.mutation },
 		mutation = egg.mutation,
+		firstHatch = isFirstHatch,
 		-- Placed-egg anchor for the client-side hatch cinematic.
 		position = hatchPos,
 	})
@@ -278,9 +284,13 @@ local function completeHatch(player: Player, profile: any, egg: any, index: numb
 	if plotId then
 		Kingdoms.rebuild(plotId)
 	end
+	if completedFamily then
+		Runtime.toast(player, "Dragon Index set complete: " .. completedFamily .. "! Permanent perk unlocked!", "good")
+	end
 	if Inventory.onHatch then
 		pcall(Inventory.onHatch, player)
 	end
+	Retention.sync(player)
 	return true
 end
 

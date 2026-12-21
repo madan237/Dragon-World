@@ -215,6 +215,40 @@ Config.MUTATION_EVENTS = {
 	},
 }
 
+-- First-60s onboarding & Retention / Progression (Sprint 3) ----------------
+Config.FIRST_HATCH_SECONDS = 5
+Config.PLAYTIME_REWARDS = {
+	{ id = "pt_5m", minutes = 5, seconds = 300, label = "5 Min", rewardText = "+400 Gold", coins = 400 },
+	{ id = "pt_15m", minutes = 15, seconds = 900, label = "15 Min", rewardText = "+1,200 Gold · 2x Speed (5m)", coins = 1200, speedBoostSeconds = 300 },
+	{ id = "pt_30m", minutes = 30, seconds = 1800, label = "30 Min", rewardText = "+3,000 Gold · 2x Speed (10m)", coins = 3000, speedBoostSeconds = 600 },
+	{ id = "pt_60m", minutes = 60, seconds = 3600, label = "60 Min", rewardText = "+6,500 Gold · 1 Instant Hatch Token", coins = 6500, instantHatchTokens = 1 },
+}
+Config.STREAK_REWARDS = {
+	{ day = 1, label = "Day 1", rewardText = "+350 Gold", coins = 350 },
+	{ day = 2, label = "Day 2", rewardText = "+750 Gold", coins = 750 },
+	{ day = 3, label = "Day 3", rewardText = "+1,500 Gold · 2x Speed (5m)", coins = 1500, speedBoostSeconds = 300 },
+	{ day = 4, label = "Day 4", rewardText = "+2,500 Gold", coins = 2500 },
+	{ day = 5, label = "Day 5", rewardText = "+4,000 Gold · 1 Hatch Token", coins = 4000, instantHatchTokens = 1 },
+	{ day = 6, label = "Day 6", rewardText = "+6,000 Gold · 2x Speed (10m)", coins = 6000, speedBoostSeconds = 600 },
+	{ day = 7, label = "Day 7", rewardText = "Rare Dragon + 8,000 Gold", coins = 8000, guaranteedRareDragon = true },
+}
+Config.FRIEND_INCOME_BONUS = 0.10 -- +10% passive income per Roblox friend in server
+Config.FRIEND_INCOME_CAP = 0.50
+Config.INDEX_SPEED_PER_SET = 0.10 -- +10% walkspeed per completed speed family set
+Config.INDEX_SPEED_CAP = 0.50
+Config.INDEX_LUCK_PER_SET = 0.15 -- +15% egg luck per completed luck family set
+Config.INDEX_LUCK_CAP = 0.75
+Config.REBIRTH_BASE_COINS = 25000
+Config.REBIRTH_COST_SCALE = 2.2
+Config.REBIRTH_MIN_KINGDOM_TIER = 2
+Config.REBIRTH_INCOME_PER_COUNT = 0.50 -- +50% permanent stacking income per rebirth
+Config.REBIRTH_RANKS = {
+	{ min = 1, title = "Dragon Lord", colorHex = "#6CE5FF" },
+	{ min = 3, title = "Sky Sovereign", colorHex = "#C285FF" },
+	{ min = 5, title = "Mythic Emperor", colorHex = "#FF9E44" },
+	{ min = 10, title = "Eternal Ascendant", colorHex = "#FFE159" },
+}
+
 -- Training -----------------------------------------------------------------
 Config.TRAIN_POINTS_PER_LEVEL = 45
 Config.TRAIN_BASE_RATE = 2.4

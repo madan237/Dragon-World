@@ -120,12 +120,13 @@ function Eggs.isReady(egg: EggItem, now: number): boolean
 	return egg.incubating and not egg.hatched and now >= egg.readyAt
 end
 
-function Eggs.startIncubation(egg: EggItem, now: number): boolean
+function Eggs.startIncubation(egg: EggItem, now: number, overrideSeconds: number?): boolean
 	if egg.incubating or egg.hatched then return false end
 	local size = Sizes.get(egg.sizeClass)
+	local duration = (type(overrideSeconds) == "number" and overrideSeconds > 0) and overrideSeconds or size.hatchSeconds
 	egg.incubating = true
 	egg.incubatedAt = now
-	egg.readyAt = now + size.hatchSeconds
+	egg.readyAt = now + duration
 	return true
 end
 

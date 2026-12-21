@@ -10,6 +10,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
 
 local Runtime = {}
+Runtime.speedMultiplierHook = nil :: ((any) -> number)?
 
 function Runtime.player(userId: number): Player?
 	return Players:GetPlayerByUserId(userId)
@@ -55,6 +56,12 @@ end
 
 function Runtime.speed(profile): number
 	local base = Config.WALK_SPEED + (profile.speedLevel or 0) * Config.SPEED_PER_LEVEL
+	if Runtime.speedMultiplierHook then
+		local ok, mult = pcall(Runtime.speedMultiplierHook, profile)
+		if ok and type(mult) == "number" and mult > 0 then
+			base *= mult
+		end
+	end
 	if (tonumber(profile.speedBoostUntil) or 0) > os.time() then
 		base *= (Config.STARTER_PACK_SPEED_MULTIPLIER or 2)
 	end

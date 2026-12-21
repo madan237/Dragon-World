@@ -34,6 +34,7 @@ local Inventory = require(script.Parent.Inventory)
 local Kingdoms = require(script.Parent.Kingdoms)
 local Products = require(script.Parent.Products)
 local Events = require(script.Parent.Events)
+local Retention = require(script.Parent.Retention)
 
 local World = {}
 -- Hook set by Session for AnalyticsService onboarding funnel events.
@@ -718,7 +719,7 @@ function World.restockNest(nest: Nest, immediate: boolean, forcedRng: (() -> num
 	if not immediate and now() < nest.restockAt then return end
 	local family = Families.get(nest.familyId)
 	local rng = forcedRng or Util.rng(nest.id .. "_" .. tostring(math.floor(now())))
-	local species = Species.randomForFamily(family.id, rng, Products.serverLuckMultiplier())
+	local species = Species.randomForFamily(family.id, rng, Products.serverLuckMultiplier() * Retention.serverLuckMultiplier())
 	local mutation = Events.rollEggMutation(rng)
 	local holder = nest.model:FindFirstChild("Eggs") :: Folder
 	local visual = buildEggVisual(holder, species.id, mutation)
