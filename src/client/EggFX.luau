@@ -81,17 +81,14 @@ function EggFX.start()
 						e.carried = false
 					end
 					e.t += dt
-					if (e.base.Position - camPos).Magnitude < CULL then
+					if (model:GetPivot().Position - camPos).Magnitude < CULL then
+						-- Keep nest eggs firmly grounded in their nest bowls (never PivotTo a stale base).
 						local pulse = 0.5 + 0.5 * math.sin(e.t * 3.2 + e.phase)
-						model:PivotTo(e.base * CFrame.new(0, math.sin(e.t * 1.8 + e.phase) * 0.12, 0))
 						for _, f in e.flares do
 							f.Transparency = 0.55 - pulse * 0.45
 						end
-						if e.halo then
-							e.halo.Transparency = 0.55 + pulse * 0.2
-						end
 						if e.light then
-							e.light.Brightness = e.lightBase * (0.8 + pulse * 0.4)
+							e.light.Brightness = e.lightBase * (0.85 + pulse * 0.25)
 						end
 					end
 				end

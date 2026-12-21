@@ -105,7 +105,27 @@ local function findDragon(profile, uid: string)
 end
 
 local function eggSummary(egg: any): any
-	return { uid = egg.uid, speciesId = egg.speciesId, rarity = egg.rarity, sizeClass = egg.sizeClass, mutation = egg.mutation, placed = egg.placed == true }
+	return {
+		uid = egg.uid,
+		speciesId = egg.speciesId,
+		rarity = egg.rarity,
+		sizeClass = egg.sizeClass,
+		mutation = egg.mutation,
+		placed = egg.placed == true,
+		incubating = egg.incubating == true,
+		readyAt = egg.readyAt,
+	}
+end
+
+local function tryAutoIncubate(player: Player, profile: any, egg: any): boolean
+	if egg.hatched or egg.incubating then return false end
+	local slots = Eggs.incubatorSlots(profile.kingdom and profile.kingdom.tier or 0)
+	if Eggs.incubatingCount(profile.eggs) >= slots then return false end
+	local isFirstHatch = (profile.stats.hatches or 0) == 0 and (not profile.onboarding or profile.onboarding.HatchedFirstDragon ~= true)
+	local overrideSeconds = isFirstHatch and (Config.FIRST_HATCH_SECONDS or 5) or nil
+	Eggs.startIncubation(egg, os.time(), overrideSeconds)
+	Net.send(player, Net.EV.EGG, { action = "incubating", egg = { uid = egg.uid, readyAt = egg.readyAt, isFirstHatch = isFirstHatch } })
+	return true
 end
 
 -- Park a wilderness egg physically in the owner's kingdom pen. Called by
@@ -128,6 +148,7 @@ function Inventory.placeEgg(player: Player, eggInfo: any, source: string): any?
 	end
 	egg.placed = true
 	table.insert(profile.eggs, egg)
+	tryAutoIncubate(player, profile, egg)
 	Profiles.markDirty(player.UserId)
 	Net.send(player, Net.EV.EGG, { action = "placed", egg = eggSummary(egg) })
 	return egg
@@ -176,6 +197,7 @@ function Inventory.placeFromInventory(player: Player, uid: string?): boolean
 		return false
 	end
 	egg.placed = true
+	tryAutoIncubate(player, profile, egg)
 	Profiles.markDirty(player.UserId)
 	Kingdoms.rebuild(plotId)
 	Net.send(player, Net.EV.EGG, { action = "placed", egg = eggSummary(egg) })
@@ -183,7 +205,7 @@ function Inventory.placeFromInventory(player: Player, uid: string?): boolean
 	if eggPos then
 		Net.broadcast(Net.EV.FX, { kind = "egg_placed", position = eggPos })
 	end
-	Net.send(player, Net.EV.TOAST, { text = "Egg placed in your pen! Press Hatch Egg when you are ready.", kind = "good" })
+	Net.send(player, Net.EV.TOAST, { text = "Egg placed in your pen! Incubating now...", kind = "good" })
 	return true
 end
 
@@ -266,6 +288,13 @@ local function completeHatch(player: Player, profile: any, egg: any, index: numb
 	local _, _, completedFamily = Retention.recordDiscovery(profile, sp.id, egg.mutation)
 	local teamLimit = Config.TEAM_SIZE + Products.extraDragonSlots(player)
 	if #profile.team < teamLimit then table.insert(profile.team, dragon.uid) end
+	-- Automatically spawn newly hatched dragons in the player's Kingdom habitat so they animate and earn income visibly.
+	if profile.kingdom then
+		local displayLimit = math.max(1, Upgrades.kingdom(profile.kingdom.tier or 0).display) + Products.extraDragonSlots(player)
+		if #profile.displayed < displayLimit and not table.find(profile.displayed, dragon.uid) then
+			table.insert(profile.displayed, dragon.uid)
+		end
+	end
 	if sp.divine then profile.divineHatches += 1 end
 	profile.stats.hatches += 1
 	Profiles.markDirty(player.UserId)
@@ -472,14 +501,15 @@ function Inventory.displayDragon(player: Player, uid: string): boolean
 end
 
 function Inventory.tick()
+	local nowSec = os.time()
 	for _, profile in Runtime.all() do
 		local player = Runtime.player(profile.userId)
 		if player then
-			for _, egg in profile.eggs do
-				if egg.incubating and not egg.hatched and not egg.notified and os.time() >= egg.readyAt then
-					egg.notified = true
-					Net.send(player, Net.EV.EGG, { action = "ready", egg = { uid = egg.uid, speciesId = egg.speciesId } })
-					Net.send(player, Net.EV.TOAST, { text = Species.get(egg.speciesId).name .. " egg is ready to hatch!", kind = "good" })
+			for i = #profile.eggs, 1, -1 do
+				local egg = profile.eggs[i]
+				if egg and egg.incubating and not egg.hatched and nowSec >= (egg.readyAt or 0) then
+					-- Auto-complete hatching when the timer finishes so placed eggs crack, shatter, and spawn live dragons.
+					completeHatch(player, profile, egg, i)
 				end
 			end
 		end

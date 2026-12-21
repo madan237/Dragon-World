@@ -47,6 +47,7 @@ Net.REQ = {
 	CLAIM_STREAK = "claimStreak",
 	REBIRTH = "rebirth",
 	SYNC_RETENTION = "syncRetention",
+	SLOW_MODE = "slowMode",
 }
 
 -- Server -> client event kinds

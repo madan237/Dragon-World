@@ -55,9 +55,6 @@ type Guardian = {
 	untargetable: { [number]: number },
 	lastPosition: Vector3,
 	roarAt: number,
-	sleepUntil: number,
-	patrolUntil: number,
-	patrolAngle: number,
 }
 
 type Nest = {
@@ -388,7 +385,8 @@ local function buildEggVisual(parent: Instance, speciesId: string, mutation: str
 		model:SetAttribute("Mutation", mutation)
 	end
 	CollectionService:AddTag(model, "DK_CelestialEgg")
-	local h = math.clamp(2.4 + (tier - 1) * 0.11, 2.4, 3.2)
+	-- Section 6 size-tiered egg height (Tiny 0.8-1.2 .. Colossal 8-12 studs).
+	local h = math.clamp(design.height, 0.8, 12.0)
 	local w = h * 0.72
 	local shellMaterial = Enum.Material.SmoothPlastic
 	if tier >= 7 then
@@ -396,21 +394,28 @@ local function buildEggVisual(parent: Instance, speciesId: string, mutation: str
 	elseif tier >= 5 then
 		shellMaterial = Enum.Material.Marble
 	end
-	-- Sculpted egg mesh first (rune-banded for low tiers, celestial for Epic+),
-	-- tinted with the species shell colour so every species stays distinct.
-	local sculpted = Models.egg(model, Vector3.zero, h, Models.tintFor(design.shellColor, 0.42), tier < 4)
+	-- Always build a guaranteed-visible solid grounded 3D egg shell (using
+	-- ReplicatedStorage/BlenderAssets only when explicitly imported).
+	local blenderFolder = ReplicatedStorage:FindFirstChild("BlenderAssets")
+	local sculpted: BasePart? = nil
+	if blenderFolder and (blenderFolder:FindFirstChild("egg_common") or blenderFolder:FindFirstChild("egg_rare")) then
+		sculpted = Models.egg(model, Vector3.zero, h, Models.tintFor(design.shellColor, 0.42), tier < 4)
+	end
 	local body: BasePart
 	if sculpted then
 		body = sculpted
 		body.Name = "Shell"
+		body.Transparency = 0
 		if tier >= 5 then body.Reflectance = 0.14 end
 	else
 		local ball = Build.ball(model, CFrame.new(0, h * 0.5, 0), Vector3.new(w, h, w), design.shellColor, shellMaterial)
 		ball.Name = "Shell"
+		ball.Transparency = 0
 		if tier >= 5 then ball.Reflectance = 0.14 end
 		body = ball
 	end
-	-- Trim: polished colour bands low, neon gold rune bands high.
+	model.PrimaryPart = body
+	-- Trim: polished colour bands low, subtle gold accents high.
 	for i = 1, (sculpted and 0 or design.bandCount) do
 		local y = h * (i / (design.bandCount + 1))
 		local bandColor
@@ -423,7 +428,7 @@ local function buildEggVisual(parent: Instance, speciesId: string, mutation: str
 			size = Vector3.new(w * 1.02, h * 0.055, w * 1.02),
 			cf = CFrame.new(0, y, 0),
 			color = bandColor,
-			material = tier >= 4 and Enum.Material.Neon or Enum.Material.SmoothPlastic,
+			material = Enum.Material.SmoothPlastic,
 			shape = Enum.PartType.Ball,
 		}, model)
 		band.Name = "Band"
@@ -436,27 +441,15 @@ local function buildEggVisual(parent: Instance, speciesId: string, mutation: str
 				size = Vector3.new(0.14, h * 0.16, 0.42),
 				cf = CFrame.new(math.cos(a) * w * 0.5, h * 0.52, math.sin(a) * w * 0.5) * CFrame.Angles(0, -a, 0),
 				color = GOLD,
-				material = Enum.Material.Neon,
+				material = Enum.Material.SmoothPlastic,
 			}, model)
 			rune.Name = "Rune"
 		end
 	end
 	for i = 1, (sculpted and 0 or math.min(5, design.spotCount)) do
 		local a = (i / 5) * math.pi * 2
-		Build.ball(model, CFrame.new(math.cos(a) * w * 0.42, h * 0.45 + math.sin(a * 1.7) * h * 0.24, math.sin(a) * w * 0.42), Vector3.new(w * 0.14, w * 0.14, w * 0.14), design.accentColor, Enum.Material.Neon)
+		Build.ball(model, CFrame.new(math.cos(a) * w * 0.42, h * 0.45 + math.sin(a * 1.7) * h * 0.24, math.sin(a) * w * 0.42), Vector3.new(w * 0.14, w * 0.14, w * 0.14), design.accentColor, Enum.Material.SmoothPlastic)
 	end
-	-- Clean ground-seated species ring glow (no floating cubes or star blades above eggs).
-	local halo = Build.part({
-		size = Vector3.new(0.08, w * 1.85, w * 1.85),
-		cf = CFrame.new(0, 0.08, 0) * CFrame.Angles(0, 0, math.pi / 2),
-		color = tier >= 4 and design.accentColor:Lerp(GOLD, 0.35) or design.accentColor,
-		material = Enum.Material.Neon,
-		transparency = tier >= 4 and 0.42 or 0.58,
-		shape = Enum.PartType.Cylinder,
-	}, model)
-	halo.Name = "Halo"
-	halo.CanCollide = false
-	halo.CastShadow = false
 	-- Rising white-gold sparkles, brighter with rarity.
 	local sparkAnchor = Build.part({ name = "SparkAnchor", size = Vector3.new(0.2, 0.2, 0.2), cf = CFrame.new(0, h * 0.7, 0), color = Color3.new(1, 1, 1), transparency = 1 }, model)
 	local spark = Instance.new("ParticleEmitter")
@@ -657,9 +650,6 @@ function World.createNest(regionId: number, slot: number)
 		untargetable = {},
 		lastPosition = pos,
 		roarAt = 0,
-		sleepUntil = now() + 8 + slot * 3,
-		patrolUntil = 0,
-		patrolAngle = slot * 1.4,
 	}
 
 	local nest: Nest = {
@@ -710,7 +700,9 @@ function World.restockNest(nest: Nest, immediate: boolean, forcedRng: (() -> num
 	local mutation = Events.rollEggMutation(rng)
 	local holder = nest.model:FindFirstChild("Eggs") :: Folder
 	local visual = buildEggVisual(holder, species.id, mutation)
-	visual:PivotTo(CFrame.new(nest.position + Vector3.new(0, 0.9, 0)))
+	local design = Eggs.design(species.id)
+	local h = math.clamp(design.height, 0.8, 12.0)
+	visual:PivotTo(CFrame.new(nest.position + Vector3.new(0, 0.4 + h * 0.5, 0)))
 	local egg = {
 		uid = Util.uid("egg"),
 		speciesId = species.id,
@@ -1058,7 +1050,7 @@ function World.placeEgg(player: Player): boolean
 	Kingdoms.rebuild(plotId)
 	local eggPos = Kingdoms.placedEggPosition(plotId, stored.uid) or Kingdoms.penPosition(plotId) or root.Position
 	Net.broadcast(Net.EV.FX, { kind = "egg_placed", position = eggPos })
-	Net.send(player, Net.EV.TOAST, { text = "Egg placed in your pen! Press Hatch Egg when you are ready.", kind = "good" })
+	Net.send(player, Net.EV.TOAST, { text = "Egg placed in your pen! Incubating now...", kind = "good" })
 	return true
 end
 
@@ -1244,29 +1236,10 @@ function World.tick()
 		if root and root.Parent then
 			local targetPos = guardianTargetPosition(g)
 			if g.state == "sleep" then
-				root.CFrame = CFrame.new(g.home + Vector3.new(0, math.sin(t * 1.2 + nest.slot) * 0.1, 0))
+				-- Section 7: ordinary wild guardians strictly sleep beside their nest until an egg is stolen.
+				root.CFrame = CFrame.new(g.home + Vector3.new(0, math.sin(t * 1.2 + nest.slot) * 0.08, 0))
 				if not nest.egg and t >= nest.restockAt then
 					World.restockNest(nest, false)
-				end
-				if t >= g.sleepUntil then
-					g.patrolUntil = t + 8 + (nest.slot % 3) * 3
-					setGuardianState(g, "patrol")
-				end
-			elseif g.state == "patrol" then
-				g.patrolAngle += 0.42 * TICK
-				local radius = 11.5
-				local px = nest.position.X + math.cos(g.patrolAngle) * radius
-				local pz = nest.position.Z + math.sin(g.patrolAngle) * radius
-				local ground = Regions.heightAt(nest.regionId, px, pz)
-				local newPos = Vector3.new(px, ground + 2.2, pz)
-				local tangent = Vector3.new(-math.sin(g.patrolAngle), 0, math.cos(g.patrolAngle))
-				root.CFrame = CFrame.lookAt(newPos, newPos + tangent)
-				if not nest.egg and t >= nest.restockAt then
-					World.restockNest(nest, false)
-				end
-				if t >= g.patrolUntil then
-					g.sleepUntil = t + 10 + nest.slot * 2
-					setGuardianState(g, "return")
 				end
 			elseif g.state == "wake" then
 				root.CFrame = CFrame.new(g.home + Vector3.new(0, 2 + math.sin(t * 3) * 1.4, 0))
@@ -1324,7 +1297,6 @@ function World.tick()
 				local delta = g.home - root.Position
 				local dist = delta.Magnitude
 				if dist < 3 then
-					g.sleepUntil = t + 10 + nest.slot * 2
 					setGuardianState(g, "sleep")
 				else
 					local step = math.min(g.speed * 0.8 * TICK, dist)

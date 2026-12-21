@@ -881,6 +881,47 @@ function Acceptance.run()
 			.. " trophies " .. t1a .. "/" .. t2a .. "->" .. prof1.trophies .. "/" .. prof2.trophies)
 	end
 
+	-- Phase 2 core-loop verification: visible grounded nest eggs (no Halo),
+	-- strictly sleeping idle guardians, step-on treadmill (no [E] Train prompt),
+	-- rare Divine Realm schedule, and auto-displayed habitat dragons.
+	local p2EggVisible = false
+	local p2NoHalo = true
+	local p2NoPatrol = true
+	for _, p2Nest in World.nests do
+		if p2Nest.egg and p2Nest.egg.model and not p2Nest.egg.carrier then
+			local p2Shell = p2Nest.egg.model:FindFirstChild("Shell")
+			if p2Shell and p2Shell:IsA("BasePart") and p2Shell.Transparency < 0.5 then
+				p2EggVisible = true
+			end
+			if p2Nest.egg.model:FindFirstChild("Halo") then
+				p2NoHalo = false
+			end
+		end
+		if p2Nest.guardian and p2Nest.guardian.state == "patrol" then
+			p2NoPatrol = false
+		end
+	end
+	local p2TreadmillClean = true
+	for _, p2Plot in Kingdoms.plots do
+		if p2Plot.treadmill then
+			for _, desc in p2Plot.treadmill:GetDescendants() do
+				if desc:IsA("ProximityPrompt") and desc.ActionText == "Train" then
+					p2TreadmillClean = false
+				end
+			end
+		end
+	end
+	local p2DivineRare = Config.DIVINE_FIRST_DELAY >= 1800
+	log(
+		"phase2-core-loop",
+		p2EggVisible and p2NoHalo and p2NoPatrol and p2TreadmillClean and p2DivineRare,
+		"eggVisible=" .. tostring(p2EggVisible)
+			.. " noHalo=" .. tostring(p2NoHalo)
+			.. " noPatrol=" .. tostring(p2NoPatrol)
+			.. " treadmillClean=" .. tostring(p2TreadmillClean)
+			.. " divineRare=" .. tostring(p2DivineRare)
+	)
+
 	log("done", true, "all stages executed")
 end
 

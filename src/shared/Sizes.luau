@@ -39,12 +39,12 @@ local function make(id: string, name: string, order: number, minH: number, maxH:
 end
 
 Sizes.List = {
-	make("Tiny", "Tiny", 1, 2, 4, 1.2, 1.8, 30, 0.6, 42, 8, 24, 1.0),
-	make("Small", "Small", 2, 5, 8, 2.0, 2.8, 65, 2.2, 72, 12, 21, 1.15),
-	make("Medium", "Medium", 3, 9, 15, 3.2, 4.4, 180, 8.0, 125, 18, 18, 1.35),
-	make("Large", "Large", 4, 16, 30, 5.5, 7.5, 420, 34.0, 215, 27, 15, 1.65),
-	make("Titan", "Titan", 5, 31, 60, 10.0, 14.0, 840, 210.0, 355, 39, 12, 2.1),
-	make("Colossal", "Colossal", 6, 61, 100, 18.0, 26.0, 1500, 900.0, 590, 56, 9, 2.8),
+	make("Tiny", "Tiny", 1, 2, 4, 0.8, 1.2, 25, 0.6, 42, 8, 24, 1.0),
+	make("Small", "Small", 2, 5, 8, 1.5, 2.0, 50, 2.2, 72, 12, 21, 1.15),
+	make("Medium", "Medium", 3, 9, 15, 2.0, 3.0, 180, 8.0, 125, 18, 18, 1.35),
+	make("Large", "Large", 4, 16, 30, 3.0, 5.0, 900, 34.0, 215, 27, 15, 1.65),
+	make("Titan", "Titan", 5, 31, 60, 5.0, 8.0, 1800, 210.0, 355, 39, 12, 2.1),
+	make("Colossal", "Colossal", 6, 61, 100, 8.0, 12.0, 7200, 900.0, 590, 56, 9, 2.8),
 }
 
 Sizes.ById = {}

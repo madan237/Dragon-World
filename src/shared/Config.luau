@@ -297,9 +297,9 @@ Config.CONQUEST_COOLDOWN = 90
 Config.POWER_COOLDOWN_DEFAULT = 35
 Config.POWER_UNLOCK_DRAGONS = 3
 
--- Divine realm -------------------------------------------------------------
-Config.DIVINE_INTERVAL = 300
-Config.DIVINE_FIRST_DELAY = 150
+-- Divine realm (rare secret event window; never shown during ordinary play) -
+Config.DIVINE_INTERVAL = 2400
+Config.DIVINE_FIRST_DELAY = 1800
 Config.DIVINE_DURATION = 300
 Config.DIVINE_EGG_COUNT = 3
 Config.DIVINE_REALM_CENTER = Vector3.new(0, 900, 36000)

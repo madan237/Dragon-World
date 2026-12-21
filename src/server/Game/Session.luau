@@ -29,6 +29,7 @@ Session.lastRequest = {} :: { [number]: number }
 Session.hubHook = nil
 Session.sprint = {} :: { [number]: boolean }
 Session.stamina = {} :: { [number]: number }
+Session.slowMode = {} :: { [number]: boolean }
 -- Per-player timestamp for requests that rebuild a whole kingdom model.
 Session.heavyAt = {} :: { [number]: number }
 
@@ -329,6 +330,8 @@ local function route(player: Player, kind: string, data: any)
 		end
 	elseif kind == Net.REQ.SPRINT then
 		Session.sprint[player.UserId] = data and data.on == true
+	elseif kind == Net.REQ.SLOW_MODE then
+		Session.slowMode[player.UserId] = data and data.on == true
 	elseif kind == Net.REQ.DROP_CARRIED then
 		World.dropEgg(player, "manual")
 	elseif kind == Net.REQ.PLACE_TRAP then
@@ -548,6 +551,7 @@ function Session.start()
 		Session.heavyAt[player.UserId] = nil
 		Session.sprint[player.UserId] = nil
 		Session.stamina[player.UserId] = nil
+		Session.slowMode[player.UserId] = nil
 		Products.releasePlayer(player.UserId)
 		Retention.releasePlayer(player.UserId)
 		World.releasePlayer(player.UserId)
@@ -577,6 +581,9 @@ function Session.start()
 						Session.stamina[player.UserId] = stamina
 						local boostMult = Products.speedBoostActive(profile) and (Config.STARTER_PACK_SPEED_MULTIPLIER or 2) or 1
 						local speed = sprinting and math.max(base, Config.SPRINT_SPEED * mult * boostMult) or base
+						if Session.slowMode[player.UserId] then
+							speed = math.min(speed, Config.WALK_SPEED)
+						end
 						if Kingdoms.isTraining(player) then
 							-- Held on the treadmill belt: no walking, but jumping
 							-- keeps air control so the runner can hop off.

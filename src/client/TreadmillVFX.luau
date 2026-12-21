@@ -8,8 +8,10 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Sfx = require(script.Parent.Sfx)
 
 local localPlayer = Players.LocalPlayer
 local VFX = Config.VFX
@@ -20,6 +22,8 @@ local FIRE_TEX = "rbxasset://textures/particles/fire_main.dds"
 local TreadmillVFX = {}
 
 local speed = 0
+local strideAcc = 0
+local strideCount = 0
 local linesGui: ScreenGui? = nil
 local lines: { Frame } = {}
 local lineConn: RBXScriptConnection? = nil
@@ -28,6 +32,35 @@ local connectPace: () -> ()
 local trails: { Trail } = {}
 local footAtts: { Attachment } = {}
 local footConns: { RBXScriptConnection } = {}
+
+local function spawnSpdPopup(char: Model, gainLabel: string)
+	local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then return end
+	local bb = Instance.new("BillboardGui")
+	bb.Name = "DK_SpdPop"
+	bb.Size = UDim2.fromOffset(92, 30)
+	bb.AlwaysOnTop = true
+	bb.MaxDistance = 70
+	bb.StudsOffsetWorldSpace = Vector3.new((math.random() - 0.5) * 3.0, 2.2 + math.random() * 0.8, (math.random() - 0.5) * 2.0)
+	bb.Adornee = root
+	bb.Parent = root
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.fromScale(1, 1)
+	lbl.BackgroundTransparency = 1
+	lbl.Font = Enum.Font.GothamBlack
+	lbl.Text = gainLabel
+	lbl.TextColor3 = Color3.fromRGB(110, 245, 255)
+	lbl.TextStrokeColor3 = Color3.fromRGB(18, 28, 42)
+	lbl.TextStrokeTransparency = 0.15
+	lbl.TextScaled = true
+	lbl.Parent = bb
+	local targetOffset = bb.StudsOffsetWorldSpace + Vector3.new(0, 3.2, 0)
+	TweenService:Create(bb, TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffsetWorldSpace = targetOffset }):Play()
+	TweenService:Create(lbl, TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	task.delay(0.68, function()
+		if bb.Parent then bb:Destroy() end
+	end)
+end
 
 -- Speed lines --------------------------------------------------------------
 
@@ -186,7 +219,9 @@ end
 -- character spawn) and disconnected when speed drops to 0.
 function connectPace()
 	if paceConn then return end
-	paceConn = RunService.Heartbeat:Connect(function()
+	strideAcc = 0
+	strideCount = 0
+	paceConn = RunService.Heartbeat:Connect(function(dt: number)
 		if speed <= 0 then return end
 		local char = localPlayer.Character
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -198,6 +233,17 @@ function connectPace()
 			if string.find(n, "run") or string.find(n, "walk") or string.find(n, "sprint") then
 				track:AdjustSpeed(scale)
 			end
+		end
+		-- Burst crisp +SPD popups off the player every stride with escalating audio ticks.
+		local strideInterval = math.clamp(0.46 - speed * 0.013, 0.18, 0.42)
+		strideAcc += dt
+		if strideAcc >= strideInterval then
+			strideAcc -= strideInterval
+			strideCount += 1
+			local tierBonus = math.max(1, math.floor(speed / 3))
+			spawnSpdPopup(char, "+" .. tostring(tierBonus) .. " SPD")
+			local pitch = math.min(1.65, 0.92 + (strideCount % 12) * 0.06)
+			Sfx.play("ui_click", { volume = 0.24, pitch = pitch })
 		end
 	end)
 end

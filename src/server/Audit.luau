@@ -137,18 +137,20 @@ function Audit.run(): number
 		logAudit(true, "player-kingdoms", string.format("all %d player(s) own a claimed kingdom", #players))
 	end
 
-	-- 5. Check sleeping/idle guardians have valid GuardianState attribute
+	-- 5. Check idle guardians are strictly sleeping (0 patrolling)
 	local sleeping = 0
 	local patrolling = 0
 	local badState = 0
 	for id, nest in World.nests do
 		local g = nest.guardian
-		if g and g.model then
-			local attr = g.model:GetAttribute("GuardianState")
+		if g and g.root then
+			local attr = g.root:GetAttribute("GuardianState")
 			if attr == "sleep" then
 				sleeping += 1
 			elseif attr == "patrol" then
 				patrolling += 1
+				warnings += 1
+				logAudit(false, "guardian-patrol", string.format("nest %s guardian is patrolling (must strictly sleep)", id))
 			elseif attr ~= "wake" and attr ~= "pursue" and attr ~= "return" then
 				badState += 1
 				warnings += 1
@@ -156,8 +158,57 @@ function Audit.run(): number
 			end
 		end
 	end
-	if badState == 0 then
-		logAudit(true, "guardian-states", string.format("sleep=%d patrol=%d (all valid)", sleeping, patrolling))
+	if badState == 0 and patrolling == 0 then
+		logAudit(true, "guardian-states", string.format("sleep=%d patrol=0 (strictly sleeping idle guardians)", sleeping))
+	end
+
+	-- 6. Check active nests have visible grounded 3D egg shells and zero Halo rings
+	local invisibleEggs = 0
+	local haloRings = 0
+	local checkedEggs = 0
+	for id, nest in World.nests do
+		if nest.egg and nest.egg.model and not nest.egg.carrier then
+			checkedEggs += 1
+			local shell = nest.egg.model:FindFirstChild("Shell")
+			if not shell or not shell:IsA("BasePart") or shell.Transparency >= 0.5 then
+				invisibleEggs += 1
+				warnings += 1
+				logAudit(false, "nest-egg-visible", string.format("nest %s egg shell missing or transparent", id))
+			end
+			if nest.egg.model:FindFirstChild("Halo") then
+				haloRings += 1
+				warnings += 1
+				logAudit(false, "nest-egg-halo", string.format("nest %s egg still has circular Halo ring", id))
+			end
+		end
+	end
+	if invisibleEggs == 0 and haloRings == 0 then
+		logAudit(true, "nest-eggs", string.format("all %d active nest eggs visible, grounded, and Halo-free", checkedEggs))
+	end
+
+	-- 7. Check treadmills have no [E] Train prompt and expose SpeedShopPrompt
+	local badTreadmills = 0
+	local treadmillsChecked = 0
+	for _, plot in Kingdoms.plots do
+		if plot.treadmill then
+			treadmillsChecked += 1
+			local hasTrainPrompt = false
+			local hasSpeedShop = false
+			for _, desc in plot.treadmill:GetDescendants() do
+				if desc:IsA("ProximityPrompt") then
+					if desc.ActionText == "Train" then hasTrainPrompt = true end
+					if desc.Name == "SpeedShopPrompt" then hasSpeedShop = true end
+				end
+			end
+			if hasTrainPrompt or not hasSpeedShop then
+				badTreadmills += 1
+				warnings += 1
+				logAudit(false, "treadmill-prompts", string.format("plot %d trainPrompt=%s speedShop=%s", plot.id, tostring(hasTrainPrompt), tostring(hasSpeedShop)))
+			end
+		end
+	end
+	if badTreadmills == 0 then
+		logAudit(true, "treadmills", string.format("all %d treadmills step-on only with Speed Shop station", treadmillsChecked))
 	end
 
 	print(string.format("[AUDIT] === SERVER AUDIT COMPLETE (%d warnings) ===", warnings))

@@ -343,18 +343,20 @@ local function treadmillStation(parent: Instance, pos: Vector3, tier: number, _p
 		end
 	end
 	Build.banner(model, pos + Vector3.new(-19, 0, -6), Color3.fromHex(up.trim), GOLD, 13)
-	Build.sign(model, CFrame.new(pos + Vector3.new(0, 9.4, -6.4)) * CFrame.Angles(0, math.pi, 0), Vector2.new(20, 3), string.upper(up.name) .. "  ·  SPEED +" .. tostring(math.floor(up.rate * 10) / 10), GOLD, INK)
-	-- training prompt: hops the runner onto the belt (or pauses when training)
-	local promptPart = Build.box(model, CFrame.new(pos + Vector3.new(0, 4.4, 7.4)), Vector3.new(6, 3, 0.6), Color3.fromHex(up.trim), Enum.Material.Metal)
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Train"
-	prompt.ObjectText = "Dragon Treadmill"
-	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = Config.TRAIN_INTERACT_RADIUS
-	prompt.RequiresLineOfSight = false
-	prompt.Parent = promptPart
-	prompt.Triggered:Connect(function(player)
-		Kingdoms.toggleTraining(player)
+	-- Clean Speed Shop station beside the treadmill (stepping onto the belt auto-trains; no [E] Train prompt or floating wooden plank sign).
+	local shopPed = Build.cyl(model, CFrame.new(pos + Vector3.new(0, 1.8, 9.2)), 3.6, 4.2, STONE_DARK, Enum.Material.Marble)
+	shopPed.Name = "SpeedShopStation"
+	Build.cyl(model, CFrame.new(pos + Vector3.new(0, 3.8, 9.2)), 0.5, 4.8, Color3.fromHex(up.trim), Enum.Material.Metal)
+	local shopPrompt = Instance.new("ProximityPrompt")
+	shopPrompt.Name = "SpeedShopPrompt"
+	shopPrompt.ActionText = "Speed Shop"
+	shopPrompt.ObjectText = "Upgrade Treadmill"
+	shopPrompt.HoldDuration = 0
+	shopPrompt.MaxActivationDistance = 16
+	shopPrompt.RequiresLineOfSight = false
+	shopPrompt.Parent = shopPed
+	shopPrompt.Triggered:Connect(function(player)
+		Net.send(player, Net.EV.KINGDOM, { openSpeedShop = true })
 	end)
 	return model
 end
@@ -557,11 +559,42 @@ function Kingdoms.rebuild(plotId: number)
 		if uid and profile then
 			for _, d in profile.dragons do
 				if d.uid == uid then
+					local sp = Species.get(d.speciesId)
+					local inc = math.floor(sp.incomePerMinute * Eggs.mutationMultiplier(d.mutation))
 					marker:SetAttribute("SpeciesId", d.speciesId)
-					marker:SetAttribute("DragonName", d.name or Species.get(d.speciesId).name)
+					marker:SetAttribute("DragonName", d.name or sp.name)
+					marker:SetAttribute("IncomePerMinute", inc)
 					if d.mutation then
 						marker:SetAttribute("Mutation", d.mutation)
 					end
+					local bb = Instance.new("BillboardGui")
+					bb.Name = "HabitatIncomeTag"
+					bb.Size = UDim2.fromOffset(140, 38)
+					bb.StudsOffset = Vector3.new(0, 5.2, 0)
+					bb.MaxDistance = 85
+					bb.AlwaysOnTop = false
+					bb.Adornee = marker
+					local pill = Instance.new("Frame")
+					pill.Size = UDim2.fromScale(1, 1)
+					pill.BackgroundColor3 = Color3.fromRGB(20, 24, 34)
+					pill.BackgroundTransparency = 0.22
+					pill.Parent = bb
+					local c = Instance.new("UICorner")
+					c.CornerRadius = UDim.new(0, 10)
+					c.Parent = pill
+					local st = Instance.new("UIStroke")
+					st.Color = GOLD
+					st.Thickness = 1.5
+					st.Parent = pill
+					local lbl = Instance.new("TextLabel")
+					lbl.Size = UDim2.fromScale(1, 1)
+					lbl.BackgroundTransparency = 1
+					lbl.Font = Enum.Font.GothamBold
+					lbl.Text = (d.name or sp.name) .. "\n+" .. Util.formatNumber(inc) .. " Gold/m"
+					lbl.TextColor3 = Color3.fromRGB(255, 232, 148)
+					lbl.TextScaled = true
+					lbl.Parent = pill
+					bb.Parent = marker
 				end
 			end
 		end
@@ -627,40 +660,79 @@ function Kingdoms.rebuild(plotId: number)
 		local slot = ((i - 1) % math.max(1, penSlots(plot))) + 1
 		local pos = Kingdoms.penSlotPosition(plotId, slot)
 		if pos then
-			Build.cyl(folder, CFrame.new(pos + Vector3.new(0, 0.2, 0)), 0.5, 8.4, Color3.fromRGB(255, 214, 104), Enum.Material.WoodPlanks)
-			Build.cyl(folder, CFrame.new(pos + Vector3.new(0, 0.5, 0)), 0.3, 6.4, Color3.fromRGB(214, 162, 72), Enum.Material.WoodPlanks)
+			Build.cyl(folder, CFrame.new(pos + Vector3.new(0, 0.2, 0)), 0.5, 8.4, Color3.fromRGB(206, 168, 96), Enum.Material.WoodPlanks)
+			Build.cyl(folder, CFrame.new(pos + Vector3.new(0, 0.5, 0)), 0.3, 6.4, Color3.fromRGB(172, 134, 72), Enum.Material.WoodPlanks)
 			local design = Eggs.design(egg.speciesId)
 			local mutInfo = Eggs.mutationInfo(egg.mutation)
-			local shellColor = mutInfo and design.shellColor:Lerp(Color3.fromHex(mutInfo.colorHex), 0.45) or design.shellColor
-			local shell = Build.ball(folder, CFrame.new(pos + Vector3.new(0, 1.55, 0)), Vector3.new(2.2, 2.9, 2.2), shellColor, Enum.Material.Marble)
+			local shellColor = mutInfo and design.shellColor:Lerp(Color3.fromHex(mutInfo.colorHex), 0.4) or design.shellColor
+			local eggH = math.clamp(design.height, 0.9, 4.6)
+			local eggW = eggH * 0.74
+			local shell = Build.ball(folder, CFrame.new(pos + Vector3.new(0, 0.65 + eggH * 0.5, 0)), Vector3.new(eggW, eggH, eggW), shellColor, Enum.Material.SmoothPlastic)
 			shell.Name = "PlacedEgg"
+			shell:SetAttribute("EggUid", egg.uid)
+			shell:SetAttribute("ReadyAt", egg.readyAt or 0)
 			if mutInfo then
 				shell:SetAttribute("Mutation", egg.mutation)
 				local hl = Instance.new("Highlight")
 				hl.Name = "MutationHighlight"
 				hl.FillColor = Color3.fromHex(mutInfo.colorHex)
-				hl.FillTransparency = 0.62
+				hl.FillTransparency = 0.72
 				hl.OutlineColor = Color3.fromHex(mutInfo.outlineHex)
-				hl.OutlineTransparency = 0.05
+				hl.OutlineTransparency = 0.15
 				hl.DepthMode = Enum.HighlightDepthMode.Occluded
 				hl.Parent = shell
 			end
+			-- Clean non-glowing shell spots (no blinding yellow PointLight/Neon blob).
 			for k = 1, 4 do
 				local a = k * 1.5
-				Build.ball(folder, CFrame.new(pos + Vector3.new(math.cos(a) * 0.95, 1.65 + math.sin(k * 2.1) * 0.45, math.sin(a) * 0.95)), Vector3.new(0.5, 0.45, 0.5), mutInfo and Color3.fromHex(mutInfo.outlineHex) or design.accentColor, Enum.Material.Neon)
+				local spotSize = math.max(0.24, eggW * 0.18)
+				Build.ball(folder, CFrame.new(pos + Vector3.new(math.cos(a) * eggW * 0.44, 0.65 + eggH * 0.52 + math.sin(k * 2.1) * eggH * 0.16, math.sin(a) * eggW * 0.44)), Vector3.new(spotSize, spotSize, spotSize), mutInfo and Color3.fromHex(mutInfo.outlineHex) or design.accentColor, Enum.Material.SmoothPlastic)
 			end
-			Build.cyl(folder, CFrame.new(pos + Vector3.new(0, 0.6, 0)), 0.3, 2.6, design.bandColor, Enum.Material.Marble)
-			local prompt = Instance.new("ProximityPrompt")
-			prompt.ActionText = "Hatch Egg"
-			prompt.ObjectText = Eggs.label(egg)
-			prompt.HoldDuration = 0.35
-			prompt.MaxActivationDistance = 15
-			prompt.RequiresLineOfSight = false
-			prompt.Parent = shell
-			local eggUid = egg.uid
-			prompt.Triggered:Connect(function(player)
-				if Kingdoms.hatchHook then Kingdoms.hatchHook(player, eggUid) end
-			end)
+			Build.cyl(folder, CFrame.new(pos + Vector3.new(0, 0.6, 0)), 0.3, math.max(1.4, eggW * 1.15), design.bandColor, Enum.Material.SmoothPlastic)
+			-- Clean countdown billboard above each incubating egg.
+			local bb = Instance.new("BillboardGui")
+			bb.Name = "EggTimer"
+			bb.Size = UDim2.fromOffset(132, 34)
+			bb.StudsOffset = Vector3.new(0, eggH * 0.5 + 1.5, 0)
+			bb.MaxDistance = 75
+			bb.AlwaysOnTop = false
+			bb.Adornee = shell
+			local pill = Instance.new("Frame")
+			pill.Size = UDim2.fromScale(1, 1)
+			pill.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+			pill.BackgroundTransparency = 0.2
+			pill.Parent = bb
+			local c = Instance.new("UICorner")
+			c.CornerRadius = UDim.new(0, 10)
+			c.Parent = pill
+			local st = Instance.new("UIStroke")
+			st.Color = Color3.fromRGB(235, 200, 110)
+			st.Thickness = 1.5
+			st.Parent = pill
+			local tLbl = Instance.new("TextLabel")
+			tLbl.Name = "TimerLabel"
+			tLbl.Size = UDim2.fromScale(1, 1)
+			tLbl.BackgroundTransparency = 1
+			tLbl.Font = Enum.Font.GothamBold
+			tLbl.TextColor3 = Color3.fromRGB(255, 244, 214)
+			tLbl.TextScaled = true
+			local rem = egg.incubating and math.max(0, (egg.readyAt or 0) - os.time()) or -1
+			tLbl.Text = rem > 0 and (Util.formatTime(rem) .. " left") or (rem == 0 and "Hatching!" or "Queued")
+			tLbl.Parent = pill
+			bb.Parent = shell
+			if not egg.incubating then
+				local prompt = Instance.new("ProximityPrompt")
+				prompt.ActionText = "Hatch Egg"
+				prompt.ObjectText = Eggs.label(egg)
+				prompt.HoldDuration = 0.25
+				prompt.MaxActivationDistance = 15
+				prompt.RequiresLineOfSight = false
+				prompt.Parent = shell
+				local eggUid = egg.uid
+				prompt.Triggered:Connect(function(player)
+					if Kingdoms.hatchHook then Kingdoms.hatchHook(player, eggUid) end
+				end)
+			end
 		end
 	end
 	-- Gate lintel name board and tier plaque (bright, readable from the road:
@@ -1038,8 +1110,27 @@ function Kingdoms.hatchPosition(plotId: number, uid: string?): Vector3?
 	return Vector3.new(pen.X, GROUND + 1.05, pen.Z)
 end
 
+local eggTimerAcc = 0
+
 function Kingdoms.trainTick(dt: number)
+	eggTimerAcc += dt
+	local updateTimers = eggTimerAcc >= 1.0
+	if updateTimers then eggTimerAcc = 0 end
+	local nowSec = updateTimers and os.time() or 0
 	for _, plot in Kingdoms.plots do
+		if updateTimers and plot.court then
+			for _, desc in plot.court:GetDescendants() do
+				if desc:IsA("BasePart") and desc.Name == "PlacedEgg" then
+					local readyAt = desc:GetAttribute("ReadyAt")
+					local bb = desc:FindFirstChild("EggTimer")
+					local lbl = bb and bb:FindFirstChild("TimerLabel", true)
+					if typeof(readyAt) == "number" and readyAt > 0 and lbl and lbl:IsA("TextLabel") then
+						local rem = math.max(0, readyAt - nowSec)
+						lbl.Text = rem > 0 and (Util.formatTime(rem) .. " left") or "Hatching!"
+					end
+				end
+			end
+		end
 		local runSpeed = Kingdoms.treadmillRunSpeed(plot.treadmillTier)
 		-- Belt animation: slats scroll and wrap along the belt, faster with
 		-- every treadmill upgrade and faster still while someone runs on it.
@@ -1117,7 +1208,7 @@ function Kingdoms.trainTick(dt: number)
 					if onBelt and not plot.suppressed[player.UserId] then
 						if Kingdoms.startTraining(player) then
 							local up = Upgrades.treadmill(plot.treadmillTier)
-							Net.send(player, Net.EV.TOAST, { text = "Training on the " .. up.name .. "! Jump or press E to hop off.", kind = "good" })
+							Net.send(player, Net.EV.TOAST, { text = "Training on the " .. up.name .. "! Jump to hop off.", kind = "good" })
 						end
 					elseif not onBelt then
 						plot.suppressed[player.UserId] = nil

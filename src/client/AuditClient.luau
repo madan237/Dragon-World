@@ -101,6 +101,26 @@ function AuditClient.run(): number
 		logAudit(true, "onboarding-box", "no oversized onboarding BillboardGui found")
 	end
 
+	-- 4. Check no permanent Divine Realm banner/button is visible during normal play
+	local divineVisible = 0
+	if hud then
+		for _, desc in hud:GetDescendants() do
+			if (desc:IsA("TextLabel") or desc:IsA("TextButton")) and desc.Visible then
+				if string.find(string.upper(desc.Text), "DIVINE REALM", 1, true) then
+					local parentFrame = desc.Parent
+					if parentFrame and parentFrame:IsA("GuiObject") and parentFrame.Visible then
+						divineVisible += 1
+						warnings += 1
+						logAudit(false, "divine-hud", string.format("visible Divine Realm UI element: %s", desc:GetFullName()))
+					end
+				end
+			end
+		end
+	end
+	if divineVisible == 0 then
+		logAudit(true, "divine-hud", "no permanent Divine Realm HUD button or banner visible")
+	end
+
 	print(string.format("[AUDIT] === CLIENT AUDIT COMPLETE (%d warnings) ===", warnings))
 	return warnings
 end

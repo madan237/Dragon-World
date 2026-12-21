@@ -117,6 +117,7 @@ local playtimeButtons: { { id: string, seconds: number, btn: TextButton } } = {}
 local challengeFrame: Frame
 local challengeLabel: TextLabel
 local sprintButton: TextButton
+local slowModeButton: TextButton
 local actionButton: TextButton
 local actionButtonLabel: TextLabel
 local guardianVignette: Frame
@@ -905,6 +906,31 @@ function HUD.build()
 		sprintButton.BackgroundColor3 = sprinting and TEAL or CARD
 		sprintLabel.TextColor3 = sprinting and INK or TEAL
 		request(Net.REQ.SPRINT, { on = sprinting })
+	end)
+
+	-- Subtle Slow-Mode toggle (shown only once speed is high).
+	slowModeButton = new("TextButton", {
+		Name = "SlowModeButton",
+		Size = UDim2.fromOffset(108, 32),
+		Position = UDim2.new(1, -260, 1, -180),
+		BackgroundColor3 = CARD,
+		Text = "SLOW: OFF",
+		Font = Enum.Font.GothamBold,
+		TextColor3 = MUTED,
+		TextScaled = true,
+		Visible = false,
+	}, root)
+	corner(16, slowModeButton)
+	stroke(MUTED, 1.2, 0.35, slowModeButton)
+	pad(6, slowModeButton)
+	local slowModeOn = false
+	slowModeButton.MouseButton1Click:Connect(function()
+		Sfx.play("ui_click")
+		slowModeOn = not slowModeOn
+		slowModeButton.BackgroundColor3 = slowModeOn and GOLD or CARD
+		slowModeButton.TextColor3 = slowModeOn and INK or MUTED
+		slowModeButton.Text = slowModeOn and "SLOW: ON" or "SLOW: OFF"
+		request(Net.REQ.SLOW_MODE, { on = slowModeOn })
 	end)
 
 	actionButton = new("TextButton", {
@@ -2001,6 +2027,88 @@ local function renderRebirth()
 	end
 end
 
+local function renderSpeedShop()
+	local k = state.profile.kingdom
+	local currentTier = (k and k.treadmillTier) or 1
+	local current = Upgrades.treadmill(currentTier)
+	local nextTread = Upgrades.treadmill(currentTier + 1)
+	textLabel(panelBody, {
+		Text = "SPEED SHOP  ·  TREADMILL UPGRADES",
+		Size = UDim2.new(1, 0, 0, 22),
+		TextColor3 = TEAL,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Font = Enum.Font.GothamBlack,
+	})
+	emptyNote(panelBody, "Step onto your Kingdom treadmill anytime to auto-train Speed & Strength. Upgrade tiers below for faster run pace and +SPD bursts.")
+	local treadmillProdId = productId("treadmill")
+	if nextTread and treadmillProdId > 0 then
+		local robux = new("TextButton", {
+			Size = UDim2.new(1, 0, 0, 44),
+			BackgroundColor3 = GOLD,
+			Text = "INSTANT HIGHEST-SPEED TREADMILL UNLOCK (ROBUX)",
+			Font = Enum.Font.GothamBlack,
+			TextColor3 = INK,
+			TextScaled = true,
+		}, panelBody)
+		corner(10, robux)
+		pad(6, robux)
+		robux.MouseButton1Click:Connect(function()
+			MarketplaceService:PromptProductPurchase(localPlayer, treadmillProdId)
+		end)
+	end
+	for tierIdx = 1, Config.TREADMILL_TIERS do
+		local up = Upgrades.treadmill(tierIdx)
+		local owned = tierIdx <= currentTier
+		local isNext = tierIdx == currentTier + 1
+		local deltaCost = math.max(0, up.cost - current.cost)
+		local r = row(panelBody, 64)
+		textLabel(r, {
+			Text = "T" .. tostring(tierIdx) .. "  ·  " .. up.name,
+			Size = UDim2.new(1, -170, 0, 22),
+			Position = UDim2.fromOffset(10, 8),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = owned and GREEN or TEXT,
+			Font = Enum.Font.GothamBold,
+		})
+		textLabel(r, {
+			Text = string.format("Rate %.1f pts/s  ·  +%d%% Kingdom Income", up.rate, math.floor((tierIdx - 1) * Config.TREADMILL_INCOME_BONUS * 100)),
+			Size = UDim2.new(1, -170, 0, 18),
+			Position = UDim2.fromOffset(10, 34),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = MUTED,
+			Font = Enum.Font.GothamMedium,
+		})
+		if isNext then
+			local buy = new("TextButton", {
+				Size = UDim2.fromOffset(146, 40),
+				Position = UDim2.new(1, -10, 0.5, 0),
+				AnchorPoint = Vector2.new(1, 0.5),
+				BackgroundColor3 = TEAL,
+				Text = "BUY  ·  " .. Util.formatNumber(deltaCost) .. " G",
+				Font = Enum.Font.GothamBlack,
+				TextColor3 = INK,
+				TextScaled = true,
+			}, r)
+			corner(10, buy)
+			pad(6, buy)
+			buy.MouseButton1Click:Connect(function()
+				Sfx.play("ui_click")
+				request(Net.REQ.BUY_TREADMILL, {})
+			end)
+		else
+			textLabel(r, {
+				Text = owned and "OWNED" or (Util.formatNumber(up.cost) .. " G"),
+				Size = UDim2.fromOffset(120, 26),
+				Position = UDim2.new(1, -12, 0.5, 0),
+				AnchorPoint = Vector2.new(1, 0.5),
+				TextXAlignment = Enum.TextXAlignment.Right,
+				TextColor3 = owned and GREEN or MUTED,
+				Font = Enum.Font.GothamBold,
+			})
+		end
+	end
+end
+
 renderPanel = function()
 	playtimeButtons = {}
 	clearChildren(panelBody)
@@ -2009,6 +2117,7 @@ renderPanel = function()
 	elseif kind == "dragons" then renderDragons()
 	elseif kind == "shop" then renderShop()
 	elseif kind == "kingdom" then renderKingdom()
+	elseif kind == "speedshop" then renderSpeedShop()
 	elseif kind == "powers" then renderPowers()
 	elseif kind == "trophies" then renderTrophies()
 	elseif kind == "divine" then renderDivine()
@@ -2024,7 +2133,7 @@ function HUD.open(kind: string)
 	if moreDrawer then moreDrawer.Visible = false end
 	state.panel = kind
 	overlay.Visible = true
-	panelTitle.Text = string.upper(kind)
+	panelTitle.Text = (kind == "speedshop") and "SPEED SHOP" or string.upper(kind)
 	panelBody.CanvasPosition = Vector2.zero
 	if starterPopup then starterPopup.Visible = false end
 	if kind == "shop" then
@@ -2066,6 +2175,9 @@ function HUD.refreshAll()
 	local st = (p.strengthPoints or 0) / need
 	speedBar.Size = UDim2.fromScale(math.clamp(sp, 0, 1), 1)
 	strengthBar.Size = UDim2.fromScale(math.clamp(st, 0, 1), 1)
+	if slowModeButton then
+		slowModeButton.Visible = (p.speedLevel or 0) >= 10
+	end
 	-- Panels are NOT rebuilt here: coins/stat events arrive every second while
 	-- training, and a rebuild would reset scroll, drop an in-progress tap and
 	-- steal focus from the kingdom rename box. Panels refresh from the events
@@ -2406,8 +2518,14 @@ function HUD.onEvent(kind: string, payload: any)
 			end
 		end
 	elseif kind == Net.EV.KINGDOM then
-		state.profile.kingdom = payload.kingdom
-		if state.panel == "kingdom" then renderPanel() end
+		if payload.kingdom then
+			state.profile.kingdom = payload.kingdom
+		end
+		if payload.openSpeedShop then
+			HUD.open("speedshop")
+		elseif state.panel == "kingdom" or state.panel == "speedshop" then
+			renderPanel()
+		end
 	elseif kind == Net.EV.PLOT then
 		HUD.toast((payload.owner or "Someone") .. " rules " .. (payload.name or "a kingdom") .. " (tier " .. tostring(payload.tier) .. ")", "info")
 	elseif kind == Net.EV.BATTLE then
