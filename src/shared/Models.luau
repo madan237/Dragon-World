@@ -223,27 +223,131 @@ Models.DRAGONS = {
 local templates: { [string]: any } = {}
 local blenderTemplates: { [string]: any } = {}
 
-local function configureVisualParts(inst: Instance, tint: Color3?)
-	if inst:IsA("BasePart") then
-		inst.Anchored = true
-		inst.CanCollide = false
-		inst.CanQuery = false
-		inst.CanTouch = false
-		inst.CastShadow = true
+local function configureVisualParts(inst: Instance, tint: Color3?, isTree: boolean?)
+	local function applyPart(p: BasePart)
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = true
 		if tint then
-			inst.Color = inst.Color:Lerp(tint, 0.35)
+			local lower = string.lower(p.Name)
+			local skipTint = isTree and (
+				lower:find("trunk", 1, true) ~= nil
+				or lower:find("bark", 1, true) ~= nil
+				or lower:find("root", 1, true) ~= nil
+				or lower:find("wood", 1, true) ~= nil
+				or lower:find("snow", 1, true) ~= nil
+			)
+			if not skipTint then
+				local untextured = p:IsA("MeshPart") and p.TextureID == ""
+				p.Color = p.Color:Lerp(tint, untextured and 0.65 or 0.35)
+			end
 		end
+	end
+	if inst:IsA("BasePart") then
+		applyPart(inst)
 	end
 	for _, d in inst:GetDescendants() do
 		if d:IsA("BasePart") then
-			d.Anchored = true
-			d.CanCollide = false
-			d.CanQuery = false
-			d.CanTouch = false
-			d.CastShadow = true
-			if tint then
-				d.Color = d.Color:Lerp(tint, 0.35)
+			applyPart(d)
+		end
+	end
+end
+
+-- Apply rich, direct species colors to untextured Blender dragon MeshParts
+-- based on semantic part names, avoiding white-washed tint lerps while
+-- preserving dark eyes/mouths and luminous accents.
+function Models.applyDragonColors(
+	inst: Instance,
+	colors: { primary: Color3, secondary: Color3?, accent: Color3?, deep: Color3? }
+)
+	local primary = colors.primary
+	local secondary = colors.secondary or primary:Lerp(Color3.fromRGB(245, 236, 212), 0.35)
+	local accent = colors.accent or Color3.fromRGB(255, 209, 74)
+	local deep = colors.deep or primary:Lerp(Color3.fromRGB(26, 22, 34), 0.45)
+	local darkDetail = deep:Lerp(Color3.fromRGB(16, 12, 20), 0.65)
+	local eyeWhite = Color3.fromRGB(244, 246, 250)
+	local trimColor = accent:Lerp(deep, 0.25)
+	local wingColor = primary:Lerp(secondary, 0.32)
+
+	local function paint(p: BasePart)
+		if p:IsA("MeshPart") and p.TextureID ~= "" then
+			return
+		end
+		local lower = string.lower(p.Name)
+		if lower:find("mouth", 1, true) or lower:find("eyedark", 1, true) or lower:find("pupil", 1, true) then
+			p.Color = darkDetail
+		elseif lower:find("eyewhite", 1, true) or lower:find("sclera", 1, true) then
+			p.Color = eyeWhite
+		elseif lower:find("eye", 1, true) then
+			p.Color = accent
+			if lower:find("glow", 1, true) then
+				p.Material = Enum.Material.Neon
 			end
+		elseif
+			lower:find("glow", 1, true)
+			or lower:find("gem", 1, true)
+			or lower:find("core", 1, true)
+			or lower:find("crack", 1, true)
+			or lower:find("ember", 1, true)
+			or lower:find("halo", 1, true)
+			or lower:find("star", 1, true)
+			or lower:find("blossom", 1, true)
+		then
+			p.Color = accent
+			if
+				lower:find("glow", 1, true)
+				or lower:find("core", 1, true)
+				or lower:find("ember", 1, true)
+				or lower:find("halo", 1, true)
+			then
+				p.Material = Enum.Material.Neon
+			end
+		elseif
+			lower:find("gold", 1, true)
+			or lower:find("crown", 1, true)
+			or lower:find("trim", 1, true)
+		then
+			p.Color = trimColor
+		elseif
+			lower:find("horn", 1, true)
+			or lower:find("spike", 1, true)
+			or lower:find("antler", 1, true)
+			or lower:find("plate", 1, true)
+			or lower:find("bark", 1, true)
+			or lower:find("obsidian", 1, true)
+			or lower:find("basalt", 1, true)
+			or lower:find("claw", 1, true)
+		then
+			p.Color = deep
+		elseif
+			lower:find("belly", 1, true)
+			or lower:find("chest", 1, true)
+			or lower:find("collar", 1, true)
+			or lower:find("band", 1, true)
+		then
+			p.Color = secondary
+		elseif
+			lower:find("wing", 1, true)
+			or lower:find("membrane", 1, true)
+			or lower:find("fin", 1, true)
+			or lower:find("leaf", 1, true)
+			or lower:find("moss", 1, true)
+			or lower:find("mane", 1, true)
+		then
+			p.Color = wingColor
+		else
+			p.Color = primary
+		end
+	end
+
+	if inst:IsA("BasePart") then
+		paint(inst)
+	end
+	for _, d in inst:GetDescendants() do
+		if d:IsA("BasePart") then
+			paint(d)
 		end
 	end
 end
@@ -297,7 +401,7 @@ function Models.cloneBlender(assetName: string, tint: Color3?): Instance?
 	local tpl = Models.resolveBlender(assetName)
 	if not tpl then return nil end
 	local copy = tpl:Clone()
-	configureVisualParts(copy, tint)
+	configureVisualParts(copy, tint, assetName:sub(1, 5) == "Tree_")
 	return copy
 end
 
@@ -469,19 +573,30 @@ end
 
 -- Place a single mesh upright with its base resting on `pos`, scaled uniformly
 -- so its height is `height` studs. Prioritizes BlenderAssets when present.
-function Models.place(key: string, parent: Instance, pos: Vector3, height: number, yaw: number?, tint: Color3?): Instance?
+function Models.place(key: string, parent: Instance, pos: Vector3, height: number, yaw: number?, tint: Color3?, biome: string?): Instance?
 	local defaultName = Models.BLENDER_KEY_MAP[key] or key
 	local blenderName = defaultName
-	if key == "tree" and tint then
-		local h, s, v = tint:ToHSV()
-		if (s < 0.25 and v > 0.72) or (h >= 0.50 and h <= 0.68) then
+	if key == "tree" then
+		local b = biome and string.lower(biome) or nil
+		if b == "snow" or b == "ice" or b == "glacier" or b == "frozen" then
 			blenderName = "Tree_FrozenPine"
-		elseif h >= 0.72 or h <= 0.14 then
+		elseif b == "celestial" or b == "crystal" then
 			blenderName = "Tree_CelestialBlossom"
-		elseif v < 0.58 or (h >= 0.38 and h < 0.50) then
+		elseif b == "swamp" or b == "shadow" then
 			blenderName = "Tree_SwampWillow"
-		elseif height < 13 then
-			blenderName = "Tree_EmeraldFern"
+		elseif b == "meadow" or b == "hub" or b == "valley" or b == "jungle" or b == "coast" or b == "prehistoric" then
+			blenderName = (height < 13) and "Tree_EmeraldFern" or "Tree_MeadowBroadleaf"
+		elseif tint then
+			local h, s, v = tint:ToHSV()
+			if h >= 0.52 and h <= 0.64 and s >= 0.28 then
+				blenderName = "Tree_FrozenPine"
+			elseif (h >= 0.72 or h <= 0.14) and s >= 0.22 then
+				blenderName = "Tree_CelestialBlossom"
+			elseif (v < 0.52 or (h >= 0.42 and h < 0.52)) and s >= 0.22 then
+				blenderName = "Tree_SwampWillow"
+			elseif height < 13 then
+				blenderName = "Tree_EmeraldFern"
+			end
 		end
 	elseif (key == "crystal" or key == "rock") and tint then
 		local h, s = tint:ToHSV()

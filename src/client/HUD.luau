@@ -886,6 +886,7 @@ function HUD.build()
 		Sfx.play("ui_click")
 		firstHatchPopup.Visible = false
 		updateStarterPopup()
+		HUD.hint("Next: Train Speed on your Kingdom Treadmill (300 G upgrade) or head north to Region 2!")
 	end)
 
 	-- Action button (divine / arena context)
@@ -2521,7 +2522,7 @@ function HUD.onEvent(kind: string, payload: any)
 				local sp = Species.get(payload.dragon.speciesId)
 				local mutPrefix = payload.dragon.mutation and (payload.dragon.mutation .. " ") or ""
 				firstHatchTitle.Text = mutPrefix .. payload.dragon.name
-				firstHatchDetail.Text = string.format("%s  ·  %s  ·  Earns %s gold/min in your roost!", sp.rarity, sp.element, Util.formatNumber(sp.incomePerMinute * Eggs.mutationMultiplier(payload.dragon.mutation)))
+				firstHatchDetail.Text = string.format("%s · %s · +%s G/min!\nNext: Train Speed on your Treadmill, then push north to Region 2.", sp.rarity, sp.element, Util.formatNumber(sp.incomePerMinute * Eggs.mutationMultiplier(payload.dragon.mutation)))
 				firstHatchPopup.Visible = true
 				Sfx.play("reward")
 			end

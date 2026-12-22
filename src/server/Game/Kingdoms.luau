@@ -253,10 +253,18 @@ local function habitat(parent: Instance, pos: Vector3, index: number, tier: numb
 		CFrame.new(pos + Vector3.new(0, height + 0.55, 0)) * CFrame.Angles(0, facingYaw or 0, 0),
 		0.52 + tier * 0.055,
 		setName,
-		Models.tintFor(color, 0.45),
+		nil,
 		"Roost"
 	)
-	if resident then return end
+	if resident then
+		Models.applyDragonColors(resident, {
+			primary = color,
+			secondary = color:Lerp(Color3.fromRGB(246, 234, 206), 0.35),
+			accent = GOLD,
+			deep = color:Lerp(INK, 0.45),
+		})
+		return
+	end
 	-- little resident silhouette
 	local h = 5 + tier * 0.7
 	Build.ball(parent, CFrame.new(pos + Vector3.new(0, height + h * 0.4, 0)), Vector3.new(3.4, 2.6, 3.4), color:Lerp(STONE, 0.2), Enum.Material.SmoothPlastic)

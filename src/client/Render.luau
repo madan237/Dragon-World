@@ -229,8 +229,9 @@ local function buildMeshRig(rig: Rig, model: Model, sp: any, tier: number, s: nu
 	local ms = spec.scale * s
 	local tint = Models.tintFor(sp.colors.primary, 0.42)
 	local blenderName = pickBlenderDragon(sp, setName)
-	local bCopy = Models.cloneBlender(blenderName, Models.tintFor(sp.colors.primary, 0.22))
+	local bCopy = Models.cloneBlender(blenderName, nil)
 	if bCopy then
+		Models.applyDragonColors(bCopy, sp.colors)
 		local bModel: Model
 		if bCopy:IsA("Model") then
 			bModel = bCopy

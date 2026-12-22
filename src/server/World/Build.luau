@@ -135,7 +135,7 @@ function Build.broadleaf(parent: Instance, pos: Vector3, region: any, rng: () ->
 	-- Sculpted broadleaf mesh first: one textured MeshPart replaces the trunk,
 	-- roots, canopy balls and pods, and reads far better at any distance.
 	local size = scale * (0.85 + rng() * 0.3)
-	local sculpted = Models.place("tree", parent, pos, 15.81 * size, rng() * math.pi * 2, Models.tintFor(colors[1], 0.3))
+	local sculpted = Models.place("tree", parent, pos, 15.81 * size, rng() * math.pi * 2, colors[1], region and region.biome or nil)
 	if sculpted then
 		-- Keep the occasional glowing seed pod under the canopy for biome colour.
 		if rng() > 0.72 then

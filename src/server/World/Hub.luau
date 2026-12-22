@@ -175,7 +175,7 @@ local function candyTree(parent: Instance, pos: Vector3, scale: number?)
 	local s = scale or 1
 	-- Sculpted broadleaf mesh (trunk, roots and layered canopy) first; the
 	-- procedural candy tree below is the fallback when the mesh is unavailable.
-	local sculpted = Models.place("tree", parent, pos, 15.81 * s * 0.78, math.random() * math.pi * 2, Models.tintFor(LEAF, 0.16))
+	local sculpted = Models.place("tree", parent, pos, 15.81 * s * 0.78, math.random() * math.pi * 2, LEAF, "hub")
 	if sculpted then
 		for i = 1, 4 do
 			local a = i * 1.7
