@@ -257,6 +257,16 @@ function Models.resolveBlender(assetName: string): Instance?
 		if direct and (direct:IsA("Model") or direct:IsA("BasePart")) then
 			return direct
 		end
+		local fbName = ({
+			Aetherion = "Astraea",
+			Castle_Tier1 = "Castle_Tier2",
+		})[assetName]
+		if fbName then
+			local fb = folder:FindFirstChild(fbName)
+			if fb and (fb:IsA("Model") or fb:IsA("BasePart")) then
+				return fb
+			end
+		end
 	end
 	local assetId = Models.BLENDER_ASSETS[assetName]
 	if type(assetId) ~= "string" or assetId == "" or string.sub(assetId, 1, 13) ~= "rbxassetid://" then
@@ -318,7 +328,19 @@ function Models.placeBlender(assetName: string, parent: Instance, pos: Vector3, 
 		return copy
 	end
 	copy:Destroy()
-	return nil
+	local __target = nil
+	if typeof(__target) == "Instance" and (assetName:sub(1, 5) == "Tree_" or assetName:sub(1, 8) == "Cluster_") then
+		for _, part in ipairs(__target:GetDescendants()) do
+			if part:IsA("BasePart") then
+				part.CanTouch = false
+				part.CanQuery = false
+				if not part.Name:find("Trunk", 1, true) then
+					part.CastShadow = false
+				end
+			end
+		end
+	end
+	return __target
 end
 
 local function buildTemplate(key: string): MeshPart?
@@ -442,8 +464,29 @@ end
 -- Place a single mesh upright with its base resting on `pos`, scaled uniformly
 -- so its height is `height` studs. Prioritizes BlenderAssets when present.
 function Models.place(key: string, parent: Instance, pos: Vector3, height: number, yaw: number?, tint: Color3?): Instance?
-	local blenderName = Models.BLENDER_KEY_MAP[key] or key
+	local defaultName = Models.BLENDER_KEY_MAP[key] or key
+	local blenderName = defaultName
+	if key == "tree" and tint then
+		local h, s, v = tint:ToHSV()
+		if (s < 0.25 and v > 0.72) or (h >= 0.50 and h <= 0.68) then
+			blenderName = "Tree_FrozenPine"
+		elseif h >= 0.72 or h <= 0.14 then
+			blenderName = "Tree_CelestialBlossom"
+		elseif v < 0.58 or (h >= 0.38 and h < 0.50) then
+			blenderName = "Tree_SwampWillow"
+		elseif height < 13 then
+			blenderName = "Tree_EmeraldFern"
+		end
+	elseif (key == "crystal" or key == "rock") and tint then
+		local h, s = tint:ToHSV()
+		if h >= 0.50 and h <= 0.68 and s > 0.12 then
+			blenderName = "Cluster_FrozenGeode"
+		end
+	end
 	local blenderPlaced = Models.placeBlender(blenderName, parent, pos, height, yaw, tint)
+	if not blenderPlaced and blenderName ~= defaultName then
+		blenderPlaced = Models.placeBlender(defaultName, parent, pos, height, yaw, tint)
+	end
 	if blenderPlaced then
 		return blenderPlaced
 	end
@@ -462,8 +505,25 @@ end
 -- Prioritizes BlenderAssets when present and returns a BasePart handle.
 function Models.egg(parent: Instance, bottomCenter: Vector3, height: number, tint: Color3?, runeStyle: boolean?): BasePart?
 	local key = runeStyle and "rune_egg" or "egg"
-	local blenderName = Models.BLENDER_KEY_MAP[key] or key
+	local defaultName = Models.BLENDER_KEY_MAP[key] or key
+	local blenderName = defaultName
+	if height <= 2.4 then
+		blenderName = "Egg_Tiny"
+	elseif height <= 3.2 or runeStyle then
+		blenderName = "Egg_Small"
+	elseif height <= 4.4 then
+		blenderName = "Egg_Medium"
+	elseif height <= 5.6 then
+		blenderName = "Egg_Large"
+	elseif height <= 7.2 then
+		blenderName = "Egg_Colossal"
+	else
+		blenderName = "Egg_Titan"
+	end
 	local blenderPlaced = Models.placeBlender(blenderName, parent, bottomCenter, height, math.rad(18), tint)
+	if not blenderPlaced and blenderName ~= defaultName then
+		blenderPlaced = Models.placeBlender(defaultName, parent, bottomCenter, height, math.rad(18), tint)
+	end
 	if blenderPlaced then
 		if blenderPlaced:IsA("BasePart") then
 			return blenderPlaced

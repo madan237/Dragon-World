@@ -69,3 +69,23 @@ task.delay(8, function()
 end)
 
 print("[DragonKingdom] client ready (touch=" .. tostring(UserInputService.TouchEnabled) .. ") with " .. tostring(#Render.rigs) .. " rigs")
+
+-- DK_FOLIAGE_OPT
+task.defer(function()
+	local function tunePart(inst: Instance)
+		if inst:IsA("BasePart") then
+			local n = inst.Name
+			if n:find("Tree_", 1, true) or n:find("Cluster_", 1, true) then
+				inst.CanTouch = false
+				inst.CanQuery = false
+				if not n:find("Trunk", 1, true) then
+					inst.CastShadow = false
+				end
+			end
+		end
+	end
+	for _, d in ipairs(workspace:GetDescendants()) do
+		tunePart(d)
+	end
+	workspace.DescendantAdded:Connect(tunePart)
+end)

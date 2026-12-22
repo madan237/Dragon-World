@@ -234,14 +234,17 @@ local function landmark(folder: Instance, region: any, pos: Vector3)
 		Build.cyl(folder, cf * CFrame.new(0, 4, 0), 4, 22, Color3.fromRGB(48, 40, 60), Enum.Material.Slate)
 		Build.glow(folder, cf * CFrame.new(0, 8, 6), Vector3.new(2.4, 2.4, 2.4), glow)
 	elseif kind == "astral_stair" then
-		for i = 0, 11 do
-			local a = i / 11 * math.pi * 0.9
-			Build.box(folder, cf * CFrame.new(math.cos(a) * 18, i * 3.4, -math.sin(a) * 18) * CFrame.Angles(0, -a, 0), Vector3.new(12, 1.2, 7), c, Enum.Material.Marble)
-			if i % 3 == 0 then
-				Build.part({ size = Vector3.new(1.4, 6, 1.4), cf = cf * CFrame.new(math.cos(a) * 18 + 7, i * 3.4 + 3, -math.sin(a) * 18), color = glow, material = Enum.Material.Neon }, folder)
+		local _, stairYaw = cf:ToEulerAnglesYXZ()
+		if not Models.placeBlender("Landmark_AstralStair", folder, cf.Position, 44, stairYaw, nil) then
+			for i = 0, 11 do
+				local a = i / 11 * math.pi * 0.9
+				Build.box(folder, cf * CFrame.new(math.cos(a) * 18, i * 3.4, -math.sin(a) * 18) * CFrame.Angles(0, -a, 0), Vector3.new(12, 1.2, 7), c, Enum.Material.Marble)
+				if i % 3 == 0 then
+					Build.part({ size = Vector3.new(1.4, 6, 1.4), cf = cf * CFrame.new(math.cos(a) * 18 + 7, i * 3.4 + 3, -math.sin(a) * 18), color = glow, material = Enum.Material.Neon }, folder)
+				end
 			end
+			Build.glow(folder, cf * CFrame.new(0, 42, 0), Vector3.new(4, 4, 4), glow)
 		end
-		Build.glow(folder, cf * CFrame.new(0, 42, 0), Vector3.new(4, 4, 4), glow)
 	else
 		Build.ruinCluster(folder, pos, region, rng, 2)
 	end

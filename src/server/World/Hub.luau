@@ -501,20 +501,22 @@ local function buildGate(root: Instance)
 	local z = 2
 	-- Gate platform bridging hub and region one.
 	box(g, CFrame.new(0, GROUND - 0.2, z - 6), Vector3.new(150, 2.4, 26), STONE_WARM, Enum.Material.Cobblestone)
-	for _, side in { -1, 1 } do
-		local x = side * 58
-		box(g, CFrame.new(x, GROUND + 13, z), Vector3.new(18, 26, 18), STONE, Enum.Material.Limestone)
-		box(g, CFrame.new(x, GROUND + 25, z), Vector3.new(22, 3, 22), GOLD, Enum.Material.Metal)
-		box(g, CFrame.new(x, GROUND + 27.5, z), Vector3.new(14, 4, 14), STONE, Enum.Material.Limestone)
-		Build.cyl(g, CFrame.new(x, GROUND + 33, z), 8, 2, GOLD, Enum.Material.Metal)
-		Build.glow(g, CFrame.new(x, GROUND + 37.5, z), Vector3.new(2.4, 2.4, 2.4), CORAL)
-		Banner(g, CFrame.new(x + side * 11, GROUND + 18, z), CORAL, GOLD, 12)
+	if not Models.placeBlender("Sanctuary_Gate", g, Vector3.new(0, GROUND, z), 56, 0, nil) then
+		for _, side in { -1, 1 } do
+			local x = side * 58
+			box(g, CFrame.new(x, GROUND + 13, z), Vector3.new(18, 26, 18), STONE, Enum.Material.Limestone)
+			box(g, CFrame.new(x, GROUND + 25, z), Vector3.new(22, 3, 22), GOLD, Enum.Material.Metal)
+			box(g, CFrame.new(x, GROUND + 27.5, z), Vector3.new(14, 4, 14), STONE, Enum.Material.Limestone)
+			Build.cyl(g, CFrame.new(x, GROUND + 33, z), 8, 2, GOLD, Enum.Material.Metal)
+			Build.glow(g, CFrame.new(x, GROUND + 37.5, z), Vector3.new(2.4, 2.4, 2.4), CORAL)
+			Banner(g, CFrame.new(x + side * 11, GROUND + 18, z), CORAL, GOLD, 12)
+		end
+		box(g, CFrame.new(0, GROUND + 30, z), Vector3.new(134, 7, 22), STONE, Enum.Material.Limestone)
+		box(g, CFrame.new(0, GROUND + 34, z), Vector3.new(140, 2, 24), GOLD, Enum.Material.Metal)
 	end
-	box(g, CFrame.new(0, GROUND + 30, z), Vector3.new(134, 7, 22), STONE, Enum.Material.Limestone)
-	box(g, CFrame.new(0, GROUND + 34, z), Vector3.new(140, 2, 24), GOLD, Enum.Material.Metal)
 	-- Sign sits on the hub-facing (south) face of the lintel and looks back
 	-- toward the spawn plaza.
-	local gateSignPos = Vector3.new(0, GROUND + 39, z - 11.6)
+	local gateSignPos = Vector3.new(0, GROUND + 59, z - 16)
 	signBoard(g, CFrame.lookAt(gateSignPos, gateSignPos + Vector3.new(0, 0, -1)), 86, 8, "THE WILDERNESS  ·  15 REGIONS  ·  STEAL AT YOUR OWN RISK", GOLD, INK, Enum.Font.GothamBlack)
 	-- Threshold strip: visually the last safe stones.
 	for i = -4, 4 do
@@ -649,19 +651,21 @@ local function buildColosseumPortal(root: Instance)
 	local base = Vector3.new(128, GROUND, -300)
 	Build.cyl(p, CFrame.new(base + Vector3.new(0, 0.4, 0)), 0.8, 62, STONE_WARM, Enum.Material.Pavement)
 	Build.cyl(p, CFrame.new(base + Vector3.new(0, 0.9, 0)), 0.4, 52, STONE_DARK, Enum.Material.Pavement)
-	for i = 0, 5 do
-		local a = (i / 6) * math.pi * 2 + 0.4
-		Build.cyl(p, CFrame.new(base + Vector3.new(math.cos(a) * 24, 4, math.sin(a) * 24)), 6, 1.6, STONE, Enum.Material.Marble)
-	end
 	-- Ring arch.
 	local ring = Instance.new("Folder")
 	ring.Name = "Arch"
 	ring.Parent = p
-	for i = 0, 19 do
-		local a = (i / 20) * math.pi * 2
-		local pos = base + Vector3.new(math.cos(a) * 16, 20 + math.sin(a) * 16, 0)
-		local seg = Build.cyl(ring, CFrame.new(pos) * CFrame.Angles(0, 0, a + math.pi / 2), 5.4, 2.6, STONE, Enum.Material.Marble)
-		seg.CastShadow = true
+	if not Models.placeBlender("Colosseum_Portal", p, base + Vector3.new(0, 0.9, 0), 38, math.pi / 2, nil) then
+		for i = 0, 5 do
+			local a = (i / 6) * math.pi * 2 + 0.4
+			Build.cyl(p, CFrame.new(base + Vector3.new(math.cos(a) * 24, 4, math.sin(a) * 24)), 6, 1.6, STONE, Enum.Material.Marble)
+		end
+		for i = 0, 19 do
+			local a = (i / 20) * math.pi * 2
+			local pos = base + Vector3.new(math.cos(a) * 16, 20 + math.sin(a) * 16, 0)
+			local seg = Build.cyl(ring, CFrame.new(pos) * CFrame.Angles(0, 0, a + math.pi / 2), 5.4, 2.6, STONE, Enum.Material.Marble)
+			seg.CastShadow = true
+		end
 	end
 	local disc = Build.part({
 		size = Vector3.new(29, 29, 0.4),

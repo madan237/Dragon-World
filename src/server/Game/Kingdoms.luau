@@ -267,13 +267,15 @@ local function habitat(parent: Instance, pos: Vector3, index: number, tier: numb
 end
 
 local function hatchery(parent: Instance, pos: Vector3, _tier: number, slots: number, eggs: { string })
-	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 0.7, 0)), 1.4, 24, STONE, Enum.Material.Marble)
-	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 9, 0)) * CFrame.Angles(0, 0, 0), 0.8, 26, GOLD, Enum.Material.Metal)
-	for i = 0, 5 do
-		local a = i / 6 * math.pi * 2
-		Build.cyl(parent, CFrame.new(pos + Vector3.new(math.cos(a) * 11, 5, math.sin(a) * 11)), 10, 0.8, STONE, Enum.Material.Marble)
+	if not Models.placeBlender("Hatchery_Gazebo", parent, pos, 25, 0, nil) then
+		Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 0.7, 0)), 1.4, 24, STONE, Enum.Material.Marble)
+		Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 9, 0)) * CFrame.Angles(0, 0, 0), 0.8, 26, GOLD, Enum.Material.Metal)
+		for i = 0, 5 do
+			local a = i / 6 * math.pi * 2
+			Build.cyl(parent, CFrame.new(pos + Vector3.new(math.cos(a) * 11, 5, math.sin(a) * 11)), 10, 0.8, STONE, Enum.Material.Marble)
+		end
+		Build.ball(parent, CFrame.new(pos + Vector3.new(0, 11.4, 0)), Vector3.new(26, 6, 26), Color3.fromRGB(120, 88, 60), Enum.Material.Slate)
 	end
-	Build.ball(parent, CFrame.new(pos + Vector3.new(0, 11.4, 0)), Vector3.new(26, 6, 26), Color3.fromRGB(120, 88, 60), Enum.Material.Slate)
 	for i = 1, math.min(slots, 8) do
 		local a = (i - 1) / math.max(1, math.min(slots, 8)) * math.pi * 2
 		local p = pos + Vector3.new(math.cos(a) * 7, 2.2, math.sin(a) * 7)
@@ -294,8 +296,22 @@ local function treadmillStation(parent: Instance, pos: Vector3, tier: number, _p
 	model.Parent = parent
 	local up = Upgrades.treadmill(tier)
 	local beltColor = Color3.fromRGB(58, 54, 58)
-	local sculpted = Models.create("treadmill")
-	if sculpted then
+	local blenderTread = Models.placeBlender("Treadmill_Station", model, pos, 15.6, math.pi, nil)
+	local sculpted = if blenderTread then nil else Models.create("treadmill")
+	if blenderTread then
+		blenderTread.Name = "SculptedTreadmill"
+		Build.part({
+			name = "BeltDeck",
+			size = Vector3.new(26, 1.0, 9),
+			cf = CFrame.new(pos + Vector3.new(0, 2.5, 0)),
+			color = beltColor,
+			material = Enum.Material.Rubber,
+			collide = true,
+			query = true,
+			transparency = 1,
+		}, model)
+		Build.glow(model, CFrame.new(pos + Vector3.new(-13.6, 9.6, 0)), Vector3.new(1.3, 1.3, 1.3), GOLD)
+	elseif sculpted then
 		-- Sculpted treadmill: wooden/gold side rails, sloped slat belt and a
 		-- glowing rune console. Native mesh is long on Z with the console at one
 		-- end, so it is yawed +90° to run along X with the console on -X (the
@@ -365,6 +381,14 @@ local function castle(parent: Instance, center: Vector3, tier: number, tint: Col
 	local keep = center + Vector3.new(0, 0, -46)
 	local boost = 1 + tier * 0.12
 	local h = 20 + tier * 7
+	local tierList = tier >= 3 and { "Castle_Tier3", "Castle_Tier2" }
+		or tier == 2 and { "Castle_Tier2", "Castle_Tier3" }
+		or { "Castle_Tier1", "Castle_Tier2", "Castle_Tier3" }
+	for _, assetName in tierList do
+		if Models.placeBlender(assetName, parent, keep, h + 12, 0, Models.tintFor(tint, 0.16)) then
+			return
+		end
+	end
 	local W, D = 34 * boost, 28 * boost
 	local topY = h + 3
 	local WALL = Color3.fromRGB(250, 236, 208)

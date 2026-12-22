@@ -173,6 +173,42 @@ local MESH_BODIES: { [string]: boolean } = {
 
 local poseRig: (Rig, number, number) -> ()
 
+local BLENDER_POOL = { "Mossmaw", "Pyraxis", "Cinderpeak", "Nyxara", "Astraea", "Verdanthea", "Aetherion" }
+
+local function pickBlenderDragon(sp: any, setName: string): string
+	local ident = string.lower(
+		tostring(sp.id or "") .. " " .. tostring(sp.name or "") .. " " .. tostring(sp.family or "")
+	)
+	if ident:find("moss", 1, true) or ident:find("fern", 1, true) or ident:find("grove", 1, true) or ident:find("antler", 1, true) then
+		return "Mossmaw"
+	elseif ident:find("verdant", 1, true) or ident:find("leaf", 1, true) or ident:find("flora", 1, true) or ident:find("bloom", 1, true) or ident:find("briar", 1, true) then
+		return "Verdanthea"
+	elseif ident:find("pyrax", 1, true) or ident:find("ember", 1, true) or ident:find("flame", 1, true) or ident:find("blaze", 1, true) or ident:find("inferno", 1, true) or ident:find("volcan", 1, true) or ident:find("scorch", 1, true) then
+		return "Pyraxis"
+	elseif ident:find("cinder", 1, true) or ident:find("magma", 1, true) or ident:find("obsidian", 1, true) or ident:find("geode", 1, true) or ident:find("stone", 1, true) or ident:find("iron", 1, true) or ident:find("crag", 1, true) then
+		return "Cinderpeak"
+	elseif ident:find("nyx", 1, true) or ident:find("shadow", 1, true) or ident:find("void", 1, true) or ident:find("abyss", 1, true) or ident:find("lunar", 1, true) or ident:find("frost", 1, true) or ident:find("tide", 1, true) or ident:find("glacier", 1, true) then
+		return "Nyxara"
+	elseif ident:find("aether", 1, true) or ident:find("aurel", 1, true) or ident:find("regal", 1, true) or ident:find("eclips", 1, true) then
+		return "Aetherion"
+	elseif ident:find("astra", 1, true) or ident:find("celest", 1, true) or ident:find("star", 1, true) or ident:find("solar", 1, true) or ident:find("prism", 1, true) or ident:find("crystal", 1, true) or ident:find("divine", 1, true) then
+		return "Astraea"
+	end
+	local meta = string.lower(tostring(sp.body or "") .. " " .. tostring(sp.element or ""))
+	if meta:find("stag", 1, true) then return "Mossmaw" end
+	if meta:find("beetle", 1, true) or meta:find("fire", 1, true) or meta:find("flame", 1, true) or meta:find("volcan", 1, true) then return "Pyraxis" end
+	if meta:find("golem", 1, true) or meta:find("wolf", 1, true) or meta:find("tortoise", 1, true) or meta:find("earth", 1, true) or meta:find("stone", 1, true) then return "Cinderpeak" end
+	if meta:find("serpent", 1, true) or meta:find("leviathan", 1, true) or meta:find("hydra", 1, true) or meta:find("shadow", 1, true) or meta:find("void", 1, true) or meta:find("water", 1, true) or meta:find("ice", 1, true) then return "Nyxara" end
+	if meta:find("angel", 1, true) or meta:find("light", 1, true) or meta:find("celest", 1, true) or meta:find("cosmic", 1, true) or meta:find("storm", 1, true) or meta:find("wind", 1, true) then return "Astraea" end
+	if meta:find("verdant", 1, true) or meta:find("nature", 1, true) then return "Verdanthea" end
+	local mapped = Models.BLENDER_KEY_MAP[setName]
+	if mapped and Models.resolveBlender(mapped) then
+		return mapped
+	end
+	local idx = tonumber(sp.globalIndex) or 1
+	return BLENDER_POOL[((idx - 1) % #BLENDER_POOL) + 1]
+end
+
 local function buildMeshRig(rig: Rig, model: Model, sp: any, tier: number, s: number, celColor: Color3): boolean
 	local setName = "dragon_e"
 	if sp.body == "serpent" or sp.body == "leviathan" or sp.body == "hydra" then
@@ -192,6 +228,54 @@ local function buildMeshRig(rig: Rig, model: Model, sp: any, tier: number, s: nu
 	if not spec then return false end
 	local ms = spec.scale * s
 	local tint = Models.tintFor(sp.colors.primary, 0.42)
+	local blenderName = pickBlenderDragon(sp, setName)
+	local bCopy = Models.cloneBlender(blenderName, Models.tintFor(sp.colors.primary, 0.22))
+	if bCopy then
+		local bModel: Model
+		if bCopy:IsA("Model") then
+			bModel = bCopy
+		else
+			bModel = Instance.new("Model")
+			bCopy.Parent = bModel
+		end
+		bModel.Name = "Blender_" .. blenderName
+		local _, bboxSize = bModel:GetBoundingBox()
+		local targetH = 6.5 * s
+		if bboxSize.Y > 0.001 then
+			bModel:ScaleTo(math.max(0.01, targetH / bboxSize.Y))
+		end
+		local curPivot = bModel:GetPivot()
+		local bboxCF, scaledSize = bModel:GetBoundingBox()
+		local bottomOffset = curPivot.Position.Y - (bboxCF.Position.Y - scaledSize.Y * 0.5)
+		local mainPart = bModel.PrimaryPart or bModel:FindFirstChildWhichIsA("BasePart", true)
+		if mainPart then
+			bModel.Parent = model
+			rig.mesh = ({
+				setName = setName,
+				scale = ms,
+				spec = spec,
+				body = mainPart,
+				head = mainPart,
+				tail = mainPart,
+				blender = bModel,
+				bottomOffset = bottomOffset,
+				height = scaledSize.Y,
+			} :: any)
+			rig.parts.core = part(model, "core", Vector3.new(0.55, 0.55, 0.55) * s, sp.colors.accent, Enum.Material.Neon, Enum.PartType.Ball)
+			attachSpark(mainPart, celColor, 1 + tier * 0.6, 0.7 + tier * 0.06)
+			if tier >= 5 then
+				local light = Instance.new("PointLight")
+				light.Name = "DK_CelestialLight"
+				light.Color = GOLD
+				light.Brightness = 0.45 + tier * 0.16
+				light.Range = 7 + tier
+				light.Shadows = false
+				light.Parent = mainPart
+			end
+			return true
+		end
+		bModel:Destroy()
+	end
 	local body = Models.create(spec.body.key)
 	local head = Models.create(spec.head.key)
 	local tail = Models.create(spec.tail.key)
@@ -288,6 +372,16 @@ local function poseMeshRig(rig: Rig, cf: CFrame, pitch: number, bank: number, t:
 	local isWake = gState == "wake"
 	local yDrop = isSleep and (-1.15 * s) or (isWake and (0.45 * s) or 0)
 	local meshBase = cf * CFrame.Angles(pitch + (isSleep and -0.14 or 0), 0, bank * 0.85) * CFrame.new(0, 0.25 * s + bob + yDrop, 0)
+	local bModel = (m :: any).blender
+	if bModel then
+		local breathe = math.sin(t * (isSleep and 0.9 or 1.35) + rig.phase)
+		local sway = math.sin(t * (isSleep and 0.6 or (1.8 + e * 2.4)) + rig.phase) * (isSleep and 0.02 or (0.05 + 0.05 * e))
+		local flapPitch = isSleep and 0 or (math.sin(fp) * (0.03 + 0.05 * e))
+		bModel:PivotTo(meshBase * CFrame.new(0, (m :: any).bottomOffset or 0, 0) * CFrame.Angles(flapPitch, sway, breathe * (isSleep and 0.03 or 0.025)))
+		local bh = (m :: any).height or (6.5 * s)
+		put(rig, "core", meshBase * CFrame.new(0, bh * 0.45, -bh * 0.22))
+		return
+	end
 	local function around(pivotLocal: Vector3, rot: CFrame, offset: Vector3): CFrame
 		local p = pivotLocal * ms
 		return meshBase * CFrame.new(p) * rot * CFrame.new(offset * ms - p)
