@@ -980,7 +980,7 @@ local function buildSpawn(root: Instance)
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "DragonKingdomSpawn"
 	spawn.Size = Vector3.new(34, 1, 34)
-	spawn.CFrame = CFrame.new(pos + Vector3.new(0, 1, 0))
+	spawn.CFrame = CFrame.lookAt(pos + Vector3.new(0, 1, 0), Vector3.new(0, GROUND + 1, 2))
 	spawn.Anchored = true
 	spawn.CanCollide = false
 	spawn.Transparency = 1
@@ -1003,7 +1003,7 @@ local function buildSpawn(root: Instance)
 	local guidePos = pos + Vector3.new(12.5, 6.2, -34)
 	local guideCf = CFrame.lookAt(guidePos, Vector3.new(pos.X + 2, guidePos.Y, pos.Z - 10))
 	box(f, guideCf * CFrame.new(0, 0, 0.25), Vector3.new(13.2, 6.8, 0.5), TEAL, Enum.Material.WoodPlanks)
-	signBoard(f, guideCf, 12.5, 6.1, "STEAL  →  CARRY HOME  →  PLACE  →  HATCH\n\nWilderness Gate is behind you (north).\nThe Colosseum portal waits across the plaza.", Color3.fromRGB(255, 246, 222), INK, Enum.Font.GothamBold)
+	signBoard(f, guideCf, 12.5, 6.1, "STEAL  →  CARRY HOME  →  PLACE  →  HATCH\n\nWilderness Gate is straight ahead (north).\nThe Colosseum portal waits across the plaza.", Color3.fromRGB(255, 246, 222), INK, Enum.Font.GothamBold)
 	for _, sx in { -4.9, 4.9 } do
 		box(f, guideCf * CFrame.new(sx, -5.2, 0.2), Vector3.new(1.1, 4.4, 1.1), WOOD, Enum.Material.WoodPlanks)
 	end

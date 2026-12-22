@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local MarketplaceService = game:GetService("MarketplaceService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
@@ -901,12 +902,32 @@ function HUD.build()
 	})
 	pad(8, sprintLabel)
 	local sprinting = false
-	sprintButton.MouseButton1Click:Connect(function()
-		sprinting = not sprinting
+	local function setSprint(on: boolean)
+		if sprinting == on then return end
+		sprinting = on
 		sprintButton.BackgroundColor3 = sprinting and TEAL or CARD
 		sprintLabel.TextColor3 = sprinting and INK or TEAL
 		request(Net.REQ.SPRINT, { on = sprinting })
+	end
+	sprintButton.MouseButton1Click:Connect(function()
+		setSprint(not sprinting)
 	end)
+	if not UserInputService.TouchEnabled then
+		UserInputService.InputBegan:Connect(function(input, gameProcessed)
+			if gameProcessed then return end
+			if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
+				setSprint(true)
+			end
+		end)
+		UserInputService.InputEnded:Connect(function(input)
+			if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
+				setSprint(false)
+			end
+		end)
+		UserInputService.WindowFocusReleased:Connect(function()
+			setSprint(false)
+		end)
+	end
 
 	-- Subtle Slow-Mode toggle (shown only once speed is high).
 	slowModeButton = new("TextButton", {

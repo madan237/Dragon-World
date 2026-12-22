@@ -24,6 +24,9 @@ local startAttachment: Attachment? = nil
 local endAttachment: Attachment? = nil
 local beam: Beam? = nil
 local targetRing: Part? = nil
+local beaconPart: Part? = nil
+local beaconLabel: TextLabel? = nil
+local beaconStroke: UIStroke? = nil
 local currentTarget: BasePart? = nil
 local lastScan = 0
 
@@ -43,6 +46,12 @@ local function destroyVisuals()
 	if targetRing then
 		targetRing:Destroy()
 		targetRing = nil
+	end
+	if beaconPart then
+		beaconPart:Destroy()
+		beaconPart = nil
+		beaconLabel = nil
+		beaconStroke = nil
 	end
 	currentTarget = nil
 end
@@ -169,6 +178,92 @@ local function ensureVisuals(root: BasePart, target: BasePart)
 	end
 end
 
+local function findOwnPenAnchor(): BasePart?
+	local player = Players.LocalPlayer
+	if not player then return nil end
+	local hub = workspace:FindFirstChild("DK_Hub_Structures")
+	local kingdoms = hub and hub:FindFirstChild("Kingdoms")
+	if not kingdoms then return nil end
+	for _, plot in kingdoms:GetChildren() do
+		if plot:GetAttribute("OwnerUserId") == player.UserId then
+			local post = plot:FindFirstChild("EggPenPost")
+			if post and post:IsA("BasePart") then return post end
+		end
+	end
+	return nil
+end
+
+local function updateBeacon(pos: Vector3?, text: string, accent: Color3, now: number)
+	if not pos then
+		if beaconPart then
+			beaconPart:Destroy()
+			beaconPart = nil
+			beaconLabel = nil
+			beaconStroke = nil
+		end
+		return
+	end
+	if not beaconPart or not beaconPart.Parent then
+		local p = Instance.new("Part")
+		p.Name = "DK_ObjectiveBeacon"
+		p.Size = Vector3.new(1, 1, 1)
+		p.Transparency = 1
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Parent = workspace
+
+		local bb = Instance.new("BillboardGui")
+		bb.Name = "ObjectiveTag"
+		bb.Size = UDim2.fromOffset(168, 42)
+		bb.AlwaysOnTop = true
+		bb.MaxDistance = 900
+		bb.Adornee = p
+		bb.Parent = p
+
+		local pill = Instance.new("Frame")
+		pill.Size = UDim2.fromScale(1, 1)
+		pill.BackgroundColor3 = Color3.fromRGB(18, 16, 30)
+		pill.BackgroundTransparency = 0.16
+		pill.Parent = bb
+
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0, 14)
+		c.Parent = pill
+
+		local st = Instance.new("UIStroke")
+		st.Color = accent
+		st.Thickness = 2
+		st.Parent = pill
+		beaconStroke = st
+
+		local lbl = Instance.new("TextLabel")
+		lbl.Size = UDim2.new(1, -12, 1, -4)
+		lbl.Position = UDim2.fromOffset(6, 2)
+		lbl.BackgroundTransparency = 1
+		lbl.Font = Enum.Font.GothamBlack
+		lbl.TextColor3 = accent
+		lbl.TextScaled = true
+		lbl.Text = text
+		lbl.Parent = pill
+		beaconLabel = lbl
+		beaconPart = p
+	end
+	local bob = math.sin(now * 3.2) * 0.9
+	if beaconPart then
+		beaconPart.CFrame = CFrame.new(pos + Vector3.new(0, bob, 0))
+	end
+	if beaconLabel then
+		beaconLabel.Text = text
+		beaconLabel.TextColor3 = accent
+	end
+	if beaconStroke then
+		beaconStroke.Color = accent
+	end
+end
+
 local function updateStateFromOnboarding(onboarding: any)
 	if type(onboarding) ~= "table" then return end
 	if onboarding.HatchedFirstDragon == true then
@@ -188,7 +283,7 @@ function OnboardingGuide.onEvent(kind: string, payload: any)
 		updateStateFromOnboarding(payload.profile.onboarding)
 	elseif kind == Net.EV.RETENTION and type(payload) == "table" then
 		updateStateFromOnboarding(payload.onboarding)
-	elseif kind == Net.EV.DRAGON and type(payload) == "table" and payload.hatched and payload.firstHatch == true then
+	elseif kind == Net.EV.DRAGON and type(payload) == "table" and payload.action == "hatched" and payload.firstHatch == true then
 		OnboardingGuide.clearPermanently()
 	end
 end
@@ -201,11 +296,6 @@ function OnboardingGuide.start()
 			destroyVisuals()
 			return
 		end
-		if stoleFirstEgg or hatchedFirstDragon then
-			if beam then beam.Enabled = false end
-			if targetRing then targetRing.Transparency = 1 end
-			return
-		end
 		local player = Players.LocalPlayer
 		local char = player and player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -214,9 +304,31 @@ function OnboardingGuide.start()
 			return
 		end
 		local now = os.clock()
+		if hatchedFirstDragon then
+			destroyVisuals()
+			return
+		end
+		if stoleFirstEgg then
+			if beam then beam.Enabled = false end
+			if targetRing then targetRing.Transparency = 1 end
+			local penAnchor = findOwnPenAnchor()
+			if penAnchor then
+				updateBeacon(penAnchor.Position + Vector3.new(0, 14, 0), "▼ PLACE & HATCH", Color3.fromRGB(86, 239, 206), now)
+			else
+				updateBeacon(nil, "", Color3.new(1, 1, 1), now)
+			end
+			return
+		end
 		if not currentTarget or not currentTarget.Parent or now - lastScan >= 0.5 then
 			lastScan = now
 			currentTarget = findNearestStarterEgg(root.Position)
+		end
+		if root.Position.Z < 0 then
+			updateBeacon(Vector3.new(0, 32, 2), "▼ STEAL FIRST EGG", Color3.fromRGB(255, 224, 112), now)
+		elseif currentTarget then
+			updateBeacon(currentTarget.Position + Vector3.new(0, 5.5, 0), "▼ STEAL EGG", Color3.fromRGB(255, 224, 112), now)
+		else
+			updateBeacon(nil, "", Color3.new(1, 1, 1), now)
 		end
 		if currentTarget then
 			ensureVisuals(root, currentTarget)

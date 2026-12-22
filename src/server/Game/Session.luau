@@ -312,7 +312,10 @@ local function route(player: Player, kind: string, data: any)
 			Runtime.toast(player, "Carry your egg home on foot first!", "bad")
 		else
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if root then root.CFrame = CFrame.new(Config.SPAWN + Vector3.new(0, 4, 0)) end
+			if root then
+				local spawnPos = Config.SPAWN + Vector3.new(0, 4, 0)
+				root.CFrame = CFrame.lookAt(spawnPos, Vector3.new(0, spawnPos.Y, 20))
+			end
 		end
 	elseif kind == Net.REQ.SHOP_BUY then
 		Session.shopBuy(player, data.itemId)
@@ -329,7 +332,22 @@ local function route(player: Player, kind: string, data: any)
 			Net.send(player, Net.EV.KINGDOM, { kingdom = profile.kingdom, tier = profile.kingdom.tier })
 		end
 	elseif kind == Net.REQ.SPRINT then
-		Session.sprint[player.UserId] = data and data.on == true
+		local on = data and data.on == true
+		Session.sprint[player.UserId] = on
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if hum and not Kingdoms.isTraining(player) then
+			local stack = World.carried[userId]
+			local mult = stack and stack[1] and stack[1].carryMultiplier or 1
+			local base = Runtime.speed(profile) * mult
+			local stamina = Session.stamina[userId] or Config.STAMINA_MAX
+			local boostMult = Products.speedBoostActive(profile) and (Config.STARTER_PACK_SPEED_MULTIPLIER or 2) or 1
+			local speed = (on and stamina > 1) and math.max(base, Config.SPRINT_SPEED * mult * boostMult) or base
+			if Session.slowMode[userId] then
+				speed = math.min(speed, Config.WALK_SPEED)
+			end
+			hum.WalkSpeed = speed
+		end
 	elseif kind == Net.REQ.SLOW_MODE then
 		Session.slowMode[player.UserId] = data and data.on == true
 	elseif kind == Net.REQ.DROP_CARRIED then

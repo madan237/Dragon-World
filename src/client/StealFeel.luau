@@ -53,16 +53,12 @@ local function rootPart(): BasePart?
 end
 
 local function findOwnPenPart(): BasePart?
-	local hub = workspace:FindFirstChild("DK_Hub")
+	local hub = workspace:FindFirstChild("DK_Hub_Structures")
 	if not hub then return nil end
-	local plots = hub:FindFirstChild("Plots")
+	local plots = hub:FindFirstChild("Kingdoms")
 	if not plots then return nil end
 	for _, plotModel in plots:GetChildren() do
 		if plotModel:GetAttribute("OwnerUserId") == localPlayer.UserId then
-			local floor = plotModel:FindFirstChild("EggPenFloor")
-			if floor and floor:IsA("BasePart") then
-				return floor
-			end
 			local post = plotModel:FindFirstChild("EggPenPost")
 			if post and post:IsA("BasePart") then
 				return post
@@ -73,9 +69,9 @@ local function findOwnPenPart(): BasePart?
 end
 
 local function syncPenPrompts()
-	local hub = workspace:FindFirstChild("DK_Hub")
+	local hub = workspace:FindFirstChild("DK_Hub_Structures")
 	if not hub then return end
-	local plots = hub:FindFirstChild("Plots")
+	local plots = hub:FindFirstChild("Kingdoms")
 	if not plots then return end
 	local canPlace = carrying > 0 or hasUnplacedEggs
 	for _, plotModel in plots:GetChildren() do
@@ -371,11 +367,12 @@ RunService.RenderStepped:Connect(function(dt)
 	local char = character()
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local target = 70
-	if carrying > 0 and hum then
+	if hum and hum.MoveDirection.Magnitude > 0.05 then
 		local fast = math.clamp((hum.WalkSpeed - Config.WALK_SPEED) / math.max(1, Config.SPRINT_SPEED - Config.WALK_SPEED), 0, 1)
-		target = 70 + fast * 6 + math.clamp(carrying * 1.2, 0, 3)
+		local carryBonus = carrying > 0 and math.clamp(carrying * 0.8, 0, 2) or 0
+		target = math.clamp(70 + fast * 8 + carryBonus, 70, 80)
 	end
-	fov += (target - fov) * math.min(1, dt * 6)
+	fov += (target - fov) * (1 - math.exp(-dt * 8))
 	if cam then cam.FieldOfView = fov end
 end)
 

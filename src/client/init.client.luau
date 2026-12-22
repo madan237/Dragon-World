@@ -2,10 +2,13 @@
 -- Dragon Kingdom client entry: HUD, procedural dragon rendering, effects and
 -- the network listener.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage.Shared
+local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 
 local Render = require(script.Render)
@@ -27,6 +30,32 @@ AudioSpatial.init()
 EggFX.start()
 TreadmillVFX.start()
 OnboardingGuide.start()
+
+-- Initial spawn camera framing: place Sanctuary_Gate dead center on the first
+-- frame without locking camera control away from the player.
+local function frameSpawnCamera(char: Model)
+	task.spawn(function()
+		local root = char:WaitForChild("HumanoidRootPart", 5)
+		if not root or not root:IsA("BasePart") then return end
+		RunService.RenderStepped:Wait()
+		RunService.RenderStepped:Wait()
+		local cam = workspace.CurrentCamera
+		if not cam or not root.Parent then return end
+		if (root.Position - Config.SPAWN).Magnitude <= 36 then
+			local camPos = root.Position + Vector3.new(0, 7.5, -16)
+			local lookTarget = Vector3.new(0, 24, 2)
+			cam.CFrame = CFrame.lookAt(camPos, lookTarget)
+		end
+	end)
+end
+
+local localPlayer = Players.LocalPlayer
+if localPlayer then
+	if localPlayer.Character then
+		frameSpawnCamera(localPlayer.Character)
+	end
+	localPlayer.CharacterAdded:Connect(frameSpawnCamera)
+end
 
 local event = Net.clientEvent()
 event.OnClientEvent:Connect(function(kind, payload)
