@@ -303,6 +303,7 @@ local function treadmillStation(parent: Instance, pos: Vector3, tier: number, _p
 	local sculpted = if blenderTread then nil else Models.create("treadmill")
 	if blenderTread then
 		blenderTread.Name = "SculptedTreadmill"
+		if blenderTread:IsA("Model") then Models.snapToGround(blenderTread, pos.Y, math.pi) end
 		Build.part({
 			name = "BeltDeck",
 			size = Vector3.new(26, 1.0, 9),

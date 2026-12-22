@@ -561,11 +561,17 @@ function Models.tintFor(color: Color3, amount: number): Color3
 end
 
 function Models.snapToGround(model: Model, targetY: number, yaw: number?)
+	if yaw ~= nil then
+		model:PivotTo(CFrame.new(model:GetPivot().Position) * CFrame.Angles(0, yaw, 0))
+	end
 	local cf, size = model:GetBoundingBox()
-	local rot = CFrame.Angles(0, yaw or 0, 0)
-	local bottomOffset = size.Y * 0.5
-	local pos = Vector3.new(cf.Position.X, targetY + bottomOffset, cf.Position.Z)
-	model:PivotTo(CFrame.new(pos) * rot)
+	local r, u, l = cf.RightVector, cf.UpVector, cf.LookVector
+	local worldHeight = math.abs(r.Y) * size.X + math.abs(u.Y) * size.Y + math.abs(l.Y) * size.Z
+	local minY = cf.Position.Y - worldHeight * 0.5
+	local deltaY = targetY - minY
+	if math.abs(deltaY) > 0.001 then
+		model:PivotTo(model:GetPivot() + Vector3.new(0, deltaY, 0))
+	end
 end
 
 return Models

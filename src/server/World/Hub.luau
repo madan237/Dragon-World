@@ -658,7 +658,10 @@ local function buildColosseumPortal(root: Instance)
 	local ring = Instance.new("Folder")
 	ring.Name = "Arch"
 	ring.Parent = p
-	if not Models.placeBlender("Colosseum_Portal", p, base + Vector3.new(0, 0.9, 0), 38, math.pi / 2, nil) then
+	local colosseumPortal = Models.placeBlender("Colosseum_Portal", p, base + Vector3.new(0, 0.9, 0), 38, math.pi / 2, nil)
+	if colosseumPortal then
+		if colosseumPortal:IsA("Model") then Models.snapToGround(colosseumPortal, base.Y + 0.9, math.pi / 2) end
+	else
 		for i = 0, 5 do
 			local a = (i / 6) * math.pi * 2 + 0.4
 			Build.cyl(p, CFrame.new(base + Vector3.new(math.cos(a) * 24, 4, math.sin(a) * 24)), 6, 1.6, STONE, Enum.Material.Marble)
