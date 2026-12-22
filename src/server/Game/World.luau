@@ -401,10 +401,10 @@ local function buildEggVisual(parent: Instance, speciesId: string, mutation: str
 		shellMaterial = Enum.Material.Marble
 	end
 	-- Always build a guaranteed-visible solid grounded 3D egg shell (using
-	-- ReplicatedStorage/BlenderAssets only when explicitly imported).
+	-- ReplicatedStorage/BlenderAssets Egg_* meshes when present).
 	local blenderFolder = ReplicatedStorage:FindFirstChild("BlenderAssets")
 	local sculpted: BasePart? = nil
-	if blenderFolder and (blenderFolder:FindFirstChild("egg_common") or blenderFolder:FindFirstChild("egg_rare")) then
+	if blenderFolder and (blenderFolder:FindFirstChild("Egg_Medium") or blenderFolder:FindFirstChild("Egg_Small") or blenderFolder:FindFirstChild("Egg_Tiny")) then
 		sculpted = Models.egg(model, Vector3.zero, h, Models.tintFor(design.shellColor, 0.42), tier < 4)
 	end
 	local body: BasePart
@@ -697,6 +697,29 @@ function World.createNest(regionId: number, slot: number)
 	return nest
 end
 
+local function groundSurfaceY(x: number, z: number, fallbackY: number): number
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { Workspace.Terrain }
+	local hit = Workspace:Raycast(Vector3.new(x, fallbackY + 40, z), Vector3.new(0, -100, 0), params)
+	if hit then
+		return hit.Position.Y
+	end
+	return fallbackY
+end
+
+local function eggShell(model: Model): BasePart?
+	local primary = model.PrimaryPart
+	if primary and primary:IsA("BasePart") then
+		return primary
+	end
+	local found = model:FindFirstChild("Shell", true)
+	if found and found:IsA("BasePart") then
+		return found
+	end
+	return model:FindFirstChildWhichIsA("BasePart", true)
+end
+
 function World.restockNest(nest: Nest, immediate: boolean, forcedRng: (() -> number)?)
 	if nest.egg then return end
 	if not immediate and now() < nest.restockAt then return end
@@ -708,7 +731,16 @@ function World.restockNest(nest: Nest, immediate: boolean, forcedRng: (() -> num
 	local visual = buildEggVisual(holder, species.id, mutation)
 	local design = Eggs.design(species.id)
 	local h = math.clamp(design.height, 0.8, 12.0)
-	visual:PivotTo(CFrame.new(nest.position + Vector3.new(0, 0.4 + h * 0.5, 0)))
+	local surfaceY = groundSurfaceY(nest.position.X, nest.position.Z, nest.position.Y)
+	local targetY = surfaceY + 0.35
+	visual:PivotTo(CFrame.new(nest.position.X, targetY + h * 0.5, nest.position.Z))
+	Models.snapToGround(visual, targetY)
+	if nest.regionId == 1 then
+		local bboxCF, bboxSize = visual:GetBoundingBox()
+		local minY = bboxCF.Position.Y - bboxSize.Y * 0.5
+		local maxY = bboxCF.Position.Y + bboxSize.Y * 0.5
+		print(string.format("[World] NestEgg %s (%s) Y=[%.2f..%.2f] groundY=%.2f targetY=%.2f", nest.id, species.id, minY, maxY, surfaceY, targetY))
+	end
 	local egg = {
 		uid = Util.uid("egg"),
 		speciesId = species.id,
@@ -825,23 +857,33 @@ local function groundPrompt(egg: any, shell: BasePart)
 	end)
 end
 
--- Put one egg back on the ground as a free, grabbable shell.
+-- Put one egg back on the ground as a free, grabbable shell seated flush on
+-- terrain (anchored with zero velocity so it never slides/rolls away forever).
 local function releaseEggToGround(egg: any, pos: Vector3)
 	egg.carrier = nil
 	egg.grounded = true
 	egg.droppedAt = now()
 	egg.model:SetAttribute("Carried", false)
 	egg.model:SetAttribute("Grounded", true)
-	local shell = egg.model:FindFirstChild("Shell") :: BasePart?
+	local regionId = Regions.atZ(pos.Z).id
+	local fallbackY = Regions.heightAt(regionId, pos.X, pos.Z)
+	local surfaceY = groundSurfaceY(pos.X, pos.Z, fallbackY)
+	local targetY = surfaceY + 0.25
+	for _, d in egg.model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.AssemblyLinearVelocity = Vector3.zero
+			d.AssemblyAngularVelocity = Vector3.zero
+		end
+	end
+	egg.model:PivotTo(CFrame.new(pos.X, targetY + 1.5, pos.Z))
+	Models.snapToGround(egg.model, targetY)
+	local shell = eggShell(egg.model)
 	if shell then
-		shell.Anchored = false
-		shell.CanCollide = true
-		shell.CFrame = CFrame.new(pos + Vector3.new(0, 3, 0))
-		shell.AssemblyLinearVelocity = Vector3.new((math.random() - 0.5) * 14, 8, (math.random() - 0.5) * 14)
 		groundPrompt(egg, shell)
 	end
-	egg.model:PivotTo(CFrame.new(pos + Vector3.new(0, 2, 0)))
-	egg.dropRegion = Regions.atZ(pos.Z).id
+	egg.dropRegion = regionId
 end
 
 -- Put the whole carried pile down (Drop button, guardian catch, respawn,
@@ -944,10 +986,12 @@ function World.pickupEgg(player: Player, eggId: string): boolean
 		World.carried[player.UserId] = stack
 	end
 	table.insert(stack, egg)
-	local shell = egg.model:FindFirstChild("Shell") :: BasePart?
+	local shell = eggShell(egg.model)
 	if shell then
 		shell.Anchored = true
 		shell.CanCollide = false
+		shell.AssemblyLinearVelocity = Vector3.zero
+		shell.AssemblyAngularVelocity = Vector3.zero
 		local pickup = shell:FindFirstChild("PickupPrompt")
 		if pickup then pickup:Destroy() end
 	end
@@ -985,7 +1029,7 @@ function World.steal(player: Player, nestId: string): boolean
 		World.carried[player.UserId] = stack
 	end
 	table.insert(stack, egg)
-	local shell = egg.model:FindFirstChild("Shell") :: BasePart?
+	local shell = eggShell(egg.model)
 	if shell then shell.Anchored = true; shell.CanCollide = false end
 	local guardian = nest.guardian
 	guardian.target = player.UserId
@@ -1220,7 +1264,7 @@ local function tickAutoCollect()
 						elseif dist <= magnetRadius then
 							local pull = math.min(dist, 65 * TICK)
 							local nextPos = eggPos + delta.Unit * pull
-							local shell = egg.model:FindFirstChild("Shell") :: BasePart?
+							local shell = eggShell(egg.model)
 							if shell then
 								shell.AssemblyLinearVelocity = Vector3.zero
 								shell.CFrame = CFrame.new(nextPos)
