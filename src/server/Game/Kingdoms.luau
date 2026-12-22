@@ -389,7 +389,11 @@ local function castle(parent: Instance, center: Vector3, tier: number, tint: Col
 		or tier == 2 and { "Castle_Tier2", "Castle_Tier3" }
 		or { "Castle_Tier1", "Castle_Tier2", "Castle_Tier3" }
 	for _, assetName in tierList do
-		if Models.placeBlender(assetName, parent, keep, h + 12, 0, Models.tintFor(tint, 0.16)) then
+		local placed = Models.placeBlender(assetName, parent, keep, h + 12, 0, Models.tintFor(tint, 0.16))
+		if placed then
+			if placed:IsA("Model") then
+				Models.snapToGround(placed, keep.Y, 0)
+			end
 			return
 		end
 	end

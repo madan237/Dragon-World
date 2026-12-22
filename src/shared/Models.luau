@@ -306,6 +306,24 @@ end
 function Models.placeBlender(assetName: string, parent: Instance, pos: Vector3, height: number, yaw: number?, tint: Color3?): Instance?
 	local copy = Models.cloneBlender(assetName, tint)
 	if not copy then return nil end
+	if assetName:sub(1, 5) == "Tree_" or assetName:sub(1, 8) == "Cluster_" then
+		if copy:IsA("BasePart") then
+			copy.CanTouch = false
+			copy.CanQuery = false
+			if not copy.Name:find("Trunk", 1, true) then
+				copy.CastShadow = false
+			end
+		end
+		for _, part in copy:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.CanTouch = false
+				part.CanQuery = false
+				if not part.Name:find("Trunk", 1, true) then
+					part.CastShadow = false
+				end
+			end
+		end
+	end
 	local rot = CFrame.Angles(0, yaw or 0, 0)
 	if copy:IsA("Model") then
 		local _, bboxSize = copy:GetBoundingBox()
@@ -328,19 +346,7 @@ function Models.placeBlender(assetName: string, parent: Instance, pos: Vector3, 
 		return copy
 	end
 	copy:Destroy()
-	local __target = nil
-	if typeof(__target) == "Instance" and (assetName:sub(1, 5) == "Tree_" or assetName:sub(1, 8) == "Cluster_") then
-		for _, part in ipairs(__target:GetDescendants()) do
-			if part:IsA("BasePart") then
-				part.CanTouch = false
-				part.CanQuery = false
-				if not part.Name:find("Trunk", 1, true) then
-					part.CastShadow = false
-				end
-			end
-		end
-	end
-	return __target
+	return nil
 end
 
 local function buildTemplate(key: string): MeshPart?
@@ -507,18 +513,18 @@ function Models.egg(parent: Instance, bottomCenter: Vector3, height: number, tin
 	local key = runeStyle and "rune_egg" or "egg"
 	local defaultName = Models.BLENDER_KEY_MAP[key] or key
 	local blenderName = defaultName
-	if height <= 2.4 then
+	if height <= 1.35 then
 		blenderName = "Egg_Tiny"
-	elseif height <= 3.2 or runeStyle then
+	elseif height <= 2.05 then
 		blenderName = "Egg_Small"
-	elseif height <= 4.4 then
+	elseif height <= 3.05 then
 		blenderName = "Egg_Medium"
-	elseif height <= 5.6 then
+	elseif height <= 5.05 then
 		blenderName = "Egg_Large"
-	elseif height <= 7.2 then
-		blenderName = "Egg_Colossal"
-	else
+	elseif height <= 8.05 then
 		blenderName = "Egg_Titan"
+	else
+		blenderName = "Egg_Colossal"
 	end
 	local blenderPlaced = Models.placeBlender(blenderName, parent, bottomCenter, height, math.rad(18), tint)
 	if not blenderPlaced and blenderName ~= defaultName then
