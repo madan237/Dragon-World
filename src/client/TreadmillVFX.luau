@@ -243,7 +243,7 @@ function connectPace()
 			local tierBonus = math.max(1, math.floor(speed / 3))
 			spawnSpdPopup(char, "+" .. tostring(tierBonus) .. " SPD")
 			local pitch = math.min(1.65, 0.92 + (strideCount % 12) * 0.06)
-			Sfx.play("ui_click", { volume = 0.24, pitch = pitch })
+			Sfx.play("ui_click", 0.24, pitch)
 		end
 	end)
 end

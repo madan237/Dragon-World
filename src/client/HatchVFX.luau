@@ -34,7 +34,9 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
+local Eggs = require(Shared.Eggs)
 local Elements = require(Shared.Elements)
+local Models = require(Shared.Models)
 local Net = require(Shared.Net)
 local Rarities = require(Shared.Rarities)
 local Species = require(Shared.Species)
@@ -56,6 +58,15 @@ local DUST = Color3.fromRGB(212, 198, 176)
 
 local HatchVFX = {}
 
+local SIZE_WEIGHT: { [string]: number } = {
+	Tiny = 0.0,
+	Small = 0.08,
+	Medium = 0.2,
+	Large = 0.42,
+	Titan = 0.7,
+	Colossal = 0.95,
+}
+
 type Run = {
 	connName: string,
 	t0: number,
@@ -64,7 +75,10 @@ type Run = {
 	baseFov: number,
 	energy: Color3,
 	energy2: Color3,
+	rarityColor: Color3,
 	tier: number,
+	weight: number,
+	pulseScale: number,
 	q: number,
 	folder: Folder,
 	anchor: BasePart,
@@ -221,34 +235,40 @@ local function spawnArc(anchor: BasePart, from: Vector3, to: Vector3, color: Col
 	end)
 end
 
--- Layered shell egg: three uniform spheres give an egg silhouette without the
--- non-uniform PartType.Ball distortion, plus neon rune spots in the element
--- colour and a Highlight for the charge glow.
-local function buildEgg(folder: Folder, cf: CFrame, shell: Color3, accent: Color3): (Model, Highlight)
+-- Sculpted Blender Egg_* model routed via Models.egg (aligned with Ticket #1
+-- size-tier thresholds), falling back cleanly to a layered 3-sphere shell if
+-- no Blender/sculpted mesh is available.
+local function buildEgg(folder: Folder, cf: CFrame, shell: Color3, accent: Color3, eggHeight: number): (Model, Highlight)
 	local model = Instance.new("Model")
 	model.Name = "DK_HatchEgg"
-	local function orb(offset: Vector3, d: number, color: Color3, material: Enum.Material)
-		local p = tempPart(Vector3.new(d, d, d), cf * CFrame.new(offset), color, material)
-		p.Shape = Enum.PartType.Ball
-		p.Parent = model
-		return p
-	end
-	orb(Vector3.new(0, -0.35, 0), 4.2, shell, Enum.Material.Granite)
-	orb(Vector3.new(0, 1.05, 0), 3.1, shell, Enum.Material.Granite)
-	orb(Vector3.new(0, 2.0, 0), 1.9, shell:Lerp(accent, 0.25), Enum.Material.Granite)
-	local spots = {
-		Vector3.new(1.72, 0.15, 0.85),
-		Vector3.new(-1.72, 0.45, 0.8),
-		Vector3.new(0.95, -1.1, 1.65),
-		Vector3.new(-1.0, -0.75, 1.65),
-		Vector3.new(0.9, 0.9, 1.55),
-		Vector3.new(-0.8, 1.2, 1.4),
-		Vector3.new(0.0, 1.85, 1.4),
-	}
-	for i, pos in spots do
-		local d = 0.52 - (i % 3) * 0.07
-		local spot = orb(pos, d, accent, Enum.Material.Neon)
-		spot.Transparency = 0.15
+	local routedHeight = (eggHeight > 8.05) and math.min(eggHeight, 8.5) or math.max(1.0, eggHeight)
+	local bottomCenter = cf.Position - Vector3.new(0, routedHeight * 0.5, 0)
+	local sculpted = Models.egg(model, bottomCenter, routedHeight, Models.tintFor(shell, 0.35), false)
+	if not sculpted then
+		local s = math.clamp(routedHeight / 3.8, 0.45, 1.8)
+		local function orb(offset: Vector3, d: number, color: Color3, material: Enum.Material)
+			local p = tempPart(Vector3.new(d * s, d * s, d * s), cf * CFrame.new(offset * s), color, material)
+			p.Shape = Enum.PartType.Ball
+			p.Parent = model
+			return p
+		end
+		orb(Vector3.new(0, -0.35, 0), 4.2, shell, Enum.Material.Granite)
+		orb(Vector3.new(0, 1.05, 0), 3.1, shell, Enum.Material.Granite)
+		orb(Vector3.new(0, 2.0, 0), 1.9, shell:Lerp(accent, 0.25), Enum.Material.Granite)
+		local spots = {
+			Vector3.new(1.72, 0.15, 0.85),
+			Vector3.new(-1.72, 0.45, 0.8),
+			Vector3.new(0.95, -1.1, 1.65),
+			Vector3.new(-1.0, -0.75, 1.65),
+			Vector3.new(0.9, 0.9, 1.55),
+			Vector3.new(-0.8, 1.2, 1.4),
+			Vector3.new(0.0, 1.85, 1.4),
+		}
+		for i, pos in spots do
+			local d = 0.52 - (i % 3) * 0.07
+			local spot = orb(pos, d, accent, Enum.Material.Neon)
+			spot.Transparency = 0.15
+		end
 	end
 	model.WorldPivot = cf
 	model.Parent = folder
@@ -395,7 +415,7 @@ end
 -- (the same rigs Render builds for guardians/display) highlighted in the
 -- element colour, with orbiting rings, a reveal pulse and extra aura, removed
 -- after HATCH_REVEAL_SECONDS.
-local function revealDragon(position: Vector3, speciesId: string, energy: Color3, energy2: Color3, deepColor: Color3, tier: number, q: number)
+local function revealDragon(position: Vector3, speciesId: string, energy: Color3, energy2: Color3, deepColor: Color3, rarityColor: Color3, tier: number, weight: number, q: number)
 	local root = tempPart(Vector3.new(1, 1, 1), CFrame.new(position + Vector3.new(0, 3, 0)), WHITE, Enum.Material.SmoothPlastic)
 	root.Name = "HatchRevealRoot"
 	root.Transparency = 1
@@ -407,22 +427,42 @@ local function revealDragon(position: Vector3, speciesId: string, energy: Color3
 		return
 	end
 
+	-- Crisp rim-highlight pop so the newborn dragon stands out cleanly against
+	-- Hub stone/grass lighting, settling into a rarity-scaled rim glow and then
+	-- fading out completely after HATCH_REVEAL_SECONDS (zero permanent clutter).
 	local hl = Instance.new("Highlight")
-	hl.FillColor = energy
+	hl.FillColor = WHITE:Lerp(rarityColor, 0.35)
 	hl.OutlineColor = WHITE
-	hl.FillTransparency = 0.5
+	hl.FillTransparency = 0.22
 	hl.OutlineTransparency = 0
 	hl.DepthMode = Enum.HighlightDepthMode.Occluded
 	hl.Parent = rig.model
+	TweenService:Create(
+		hl,
+		TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{
+			FillColor = energy,
+			OutlineColor = rarityColor:Lerp(WHITE, 0.25),
+			FillTransparency = math.clamp(0.76 - weight * 0.12, 0.52, 0.76),
+			OutlineTransparency = 0.06,
+		}
+	):Play()
+
+	local rimLight = Instance.new("PointLight")
+	rimLight.Color = rarityColor:Lerp(WHITE, 0.4)
+	rimLight.Brightness = math.clamp(1.6 + weight * 1.1, 1.6, 3.6)
+	rimLight.Range = math.clamp(14 + weight * 6, 14, 24)
+	rimLight.Shadows = false
+	rimLight.Parent = root
 
 	local c = root.CFrame.Position
-	orbitRings(c + Vector3.new(0, 1.8, 0), energy:Lerp(WHITE, 0.15), deepColor, 3.4)
-	Vfx.ring(c + Vector3.new(0, 0.2, 0), energy2, 4.2, { duration = 0.95, grow = 4.4 })
-	Vfx.burst(c + Vector3.new(0, 3.4, 0), energy2, {
-		count = math.floor((26 + tier * 2) * q),
+	orbitRings(c + Vector3.new(0, 1.8, 0), rarityColor:Lerp(WHITE, 0.18), deepColor, 3.4)
+	Vfx.ring(c + Vector3.new(0, 0.2, 0), rarityColor, 4.2 + weight * 0.8, { duration = 0.95, grow = 4.4 })
+	Vfx.burst(c + Vector3.new(0, 3.4, 0), rarityColor:Lerp(energy2, 0.4), {
+		count = math.floor((22 + tier * 2 + weight * 10) * q),
 		speedMin = 4,
-		speedMax = 14,
-		size = 1.0,
+		speedMax = 14 + weight * 3,
+		size = 0.9 + weight * 0.18,
 		lifetime = 0.9,
 		drag = 1.4,
 	})
@@ -431,11 +471,18 @@ local function revealDragon(position: Vector3, speciesId: string, energy: Color3
 		if hl.Parent then
 			TweenService:Create(
 				hl,
-				TweenInfo.new(1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+				TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 				{ FillTransparency = 1, OutlineTransparency = 1 }
 			):Play()
 		end
-		task.delay(1.1, function()
+		if rimLight.Parent then
+			TweenService:Create(
+				rimLight,
+				TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+				{ Brightness = 0 }
+			):Play()
+		end
+		task.delay(1.0, function()
 			Render.remove(root)
 			if root.Parent then root:Destroy() end
 		end)
@@ -463,7 +510,7 @@ function HatchVFX.isActive(): boolean
 	return active ~= nil
 end
 
-function HatchVFX.play(position: Vector3, speciesId: string)
+function HatchVFX.play(position: Vector3, speciesId: string, sizeClass: string?)
 	if active then finish(active) end
 
 	local sp = Species.ById[speciesId]
@@ -474,11 +521,15 @@ function HatchVFX.play(position: Vector3, speciesId: string)
 	local deepColor = el and el.deep or Color3.fromRGB(70, 40, 110)
 	local rarity = sp and Rarities.ById[sp.rarity]
 	local tier = rarity and rarity.tier or 3
+	local rarityColor = (rarity and rarity.color) or energy
+	local resolvedSize = sizeClass or (sp and sp.sizeClass) or "Medium"
+	local weight = math.clamp(0.72 + (tier - 1) * 0.1 + (SIZE_WEIGHT[resolvedSize] or 0.2), 0.72, 1.95)
+	local eggHeight = sp and Eggs.design(speciesId).height or 2.6
 	local q = UserInputService.TouchEnabled and 0.62 or 1
 
 	local cam = Workspace.CurrentCamera
 	local baseFov = cam and cam.FieldOfView or 70
-	local baseCF = CFrame.new(position + Vector3.new(0, 2, 0))
+	local baseCF = CFrame.new(position + Vector3.new(0, math.max(1.5, math.min(eggHeight, 8.5) * 0.55), 0))
 
 	local folder = Instance.new("Folder")
 	folder.Name = "DK_HatchRun"
@@ -489,7 +540,7 @@ function HatchVFX.play(position: Vector3, speciesId: string)
 	anchor.Transparency = 1
 	anchor.Parent = folder
 
-	local eggModel, eggHL = buildEgg(folder, baseCF, shellColor, energy2)
+	local eggModel, eggHL = buildEgg(folder, baseCF, shellColor, energy2, eggHeight)
 
 	local glow = tempPart(Vector3.new(1, 1, 1), baseCF, energy, Enum.Material.Neon)
 	glow.Shape = Enum.PartType.Ball
@@ -544,7 +595,10 @@ function HatchVFX.play(position: Vector3, speciesId: string)
 		baseFov = baseFov,
 		energy = energy,
 		energy2 = energy2,
+		rarityColor = rarityColor,
 		tier = tier,
+		weight = weight,
+		pulseScale = 0,
 		q = q,
 		folder = folder,
 		anchor = anchor,
@@ -563,7 +617,7 @@ function HatchVFX.play(position: Vector3, speciesId: string)
 		nextArc = 0.45,
 		nextDust = 0.5,
 		nextRumble = 0.7,
-		nextCrack = 0.65,
+		nextCrack = 0.55,
 	}
 
 	Sfx.play("egg_wobble", 0.45)
@@ -619,18 +673,34 @@ function HatchVFX.play(position: Vector3, speciesId: string)
 			})
 			run.nextDust = t + 0.55
 		end
-		if t >= run.nextCrack and t < chargeEnd - 0.45 then
-			Sfx.play("egg_crack", 0.36 + p * 0.2)
-			run.nextCrack = t + 0.85
+		if t >= run.nextCrack and t < chargeEnd - 0.4 then
+			Sfx.play("egg_crack", math.clamp(0.36 + p * 0.22 + (weight - 1) * 0.1, 0.3, 0.85), math.clamp(1.12 - weight * 0.16 + p * 0.12, 0.78, 1.25))
+			run.pulseScale = math.clamp(0.06 + p * 0.06 + (weight - 0.8) * 0.04, 0.05, 0.18)
+			Juice.shake(math.clamp(0.08 + p * 0.12 * weight, 0.08, 0.28), 3.6)
+			Vfx.burst(center, rarityColor, {
+				count = math.max(4, math.floor((5 + p * 6 * weight) * q)),
+				speedMin = 4,
+				speedMax = 11,
+				size = 0.65,
+				lifetime = 0.35,
+				drag = 2.0,
+			})
+			run.nextCrack = t + math.max(0.35, 0.82 - p * 0.38)
 		end
 	end
 
-	RunService:BindToRenderStep(run.connName, Enum.RenderPriority.Camera.Value + 1, function(_dt: number)
+	RunService:BindToRenderStep(run.connName, Enum.RenderPriority.Camera.Value + 1, function(dt: number)
 		if run.done then return end
 		local t = os.clock() - run.t0
 		local camera = Workspace.CurrentCamera
 		local progress = math.clamp(t / chargeEnd, 0, 1)
 		local sway = math.sin(t * 2.4) * 0.08
+		if not run.shatterDone and run.pulseScale > 0.002 then
+			run.pulseScale *= math.exp(-dt * 12)
+			pcall(function()
+				run.eggModel:ScaleTo(1 + run.pulseScale)
+			end)
+		end
 
 		if t < shakeEnd then
 			-- Phase 1: rattle in place, motes + inward rings + arcs build.
@@ -707,20 +777,20 @@ function HatchVFX.play(position: Vector3, speciesId: string)
 				run.nextRumble = t + math.max(0.16, 0.26 - p * 0.08)
 			end
 		elseif not run.shatterDone then
-			-- Phase 4: shatter + reveal (one-shot).
+			-- Phase 4: shatter + reveal (one-shot), scaled by rarity & size weight.
 			run.shatterDone = true
 			local pos = baseCF.Position
 			local center = pos + Vector3.new(0, VFX.HATCH_LIFT_STUDS, 0)
-			AudioSpatial.playAt("egg_shatter", center, { volume = 0.85, attenuationCurve = "HeavyImpact" })
-			AudioSpatial.playAt("egg_hatch", center, { volume = 0.8, attenuationCurve = "Standard" })
-			Sfx.play("egg_hatch", 0.45)
-			Juice.shake(0.6 + tier * 0.05, 1.8)
-			Juice.rumble(math.clamp(0.45 + tier * 0.08, 0.45, 0.95), 0.28)
-			Juice.spawnFractureBurst("Egg_Medium", center, energy)
-			if tier >= 3 then
-				Juice.hitstop(0.07)
-				Juice.chromaticFlash(math.clamp(0.45 + tier * 0.06, 0.45, 0.9), 0.18)
-				Juice.spawnFlipbookBurst("fire", center, 4.5 + tier * 0.4)
+			AudioSpatial.playAt("egg_shatter", center, { volume = math.clamp(0.7 + weight * 0.16, 0.7, 1.0), attenuationCurve = "HeavyImpact" })
+			AudioSpatial.playAt("egg_hatch", center, { volume = math.clamp(0.68 + weight * 0.15, 0.68, 0.95), attenuationCurve = "Standard" })
+			Sfx.play("egg_hatch", math.clamp(0.38 + weight * 0.12, 0.35, 0.65))
+			Juice.shake(math.clamp(0.32 + weight * 0.3, 0.32, 0.9), 2.0)
+			Juice.rumble(math.clamp(0.35 + weight * 0.32, 0.35, 0.95), math.clamp(0.2 + weight * 0.08, 0.2, 0.36))
+			Juice.spawnFractureBurst(CFrame.new(center), rarityColor)
+			if tier >= 2 or weight >= 1.0 then
+				Juice.hitstop(math.clamp(0.045 + weight * 0.025, 0.045, 0.09))
+				Juice.chromaticFlash(math.clamp(0.3 + weight * 0.28, 0.3, 0.85), math.clamp(0.12 + weight * 0.05, 0.12, 0.22))
+				Juice.spawnFlipbookBurst(CFrame.new(center), "fire", rarityColor)
 			end
 
 			run.eggHL:Destroy()
@@ -824,15 +894,15 @@ function HatchVFX.play(position: Vector3, speciesId: string)
 			if Vfx.near(pos, 260) then
 				Vfx.speedLines(energy, 0.8)
 			end
-			Vfx.shake(1.35 + tier * 0.06, VFX.HATCH_CAMERA_SHAKE)
+			Vfx.shake(math.clamp(0.85 + weight * 0.45, 0.85, 1.75), VFX.HATCH_CAMERA_SHAKE)
 			if camera then
-				camera.FieldOfView = run.baseFov + 13
-				TweenService:Create(camera, TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				camera.FieldOfView = run.baseFov + math.clamp(5 + weight * 4.5, 5, 13)
+				TweenService:Create(camera, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 					FieldOfView = run.baseFov,
 				}):Play()
 			end
 
-			revealDragon(pos, speciesId, energy, energy2, deepColor, tier, q)
+			revealDragon(pos, speciesId, energy, energy2, deepColor, rarityColor, tier, weight, q)
 			task.delay(0.22, function()
 				Sfx.play("dragon_chirp", 0.55)
 			end)
@@ -844,7 +914,8 @@ function HatchVFX.play(position: Vector3, speciesId: string)
 
 		if not run.shatterDone and camera then
 			-- Camera FOV squeezes in as the egg charges, then punches out at shatter.
-			camera.FieldOfView = run.baseFov - (1 - (1 - progress) * (1 - progress)) * 9
+			local squeeze = math.clamp(5.5 + weight * 3.0, 5.5, 11.5)
+			camera.FieldOfView = run.baseFov - (1 - (1 - progress) * (1 - progress)) * squeeze
 		end
 	end)
 end
@@ -853,7 +924,7 @@ end
 function HatchVFX.onEvent(kind: string, payload: any)
 	if kind == Net.EV.DRAGON and payload and payload.action == "hatched" then
 		if typeof(payload.position) == "Vector3" and payload.dragon then
-			HatchVFX.play(payload.position, payload.dragon.speciesId)
+			HatchVFX.play(payload.position, payload.dragon.speciesId, payload.dragon.sizeClass)
 		end
 	end
 end

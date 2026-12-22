@@ -17,6 +17,7 @@ local Sfx = require(script.Parent.Sfx)
 local AudioSpatial = require(script.Parent.AudioSpatial)
 local Juice = require(script.Parent.Juice)
 local HatchVFX = require(script.Parent.HatchVFX)
+local Vfx = require(script.Parent.Vfx)
 
 local StealFeel = {}
 
@@ -38,7 +39,12 @@ local returnEnd: Attachment? = nil
 local escapeGui: ScreenGui? = nil
 local escapeStrokes: { UIStroke } = {}
 local fov = 70
+local fovPunch = 0
 local guardGuis: { [string]: BillboardGui } = {}
+
+local function punchFov(deg: number)
+	fovPunch = math.clamp(fovPunch + deg, 0, 6)
+end
 local guardModels: { [string]: Model? } = {}
 local lastPromptCheck = 0
 
@@ -310,6 +316,7 @@ localPlayer.CharacterAdded:Connect(function()
 	blaze = nil
 	destroyReturnBeam()
 	fov = 70
+	fovPunch = 0
 	if carrying > 0 then
 		task.defer(function()
 			ensureRunnerFx()
@@ -373,7 +380,12 @@ RunService.RenderStepped:Connect(function(dt)
 		target = math.clamp(70 + fast * 8 + carryBonus, 70, 80)
 	end
 	fov += (target - fov) * (1 - math.exp(-dt * 8))
-	if cam then cam.FieldOfView = fov end
+	if fovPunch > 0.02 then
+		fovPunch *= math.exp(-dt * 11)
+	else
+		fovPunch = 0
+	end
+	if cam then cam.FieldOfView = math.clamp(fov + fovPunch, 70, 86) end
 end)
 
 -- Chase audio: alarm stinger on pursuit, heartbeat accelerating with proximity.
@@ -503,14 +515,28 @@ function StealFeel.onEvent(kind: string, payload: any)
 		local fxKind = payload.kind
 		local pos = typeof(payload.position) == "Vector3" and payload.position or nil
 		if fxKind == "egg_grab" then
-			Juice.shake(0.35, 2.2)
+			Juice.shake(0.32, 2.4)
 			Juice.hitstop(0.055)
-			Juice.chromaticFlash(0.42, 0.14)
+			Juice.chromaticFlash(0.38, 0.14)
 			Juice.rumble(0.4, 0.16)
+			punchFov(4.2)
+			local hrp = rootPart()
+			local popPos = pos or (hrp and hrp.Position) or nil
+			if popPos then
+				Vfx.ring(popPos + Vector3.new(0, 0.35, 0), carryColor, 3.2, { duration = 0.45, grow = 2.6, thickness = 0.26 })
+				Vfx.burst(popPos + Vector3.new(0, 1.0, 0), carryColor, {
+					count = 14,
+					speedMin = 5,
+					speedMax = 14,
+					size = 0.75,
+					lifetime = 0.45,
+					drag = 1.6,
+				})
+			end
 			if pos then
-				AudioSpatial.playAt("egg_grab", pos, { volume = 0.85, attenuationCurve = "NearField" })
+				AudioSpatial.playAt("steal_whoosh", pos, { volume = 0.85, attenuationCurve = "NearField" })
 			else
-				Sfx.play("egg_grab", 0.85)
+				Sfx.play("steal_whoosh", 0.85)
 			end
 		elseif fxKind == "guardian_roar" and pos then
 			AudioSpatial.playAt("dragon_roar", pos, { volume = 0.95, attenuationCurve = "BossRoar" })
@@ -526,7 +552,7 @@ function StealFeel.onEvent(kind: string, payload: any)
 				if d < 90 then
 					Juice.shake(math.clamp(1 - d / 90, 0.1, 0.5), 3.0)
 					if d < 32 then
-						Juice.spawnFractureBurst("GroundSlam", pos, carryColor)
+						Juice.spawnFractureBurst(CFrame.new(pos), carryColor)
 					end
 				end
 			end
@@ -540,6 +566,16 @@ function StealFeel.onEvent(kind: string, payload: any)
 		elseif fxKind == "egg_placed" and pos then
 			Juice.shake(0.22, 3.0)
 			Juice.rumble(0.28, 0.14)
+			punchFov(3.5)
+			Vfx.ring(pos + Vector3.new(0, 0.35, 0), Color3.fromRGB(120, 245, 178), 3.6, { duration = 0.55, grow = 2.8, thickness = 0.28 })
+			Vfx.burst(pos + Vector3.new(0, 1.2, 0), Color3.fromRGB(255, 226, 128), {
+				count = 16,
+				speedMin = 4,
+				speedMax = 12,
+				size = 0.7,
+				lifetime = 0.55,
+				drag = 1.8,
+			})
 			AudioSpatial.playAt("reward", pos, { volume = 0.9, attenuationCurve = "NearField" })
 		end
 	end
