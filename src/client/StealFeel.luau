@@ -422,10 +422,12 @@ local function findGuardianRoot(nestId: string): BasePart?
 		local root = cached:FindFirstChild("GuardianRoot")
 		return root and (root :: BasePart) or nil
 	end
-	for _, d in wild:GetDescendants() do
-		if d:IsA("Model") and d.Name == "Nest_" .. nestId then
-			guardModels[nestId] = d
-			local root = d:FindFirstChild("GuardianRoot")
+	local targetName = "Nest_" .. nestId
+	for _, child in wild:GetChildren() do
+		local nest = (child:IsA("Model") and child.Name == targetName) and child or child:FindFirstChild(targetName)
+		if nest and nest:IsA("Model") then
+			guardModels[nestId] = nest
+			local root = nest:FindFirstChild("GuardianRoot")
 			return root and (root :: BasePart) or nil
 		end
 	end

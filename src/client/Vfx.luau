@@ -475,11 +475,22 @@ local shakeDur = 0
 local shakeBound = false
 local lastShakeAt = 0
 
+local function unbindShake()
+	if shakeBound then
+		shakeBound = false
+		RunService:UnbindFromRenderStep("DK_VfxShake")
+	end
+end
+
 local function shakeStep(_dt: number)
-	if shakeDur <= 0 then return end
+	if shakeDur <= 0 then
+		unbindShake()
+		return
+	end
 	local t = (os.clock() - shakeT0) / shakeDur
 	if t >= 1 then
 		shakeDur = 0
+		unbindShake()
 		return
 	end
 	local cam = Workspace.CurrentCamera

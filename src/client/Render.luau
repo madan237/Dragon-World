@@ -949,38 +949,55 @@ poseRig = function(rig: Rig, t: number, dt: number)
 	end
 end
 
+local function tryAttachRig(d: Instance)
+	if not d:IsA("BasePart") or Render.rigs[d] then return end
+	local name = d.Name
+	if name == "GuardianRoot" then
+		local speciesId = d:GetAttribute("SpeciesId")
+		if not speciesId and d.Parent then
+			local guardianFolder = d.Parent:FindFirstChild("GuardianData")
+			speciesId = guardianFolder and guardianFolder:GetAttribute("SpeciesId")
+		end
+		if type(speciesId) == "string" then
+			Render.buildRig(d, speciesId, 1.6, true)
+		else
+			d:GetAttributeChangedSignal("SpeciesId"):Once(function()
+				if d.Parent then tryAttachRig(d) end
+			end)
+		end
+	elseif name == "DisplayMarker" then
+		local speciesId = d:GetAttribute("SpeciesId")
+		if type(speciesId) == "string" then
+			Render.buildRig(d, speciesId, 0.9, false)
+		else
+			d:GetAttributeChangedSignal("SpeciesId"):Once(function()
+				if d.Parent then tryAttachRig(d) end
+			end)
+		end
+	elseif name == "ArenaFighter" then
+		local speciesId = d:GetAttribute("SpeciesId")
+		if type(speciesId) == "string" then
+			Render.buildRig(d, speciesId, 1.2, true)
+		else
+			d:GetAttributeChangedSignal("SpeciesId"):Once(function()
+				if d.Parent then tryAttachRig(d) end
+			end)
+		end
+	end
+end
+
 function Render.start()
 	if Render.connection then return end
-	local acc = 0
+	-- One-time initial discovery + event-driven attachment (eliminates
+	-- periodic workspace:GetDescendants() scans inside RenderStepped).
+	for _, d in workspace:GetDescendants() do
+		tryAttachRig(d)
+	end
+	Render.descConn = workspace.DescendantAdded:Connect(tryAttachRig)
 	Render.connection = RunService.RenderStepped:Connect(function(dt)
 		local t = os.clock()
 		for _, rig in Render.rigs do
 			poseRig(rig, t, dt)
-		end
-		-- Discover new guardian roots and display markers.
-		acc += dt
-		if acc < 0.5 then return end
-		acc = 0
-		for _, d in workspace:GetDescendants() do
-			if d:IsA("BasePart") then
-				if d.Name == "GuardianRoot" and not Render.rigs[d] then
-					local nest = d.Parent
-					local speciesId = d:GetAttribute("SpeciesId")
-					if not speciesId and nest then
-						local guardianFolder = nest:FindFirstChild("GuardianData")
-						speciesId = guardianFolder and guardianFolder:GetAttribute("SpeciesId")
-					end
-					if speciesId then
-						Render.buildRig(d, speciesId, 1.6, true)
-					end
-				elseif d.Name == "DisplayMarker" and not Render.rigs[d] then
-					local speciesId = d:GetAttribute("SpeciesId")
-					if speciesId then Render.buildRig(d, speciesId, 0.9, false) end
-				elseif d.Name == "ArenaFighter" and not Render.rigs[d] then
-					local speciesId = d:GetAttribute("SpeciesId")
-					if speciesId then Render.buildRig(d, speciesId, 1.2, true) end
-				end
-			end
 		end
 	end)
 end

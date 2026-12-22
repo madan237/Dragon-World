@@ -509,19 +509,25 @@ function HUD.build()
 	}, root)
 	new("UIListLayout", { Padding = UDim.new(0, 4), VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, toastFrame)
 
-	-- Cargo indicator
+	-- Cargo indicator (bottom-anchored cleanly above runButtons so text never overlaps DROP / TRAP)
 	cargoFrame = new("Frame", {
-		Size = UDim2.fromOffset(380, 38),
-		Position = UDim2.new(0.5, 0, 0, 72),
-		AnchorPoint = Vector2.new(0.5, 0),
+		Size = UDim2.fromOffset(420, 36),
+		Position = UDim2.new(0.5, 0, 1, -98),
+		AnchorPoint = Vector2.new(0.5, 1),
 		BackgroundColor3 = INK,
 		BackgroundTransparency = 0.12,
 		Visible = false,
 	}, root)
-	corner(19, cargoFrame)
+	corner(18, cargoFrame)
 	stroke(GOLD, 2.5, 0, cargoFrame)
-	cargoLabel = textLabel(cargoFrame, { Text = "", Size = UDim2.fromScale(1, 1), Font = Enum.Font.GothamBold })
-	pad(6, cargoLabel)
+	cargoLabel = textLabel(cargoFrame, {
+		Text = "",
+		Size = UDim2.fromScale(1, 1),
+		Font = Enum.Font.GothamBold,
+		TextWrapped = false,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	})
+	pad(8, cargoLabel)
 
 	-- Reward popup
 	rewardLabel = textLabel(root, {
@@ -1157,8 +1163,8 @@ function HUD.build()
 			stats.AnchorPoint = Vector2.new(0.5, 1)
 			toastFrame.Position = UDim2.new(0.5, 0, 1, -264)
 			toastFrame.Size = UDim2.new(1, -32, 0, 38)
-			cargoFrame.Size = UDim2.fromOffset(math.clamp(w - 24, 180, 360), 34)
-			cargoFrame.Position = UDim2.new(0.5, 0, 1, -138)
+			cargoFrame.Size = UDim2.fromOffset(math.clamp(w - 24, 220, 420), 34)
+			cargoFrame.Position = UDim2.new(0.5, 0, 1, -148)
 		elseif compact then
 			sprintButton.Position = UDim2.new(1, -142, 1, -50)
 			actionButton.Position = UDim2.new(1, -142, 1, -106)
@@ -1166,8 +1172,8 @@ function HUD.build()
 			stats.AnchorPoint = Vector2.new(0.5, 1)
 			toastFrame.Position = UDim2.new(0.5, 0, 1, -112)
 			toastFrame.Size = UDim2.new(1, -32, 0, 38)
-			cargoFrame.Size = UDim2.fromOffset(math.clamp(w - 300, 220, 360), 34)
-			cargoFrame.Position = UDim2.new(0.5, 0, 1, -104)
+			cargoFrame.Size = UDim2.fromOffset(math.clamp(w - 300, 220, 400), 34)
+			cargoFrame.Position = UDim2.new(0.5, 0, 1, -88)
 		else
 			local phoneLand = h < 420
 			sprintButton.Position = UDim2.new(1, -142, 1, phoneLand and -120 or -144)
@@ -1176,8 +1182,8 @@ function HUD.build()
 			stats.AnchorPoint = Vector2.new(0.5, 1)
 			toastFrame.Position = UDim2.new(0.5, 0, 1, -124)
 			toastFrame.Size = UDim2.new(1, -32, 0, 72)
-			cargoFrame.Size = UDim2.fromOffset(math.clamp(w - 24, 200, 390), 36)
-			cargoFrame.Position = UDim2.new(0.5, 0, 1, -128)
+			cargoFrame.Size = UDim2.fromOffset(math.clamp(w - 24, 240, 440), 36)
+			cargoFrame.Position = UDim2.new(0.5, 0, 1, phoneLand and -94 or -98)
 		end
 		panelCard.Size = narrow and UDim2.fromScale(0.94, 0.9) or UDim2.fromScale(0.92, 0.88)
 		runButtons.Position = stats.Position
@@ -2358,10 +2364,10 @@ function HUD.setCargo(cargo: any)
 		local mutPrefix = (first and first.mutation and (string.upper(first.mutation) .. " ")) or ""
 		cargoFrame.Visible = true
 		if isSafe then
-			cargoLabel.Text = "CARRYING " .. count .. (count == 1 and " EGG" or " EGGS") .. (sp and ("  ·  " .. mutPrefix .. string.upper(sp.name)) or "") .. "  ·  CARRY TO YOUR KINGDOM PEN"
+			cargoLabel.Text = count .. (count == 1 and " EGG" or " EGGS") .. (sp and ("  ·  " .. mutPrefix .. string.upper(sp.name)) or "") .. "  ·  RETURN TO PEN"
 			cargoLabel.TextColor3 = GREEN
 		else
-			cargoLabel.Text = "CARRYING " .. count .. (count == 1 and " EGG" or " EGGS") .. (sp and ("  ·  " .. mutPrefix .. string.upper(sp.name)) or "") .. "  ·  RUN TO THE SAFE LINE"
+			cargoLabel.Text = count .. (count == 1 and " EGG" or " EGGS") .. (sp and ("  ·  " .. mutPrefix .. string.upper(sp.name)) or "") .. "  ·  RUN TO SAFE LINE"
 			cargoLabel.TextColor3 = GOLD
 		end
 	else
