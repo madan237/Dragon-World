@@ -6,3 +6,5 @@ blender/**/*.blend1
 .DS_Store
 Packages/
 ServerPackages/
+__pycache__/
+*.pyc
