@@ -560,4 +560,12 @@ function Models.tintFor(color: Color3, amount: number): Color3
 	return Color3.new(1, 1, 1):Lerp(color, math.clamp(amount, 0, 1))
 end
 
+function Models.snapToGround(model: Model, targetY: number, yaw: number?)
+	local cf, size = model:GetBoundingBox()
+	local rot = CFrame.Angles(0, yaw or 0, 0)
+	local bottomOffset = size.Y * 0.5
+	local pos = Vector3.new(cf.Position.X, targetY + bottomOffset, cf.Position.Z)
+	model:PivotTo(CFrame.new(pos) * rot)
+end
+
 return Models
