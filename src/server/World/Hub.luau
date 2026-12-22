@@ -501,7 +501,10 @@ local function buildGate(root: Instance)
 	local z = 2
 	-- Gate platform bridging hub and region one.
 	box(g, CFrame.new(0, GROUND - 0.2, z - 6), Vector3.new(150, 2.4, 26), STONE_WARM, Enum.Material.Cobblestone)
-	if not Models.placeBlender("Sanctuary_Gate", g, Vector3.new(0, GROUND, z), 56, 0, nil) then
+	local __snapped = Models.placeBlender("Sanctuary_Gate", g, Vector3.new(0, GROUND, z), 56, 0, nil)
+	if __snapped then
+		if typeof(__snapped) == "Instance" and __snapped:IsA("Model") then Models.snapToGround(__snapped, GROUND, 0) end
+	else
 		for _, side in { -1, 1 } do
 			local x = side * 58
 			box(g, CFrame.new(x, GROUND + 13, z), Vector3.new(18, 26, 18), STONE, Enum.Material.Limestone)

@@ -267,7 +267,10 @@ local function habitat(parent: Instance, pos: Vector3, index: number, tier: numb
 end
 
 local function hatchery(parent: Instance, pos: Vector3, _tier: number, slots: number, eggs: { string })
-	if not Models.placeBlender("Hatchery_Gazebo", parent, pos, 25, 0, nil) then
+	local __snapped = Models.placeBlender("Hatchery_Gazebo", parent, pos, 25, 0, nil)
+	if __snapped then
+		if typeof(__snapped) == "Instance" and __snapped:IsA("Model") then Models.snapToGround(__snapped, pos.Y, 0) end
+	else
 		Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 0.7, 0)), 1.4, 24, STONE, Enum.Material.Marble)
 		Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 9, 0)) * CFrame.Angles(0, 0, 0), 0.8, 26, GOLD, Enum.Material.Metal)
 		for i = 0, 5 do

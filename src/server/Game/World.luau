@@ -235,7 +235,10 @@ local function landmark(folder: Instance, region: any, pos: Vector3)
 		Build.glow(folder, cf * CFrame.new(0, 8, 6), Vector3.new(2.4, 2.4, 2.4), glow)
 	elseif kind == "astral_stair" then
 		local _, stairYaw = cf:ToEulerAnglesYXZ()
-		if not Models.placeBlender("Landmark_AstralStair", folder, cf.Position, 44, stairYaw, nil) then
+		local __snapped = Models.placeBlender("Landmark_AstralStair", folder, cf.Position, 44, stairYaw, nil)
+		if __snapped then
+			if typeof(__snapped) == "Instance" and __snapped:IsA("Model") then Models.snapToGround(__snapped, cf.Position.Y, stairYaw) end
+		else
 			for i = 0, 11 do
 				local a = i / 11 * math.pi * 0.9
 				Build.box(folder, cf * CFrame.new(math.cos(a) * 18, i * 3.4, -math.sin(a) * 18) * CFrame.Angles(0, -a, 0), Vector3.new(12, 1.2, 7), c, Enum.Material.Marble)
