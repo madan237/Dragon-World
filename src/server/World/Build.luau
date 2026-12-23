@@ -201,6 +201,12 @@ end
 
 function Build.pine(parent: Instance, pos: Vector3, region: any, rng: () -> number, scale: number, snowy: boolean)
 	local colors = Build.clusterColors(region)
+	local size = scale * (0.85 + rng() * 0.3)
+	local biome = snowy and "snow" or (region and region.biome or nil)
+	local sculpted = Models.place("tree", parent, pos, 15.81 * size, rng() * math.pi * 2, snowy and nil or colors[1], biome)
+	if sculpted then
+		return
+	end
 	local trunkColor = Color3.fromHex(region.palette.rock):Lerp(Color3.fromRGB(66, 54, 40), 0.5)
 	local h = (10 + rng() * 8) * scale
 	Build.cyl(parent, CFrame.new(pos + v3(0, h * 0.45, 0)), h, 1.5 * scale, trunkColor, Enum.Material.Wood)
@@ -339,11 +345,12 @@ function Build.rockCluster(parent: Instance, pos: Vector3, region: any, rng: () 
 	local moss = Color3.fromHex(region.palette.foliage)
 	-- Sculpted mossy boulder mesh first, tinted to the region's rock colour.
 	local rockSize = scale * (0.75 + rng() * 0.5)
-	local sculpted = Models.place("rock", parent, pos + v3(0, -0.35 * rockSize, 0), 5.0 * rockSize, rng() * math.pi * 2, Models.tintFor(base, 0.45))
+	local biome = region and region.biome or nil
+	local sculpted = Models.place("rock", parent, pos + v3(0, -0.35 * rockSize, 0), 5.0 * rockSize, rng() * math.pi * 2, base, biome)
 	if sculpted then
 		if rng() > 0.6 then
 			local a = rng() * math.pi * 2
-			Models.place("rock", parent, pos + v3(math.cos(a) * 4.2 * rockSize, -0.3 * rockSize, math.sin(a) * 4.2 * rockSize), 3.4 * rockSize, rng() * math.pi * 2, Models.tintFor(base, 0.45))
+			Models.place("rock", parent, pos + v3(math.cos(a) * 4.2 * rockSize, -0.3 * rockSize, math.sin(a) * 4.2 * rockSize), 3.4 * rockSize, rng() * math.pi * 2, base, biome)
 		end
 		return
 	end
@@ -364,7 +371,7 @@ function Build.bushCluster(parent: Instance, pos: Vector3, region: any, rng: () 
 	local foliage = Color3.fromHex(region.palette.foliage)
 	local accent = Color3.fromHex(region.palette.accent)
 	local size = scale * (0.75 + rng() * 0.5)
-	local sculpted = Models.place("bush", parent, pos + v3(0, -0.15 * size, 0), 5.0 * size, rng() * math.pi * 2, Models.tintFor(foliage, 0.35))
+	local sculpted = Models.place("bush", parent, pos + v3(0, -0.15 * size, 0), 5.0 * size, rng() * math.pi * 2, foliage, region and region.biome or nil)
 	if sculpted then
 		if rng() > 0.5 then
 			local a = rng() * math.pi * 2
@@ -384,7 +391,7 @@ function Build.crystalCluster(parent: Instance, pos: Vector3, region: any, rng: 
 	local colors = Build.clusterColors(region)
 	-- Sculpted crystal mesh first, tinted to the biome accent.
 	local size = scale * (0.85 + rng() * 0.55)
-	local sculpted = Models.place("crystal", parent, pos + v3(0, -0.4 * size, 0), 7.0 * size, rng() * math.pi * 2, Models.tintFor(colors[4], 0.5))
+	local sculpted = Models.place("crystal", parent, pos + v3(0, -0.4 * size, 0), 7.0 * size, rng() * math.pi * 2, colors[4], region and region.biome or nil)
 	if sculpted then
 		Build.glow(parent, CFrame.new(pos + v3(0, 1.4 * size, 0)), v3(1.2, 1.2, 1.2) * scale, colors[4])
 		return

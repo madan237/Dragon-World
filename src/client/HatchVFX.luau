@@ -243,7 +243,7 @@ local function buildEgg(folder: Folder, cf: CFrame, shell: Color3, accent: Color
 	model.Name = "DK_HatchEgg"
 	local routedHeight = (eggHeight > 8.05) and math.min(eggHeight, 8.5) or math.max(1.0, eggHeight)
 	local bottomCenter = cf.Position - Vector3.new(0, routedHeight * 0.5, 0)
-	local sculpted = Models.egg(model, bottomCenter, routedHeight, Models.tintFor(shell, 0.35), false)
+	local sculpted = Models.egg(model, bottomCenter, routedHeight, shell, false)
 	if not sculpted then
 		local s = math.clamp(routedHeight / 3.8, 0.45, 1.8)
 		local function orb(offset: Vector3, d: number, color: Color3, material: Enum.Material)

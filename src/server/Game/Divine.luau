@@ -61,7 +61,7 @@ function Divine.build()
 		Build.cyl(folder, CFrame.new(p + Vector3.new(0, 10, 0)), 22, 3.2, Color3.fromRGB(178, 168, 214), Enum.Material.Glass)
 		local accent = (i % 2 == 0) and Color3.fromRGB(255, 240, 166) or Color3.fromRGB(169, 139, 255)
 		-- Sculpted astral crystal crowning each halo pillar.
-		local crystal = Models.place("crystal", folder, p + Vector3.new(0, 20.5, 0), 12, a, Models.tintFor(accent, 0.55))
+		local crystal = Models.place("crystal", folder, p + Vector3.new(0, 20.5, 0), 12, a, accent, "celestial")
 		if crystal then
 			crystal.Name = "HaloCrystal"
 		else
@@ -83,7 +83,7 @@ function Divine.build()
 	portal.Name = "ReturnPortal"
 	for side = -1, 1, 2 do
 		local spirePos = RETURN_SPOT + Vector3.new(side * 9.5, 0, 0)
-		local spire = Models.place("crystal", folder, spirePos, 15, side * 0.4, Models.tintFor(Color3.fromRGB(169, 139, 255), 0.5))
+		local spire = Models.place("crystal", folder, spirePos, 15, side * 0.4, Color3.fromRGB(169, 139, 255), "celestial")
 		if spire then
 			spire.Name = "AstralSpire"
 		else
@@ -145,7 +145,7 @@ function Divine.startEvent()
 		model.Name = "DivineEgg_" .. i
 		model.Parent = Divine.folder
 		local design = require(Shared.Eggs).design(sp.id)
-		local sculpted = Models.egg(model, spot + Vector3.new(0, 2.8, 0), 6.8, Models.tintFor(design.shellColor, 0.4), false)
+		local sculpted = Models.egg(model, spot + Vector3.new(0, 2.8, 0), 6.8, design.shellColor, false)
 		if sculpted then
 			sculpted.Name = "DivineEggShell"
 			Build.glow(model, CFrame.new(spot + Vector3.new(0, 9.8, 0)), Vector3.new(2, 2, 2), design.accentColor)

@@ -221,7 +221,7 @@ function Arena.build()
 			local torchPos = c + Vector3.new(math.cos(a) * 126, 10, math.sin(a) * 126)
 			Build.cyl(folder, CFrame.new(torchPos), 5, 3, Color3.fromRGB(96, 84, 70), Enum.Material.Metal)
 			-- Sculpted ember crystal in each brazier, tinted warm orange.
-			local flame = Models.place("crystal", folder, torchPos + Vector3.new(0, 1.6, 0), 5.4, a, Models.tintFor(Color3.fromRGB(255, 140, 50), 0.62))
+			local flame = Models.place("crystal", folder, torchPos + Vector3.new(0, 1.6, 0), 5.4, a, Color3.fromRGB(255, 140, 50))
 			if not flame then
 				Build.ball(folder, CFrame.new(torchPos + Vector3.new(0, 3.4, 0)), Vector3.new(2.4, 2.4, 2.4), Color3.fromRGB(255, 156, 64), Enum.Material.Neon)
 			end

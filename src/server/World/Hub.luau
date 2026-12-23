@@ -208,7 +208,7 @@ local function flowerBed(parent: Instance, pos: Vector3, radius: number?)
 	for i = 1, 2 do
 		local a = i * 2.4 + r
 		local bp = pos + Vector3.new(math.cos(a) * r * 0.45, 0.55, math.sin(a) * r * 0.45)
-		if Models.place("bush", parent, bp, r * (0.62 + 0.12 * i), a, Models.tintFor(LEAF, 0.22)) then
+		if Models.place("bush", parent, bp, r * (0.62 + 0.12 * i), a, LEAF, "hub") then
 			sculpted += 1
 		end
 	end
@@ -257,7 +257,7 @@ local function bigEgg(parent: Instance, pos: Vector3, color: Color3, scale: numb
 	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 1.4, 0)), 0.5, 6.2 * s, STONE, Enum.Material.Marble)
 	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 1.75, 0)), 0.25, 7.0 * s, GOLD, Enum.Material.Metal)
 	-- Sculpted celestial egg seated cleanly on the plinth (2.4-3.2 studs tall).
-	local sculpted = Models.egg(parent, pos + Vector3.new(0, 1.9, 0), eggH, Models.tintFor(color, 0.36), false)
+	local sculpted = Models.egg(parent, pos + Vector3.new(0, 1.9, 0), eggH, color, false)
 	if sculpted then
 		sculpted.Reflectance = 0.08
 		return

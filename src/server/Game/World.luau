@@ -405,7 +405,7 @@ local function buildEggVisual(parent: Instance, speciesId: string, mutation: str
 	local blenderFolder = ReplicatedStorage:FindFirstChild("BlenderAssets")
 	local sculpted: BasePart? = nil
 	if blenderFolder and (blenderFolder:FindFirstChild("Egg_Medium") or blenderFolder:FindFirstChild("Egg_Small") or blenderFolder:FindFirstChild("Egg_Tiny")) then
-		sculpted = Models.egg(model, Vector3.zero, h, Models.tintFor(design.shellColor, 0.42), tier < 4)
+		sculpted = Models.egg(model, Vector3.zero, h, design.shellColor, tier < 4)
 	end
 	local body: BasePart
 	if sculpted then

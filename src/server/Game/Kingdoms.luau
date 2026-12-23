@@ -293,7 +293,7 @@ local function hatchery(parent: Instance, pos: Vector3, _tier: number, slots: nu
 		Build.cyl(parent, CFrame.new(p + Vector3.new(0, 0.6, 0)), 1.2, 4.6, STONE_DARK, Enum.Material.Limestone)
 		if eggs[i] then
 			local design = Eggs.design(eggs[i])
-			local sculpted = Models.egg(parent, p + Vector3.new(0, 1.1, 0), 2.8, Models.tintFor(design.shellColor, 0.42), false)
+			local sculpted = Models.egg(parent, p + Vector3.new(0, 1.1, 0), 2.8, design.shellColor, false)
 			if not sculpted then
 				Build.ball(parent, CFrame.new(p + Vector3.new(0, 2.5, 0)), Vector3.new(2.1, 2.8, 2.1), design.shellColor, Enum.Material.Marble)
 			end
@@ -397,7 +397,7 @@ local function castle(parent: Instance, center: Vector3, tier: number, tint: Col
 		or tier == 2 and { "Castle_Tier2", "Castle_Tier3" }
 		or { "Castle_Tier1", "Castle_Tier2", "Castle_Tier3" }
 	for _, assetName in tierList do
-		local placed = Models.placeBlender(assetName, parent, keep, h + 12, 0, Models.tintFor(tint, 0.16))
+		local placed = Models.placeBlender(assetName, parent, keep, h + 12, 0, nil)
 		if placed then
 			if placed:IsA("Model") then
 				Models.snapToGround(placed, keep.Y, 0)
