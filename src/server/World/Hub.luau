@@ -537,7 +537,7 @@ local function buildPlaza(root: Instance)
 	local p = Instance.new("Folder")
 	p.Name = "Plaza"
 	p.Parent = root
-	local c = Vector3.new(0, GROUND, -220)
+	local c = Vector3.new(0, GROUND, -460)
 	-- Inlaid rings.
 	Build.cyl(p, CFrame.new(c + Vector3.new(0, 0.32, 0)), 0.5, 186, STONE_WARM, Enum.Material.Pavement)
 	Build.cyl(p, CFrame.new(c + Vector3.new(0, 0.5, 0)), 0.25, 172, STONE_DARK, Enum.Material.Pavement)
@@ -645,19 +645,19 @@ local function buildShops(root: Instance)
 	local p = Instance.new("Folder")
 	p.Name = "Shops"
 	p.Parent = root
-	local c = Vector3.new(0, GROUND, -220)
+	local c = Vector3.new(0, GROUND, -460)
 	-- Stalls face inward toward the plaza (front of the stall is local -Z).
-	stall(p, c + Vector3.new(-245, 0, -54), math.rad(-90), "EGG MARKET", Color3.fromRGB(245, 164, 66), CORAL)
-	stall(p, c + Vector3.new(-245, 0, -4), math.rad(-90), "SUPPLY POST", Color3.fromRGB(87, 168, 255), TEAL)
-	stall(p, c + Vector3.new(245, 0, -54), math.rad(90), "DRAGON EXCHANGE", Color3.fromRGB(139, 224, 122), GOLD)
-	stall(p, c + Vector3.new(245, 0, -4), math.rad(90), "TROPHY HALL", Color3.fromRGB(177, 140, 255), CORAL)
+	stall(p, c + Vector3.new(-145, 0, -54), math.rad(-90), "EGG MARKET", Color3.fromRGB(245, 164, 66), CORAL)
+	stall(p, c + Vector3.new(-145, 0, -4), math.rad(-90), "SUPPLY POST", Color3.fromRGB(87, 168, 255), TEAL)
+	stall(p, c + Vector3.new(145, 0, -54), math.rad(90), "DRAGON EXCHANGE", Color3.fromRGB(139, 224, 122), GOLD)
+	stall(p, c + Vector3.new(145, 0, -4), math.rad(90), "TROPHY HALL", Color3.fromRGB(177, 140, 255), CORAL)
 end
 
 local function buildColosseumPortal(root: Instance)
 	local p = Instance.new("Folder")
 	p.Name = "ColosseumPortal"
 	p.Parent = root
-	local base = Vector3.new(128, GROUND, -300)
+	local base = Vector3.new(128, GROUND, -560)
 	Build.cyl(p, CFrame.new(base + Vector3.new(0, 0.4, 0)), 0.8, 62, STONE_WARM, Enum.Material.Pavement)
 	Build.cyl(p, CFrame.new(base + Vector3.new(0, 0.9, 0)), 0.4, 52, STONE_DARK, Enum.Material.Pavement)
 	-- Ring arch.
@@ -821,7 +821,14 @@ local function buildPlotBase(root: Instance, plot: any, _index: number)
 			end
 		end
 	end
-	railing(f, center + Vector3.new(towardRoad * 118, 2.4, -126), center + Vector3.new(towardRoad * 118, 2.4, 126), STONE_WARM)
+	-- Road-side balustrade with openings at the main steps (z=0) and North Quick-Gate (z=+100).
+	railing(f, center + Vector3.new(towardRoad * 118, 2.4, -126), center + Vector3.new(towardRoad * 118, 2.4, -26), STONE_WARM)
+	railing(f, center + Vector3.new(towardRoad * 118, 2.4, 26), center + Vector3.new(towardRoad * 118, 2.4, 84), STONE_WARM)
+	-- North Quick-Gate steps leading straight to the Sanctuary_Gate boulevard (~60 studs).
+	for i = 0, 4 do
+		local qh = 0.6 + i * 0.25
+		box(f, CFrame.new(stepX - towardRoad * i * 2.4, GROUND + qh * 0.5, center.Z + 100), Vector3.new(3.0, qh, 24), STONE_WARM, Enum.Material.Limestone)
+	end
 	-- Gate posts and banner.
 	local gateX = center.X + towardRoad * 116
 	for _, s in { -1, 1 } do
@@ -898,9 +905,10 @@ local function buildLampsAlongRoad(root: Instance)
 	end
 	-- Roadside banners marking the six realms.
 	for i, plot in PLOTS do
-		local z = -430 - (i - 1) % 3 * 290
+		local cfg = Config.KINGDOM_PLOTS[i]
+		local z = cfg and cfg.center.Z or (-430 - (i - 1) % 3 * 290)
 		local side = (i <= 3) and -1 or 1
-		Banner(f, CFrame.new(side * 66, GROUND, z + 60), plot.a, plot.b, 15)
+		Banner(f, CFrame.new(side * 34, GROUND, z + 78), plot.a, plot.b, 15)
 	end
 end
 
@@ -908,7 +916,7 @@ local function decorate(root: Instance)
 	local f = Instance.new("Folder")
 	f.Name = "TownDecor"
 	f.Parent = root
-	local c = Vector3.new(0, GROUND, -220)
+	local c = Vector3.new(0, GROUND, -460)
 
 	-- Ring of candy trees around the plaza, skipping the road mouth.
 	for i = 0, 23 do

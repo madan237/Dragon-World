@@ -22,8 +22,8 @@ Config.SAFE_LINE_OFFSET = 42      -- safe line sits this far inside each region;
 -- Hub ground height is 12.0 (Terrain.generateHub + Hub GROUND); the spawn pad
 -- top sits at 13.5, so teleporting a character to SPAWN + 4 studs (root 16,
 -- feet 13) lands cleanly on the pad instead of inside the plaza slab.
-Config.SPAWN = Vector3.new(0, 12, -62)      -- south plaza mouth, facing the dragon statue
-Config.SPAWN_LOOK = Vector3.new(0, 12, -300)
+Config.SPAWN = Vector3.new(0, 12, -48)      -- front boulevard between Plot 1, Plot 4, and Sanctuary_Gate
+Config.SPAWN_LOOK = Vector3.new(0, 12, 2)
 Config.WILDERNESS_GATE = Vector3.new(0, 8, 4)
 
 -- Movement -----------------------------------------------------------------
@@ -31,6 +31,8 @@ Config.WALK_SPEED = 16
 Config.SPRINT_SPEED = 27
 Config.SPRINT_STAMINA_DRAIN = 12
 Config.SPRINT_STAMINA_REGEN = 9
+Config.DASH_DURATION = 1.5
+Config.DASH_COOLDOWN = 6.0
 Config.SPEED_PER_LEVEL = 0.11
 Config.MAX_STAT_LEVEL = 100
 Config.STAMINA_MAX = 100
@@ -263,12 +265,12 @@ Config.KINGDOM_TIERS = 5
 Config.KINGDOM_COSTS = { 0, 1600, 4200, 9800, 23000, 52000 }
 Config.KINGDOM_BONUSES = { 0, 0.1, 0.22, 0.36, 0.55, 0.8 }
 Config.KINGDOM_PLOTS = {
-	{ id = 1, side = "West", center = Vector3.new(-310, 0, -430), facing = Vector3.new(1, 0, 0) },
-	{ id = 2, side = "West", center = Vector3.new(-310, 0, -720), facing = Vector3.new(1, 0, 0) },
-	{ id = 3, side = "West", center = Vector3.new(-310, 0, -1010), facing = Vector3.new(1, 0, 0) },
-	{ id = 4, side = "East", center = Vector3.new(310, 0, -430), facing = Vector3.new(-1, 0, 0) },
-	{ id = 5, side = "East", center = Vector3.new(310, 0, -720), facing = Vector3.new(-1, 0, 0) },
-	{ id = 6, side = "East", center = Vector3.new(310, 0, -1010), facing = Vector3.new(-1, 0, 0) },
+	{ id = 1, side = "West", center = Vector3.new(-160, 0, -144), facing = Vector3.new(1, 0, 0) },
+	{ id = 2, side = "West", center = Vector3.new(-310, 0, -460), facing = Vector3.new(1, 0, 0) },
+	{ id = 3, side = "West", center = Vector3.new(-310, 0, -750), facing = Vector3.new(1, 0, 0) },
+	{ id = 4, side = "East", center = Vector3.new(160, 0, -144), facing = Vector3.new(-1, 0, 0) },
+	{ id = 5, side = "East", center = Vector3.new(310, 0, -460), facing = Vector3.new(-1, 0, 0) },
+	{ id = 6, side = "East", center = Vector3.new(310, 0, -750), facing = Vector3.new(-1, 0, 0) },
 }
 Config.PLOT_SIZE = Vector3.new(250, 8, 270)
 -- Every kingdom plot (claimed or not) has a fenced wooden egg pen in its

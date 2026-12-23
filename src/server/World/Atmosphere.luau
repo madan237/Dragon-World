@@ -199,7 +199,6 @@ local OWNED_EFFECTS: { [string]: boolean } = {
 	DK_Bloom = true,
 	DK_SunRays = true,
 	DK_Grade = true,
-	DK_Depth = true,
 	DK_Sky = true,
 }
 
@@ -211,6 +210,7 @@ local function ensureEffects()
 			or child:IsA("BloomEffect")
 			or child:IsA("SunRaysEffect")
 			or child:IsA("ColorCorrectionEffect")
+			or child:IsA("DepthOfFieldEffect")
 		) then
 			child:Destroy()
 		end
@@ -231,7 +231,6 @@ local function ensureEffects()
 	ensure("BloomEffect", "DK_Bloom")
 	ensure("SunRaysEffect", "DK_SunRays")
 	ensure("ColorCorrectionEffect", "DK_Grade")
-	ensure("DepthOfFieldEffect", "DK_Depth")
 end
 
 local function applySpec(spec: PresetSpec, duration: number, preserveWorldLighting: boolean)

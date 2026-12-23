@@ -28,6 +28,8 @@ local Session = {}
 Session.lastRequest = {} :: { [number]: number }
 Session.hubHook = nil
 Session.sprint = {} :: { [number]: boolean }
+Session.dashEndAt = {} :: { [number]: number }
+Session.dashReadyAt = {} :: { [number]: number }
 Session.stamina = {} :: { [number]: number }
 Session.slowMode = {} :: { [number]: boolean }
 -- Per-player timestamp for requests that rebuild a whole kingdom model.
@@ -241,9 +243,14 @@ local function setCharacter(player: Player, char: Model)
 	end
 	local root = char:WaitForChild("HumanoidRootPart", 10) :: BasePart?
 	if root then
-		local spawnPos = Config.SPAWN + Vector3.new(math.random(-6, 6), 4, math.random(-6, 6))
-		-- Orient the player cleanly facing north toward the Wilderness Gate loop.
-		root.CFrame = CFrame.lookAt(spawnPos, Vector3.new(0, spawnPos.Y, 20))
+		local kingdomSpawn = Kingdoms.spawnCFrameFor(player)
+		if kingdomSpawn then
+			root.CFrame = kingdomSpawn
+		else
+			local spawnPos = Config.SPAWN + Vector3.new(math.random(-4, 4), 4, math.random(-4, 4))
+			-- Orient the player cleanly facing north toward the Wilderness Gate loop.
+			root.CFrame = CFrame.lookAt(spawnPos, Vector3.new(0, spawnPos.Y, 20))
+		end
 	end
 	Session.syncVipTag(player)
 end
@@ -317,8 +324,13 @@ local function route(player: Player, kind: string, data: any)
 		else
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root then
-				local spawnPos = Config.SPAWN + Vector3.new(0, 4, 0)
-				root.CFrame = CFrame.lookAt(spawnPos, Vector3.new(0, spawnPos.Y, 20))
+				local kingdomSpawn = Kingdoms.spawnCFrameFor(player)
+				if kingdomSpawn then
+					root.CFrame = kingdomSpawn
+				else
+					local spawnPos = Config.SPAWN + Vector3.new(0, 4, 0)
+					root.CFrame = CFrame.lookAt(spawnPos, Vector3.new(0, spawnPos.Y, 20))
+				end
 			end
 		end
 	elseif kind == Net.REQ.SHOP_BUY then
@@ -336,21 +348,30 @@ local function route(player: Player, kind: string, data: any)
 			Net.send(player, Net.EV.KINGDOM, { kingdom = profile.kingdom, tier = profile.kingdom.tier })
 		end
 	elseif kind == Net.REQ.SPRINT then
-		local on = data and data.on == true
-		Session.sprint[player.UserId] = on
+		-- SPD-scaled Dash burst (1.5s duration, 6.0s cooldown); blocked while training on the treadmill.
+		local trigger = data and (data.dash == true or data.on == true)
+		if not trigger or Kingdoms.isTraining(player) then return end
+		local now = os.clock()
+		local readyAt = Session.dashReadyAt[userId] or 0
+		if now < readyAt then return end
+		local dur = Config.DASH_DURATION or 1.5
+		local cd = Config.DASH_COOLDOWN or 6.0
+		Session.dashEndAt[userId] = now + dur
+		Session.dashReadyAt[userId] = now + cd
+		player:SetAttribute("DashActive", true)
 		local char = player.Character
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		if hum and not Kingdoms.isTraining(player) then
+		if hum then
 			local stack = World.carried[userId]
 			local mult = stack and stack[1] and stack[1].carryMultiplier or 1
 			local base = Runtime.speed(profile) * mult
-			local stamina = Session.stamina[userId] or Config.STAMINA_MAX
 			local boostMult = Products.speedBoostActive(profile) and (Config.STARTER_PACK_SPEED_MULTIPLIER or 2) or 1
-			local speed = (on and stamina > 1) and math.max(base, Config.SPRINT_SPEED * mult * boostMult) or base
+			local spdBonus = 8 + math.min(20, (profile.speedLevel or 0) * 0.35)
+			local dashSpeed = (base + spdBonus * mult) * boostMult
 			if Session.slowMode[userId] then
-				speed = math.min(speed, Config.WALK_SPEED)
+				dashSpeed = math.min(dashSpeed, Config.WALK_SPEED)
 			end
-			hum.WalkSpeed = speed
+			hum.WalkSpeed = dashSpeed
 		end
 	elseif kind == Net.REQ.SLOW_MODE then
 		Session.slowMode[player.UserId] = data and data.on == true
@@ -546,13 +567,13 @@ function Session.start()
 	Players.PlayerAdded:Connect(function(player)
 		local profile = Profiles.load(player)
 		if player.Parent == nil then return end
+		Kingdoms.restore(player)
+		Kingdoms.autoClaim(player)
 		if player.Character then
 			task.defer(setCharacter, player, player.Character)
 		end
 		player.CharacterAdded:Connect(function(char) setCharacter(player, char) end)
 		player.CharacterRemoving:Connect(function() World.dropEgg(player, "respawn") end)
-		Kingdoms.restore(player)
-		Kingdoms.autoClaim(player)
 		onPlayerReady(player, profile)
 		Runtime.toast(player, "Your Kingdom is ready! Run north to steal your first dragon egg.", "info")
 	end)
@@ -575,6 +596,8 @@ function Session.start()
 		Session.lastRequest[player.UserId] = nil
 		Session.heavyAt[player.UserId] = nil
 		Session.sprint[player.UserId] = nil
+		Session.dashEndAt[player.UserId] = nil
+		Session.dashReadyAt[player.UserId] = nil
 		Session.stamina[player.UserId] = nil
 		Session.slowMode[player.UserId] = nil
 		Products.releasePlayer(player.UserId)
@@ -587,7 +610,7 @@ function Session.start()
 	end)
 	task.spawn(function()
 		while true do
-			local dt = task.wait(0.1)
+			task.wait(0.1)
 			local ok, err = pcall(function()
 				for _, player in Players:GetPlayers() do
 					local profile = Runtime.profile(player.UserId)
@@ -597,16 +620,14 @@ function Session.start()
 						local stack = World.carried[player.UserId]
 						local mult = stack and stack[1] and stack[1].carryMultiplier or 1
 						local base = Runtime.speed(profile) * mult
-						local stamina = Session.stamina[player.UserId] or Config.STAMINA_MAX
-						local sprinting = Session.sprint[player.UserId] == true and stamina > 1
-						if sprinting then
-							stamina = math.max(0, stamina - Config.SPRINT_STAMINA_DRAIN * dt)
-						else
-							stamina = math.min(Config.STAMINA_MAX, stamina + Config.SPRINT_STAMINA_REGEN * dt)
+						local nowT = os.clock()
+						local dashing = (Session.dashEndAt[player.UserId] or 0) > nowT and not Kingdoms.isTraining(player)
+						if not dashing and player:GetAttribute("DashActive") == true then
+							player:SetAttribute("DashActive", false)
 						end
-						Session.stamina[player.UserId] = stamina
 						local boostMult = Products.speedBoostActive(profile) and (Config.STARTER_PACK_SPEED_MULTIPLIER or 2) or 1
-						local speed = sprinting and math.max(base, Config.SPRINT_SPEED * mult * boostMult) or base
+						local spdBonus = 8 + math.min(20, (profile.speedLevel or 0) * 0.35)
+						local speed = dashing and ((base + spdBonus * mult) * boostMult) or base
 						if Session.slowMode[player.UserId] then
 							speed = math.min(speed, Config.WALK_SPEED)
 						end

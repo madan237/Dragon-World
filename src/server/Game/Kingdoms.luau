@@ -976,6 +976,22 @@ function Kingdoms.restore(player: Player)
 	Kingdoms.broadcastPlot(plot.id)
 end
 
+-- Return a CFrame directly in front of the player's claimed Kingdom Quick-Gate,
+-- facing cleanly toward their Treadmill/Egg Pen & Sanctuary_Gate (~60 studs to gate).
+function Kingdoms.spawnCFrameFor(player: Player): CFrame?
+	local profile = Runtime.profile(player.UserId)
+	local plotId = profile and profile.kingdom and profile.kingdom.plotId
+	if not plotId then return nil end
+	local cfg = Config.KINGDOM_PLOTS[plotId]
+	if not cfg then return nil end
+	local towardRoad = cfg.side == "West" and 1 or -1
+	local entX = cfg.center.X + towardRoad * 122
+	local entZ = cfg.center.Z + 100
+	local spawnPos = Vector3.new(entX, GROUND + 4, entZ)
+	-- Face north-inward toward Sanctuary_Gate (0, Y, 2) so both the Kingdom yard and Gate are immediately readable.
+	return CFrame.lookAt(spawnPos, Vector3.new(0, spawnPos.Y, 2))
+end
+
 -- Automatically assign and claim the first available Kingdom plot on join so
 -- players never hit a "Claim a kingdom first" dead-end.
 function Kingdoms.autoClaim(player: Player): boolean

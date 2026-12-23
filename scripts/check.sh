@@ -12,4 +12,5 @@ fi
 
 selene --allow-warnings src
 rojo build -o build/DragonKingdom.rbxlx
-echo "[check] lint + build passed"
+python3 scripts/audit.py
+echo "[check] lint + build + audit passed"

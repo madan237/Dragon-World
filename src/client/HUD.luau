@@ -319,6 +319,7 @@ function HUD.build()
 		ResetOnSpawn = false,
 		IgnoreGuiInset = false,
 		ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		DisplayOrder = 10,
 	}, localPlayer:WaitForChild("PlayerGui"))
 	root = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, gui)
@@ -910,52 +911,105 @@ function HUD.build()
 		HUD.hint("Next: Train Speed on your Kingdom Treadmill (300 G upgrade) or head north to Region 2!")
 	end)
 
-	-- Action button (divine / arena context)
+	-- SPD-scaled Dash burst button (1.5s surge, 6s cooldown; disabled while on the treadmill)
 	sprintButton = new("TextButton", {
+		Name = "DK_DashButton",
 		Size = UDim2.fromOffset(132, 44),
 		Position = UDim2.new(1, -144, 1, -186),
 		BackgroundColor3 = CARD,
 		Text = "",
+		ZIndex = 4,
 	}, root)
 	corner(22, sprintButton)
-	stroke(TEAL, 1.5, 0.3, sprintButton)
-	new("ImageLabel", { Size = UDim2.fromOffset(22, 22), Position = UDim2.fromOffset(12, 11), BackgroundTransparency = 1, Image = Config.ICONS.speed }, sprintButton)
+	local dashStroke = stroke(TEAL, 1.8, 0.2, sprintButton)
+	new("ImageLabel", { Size = UDim2.fromOffset(22, 22), Position = UDim2.fromOffset(12, 11), BackgroundTransparency = 1, Image = Config.ICONS.speed, ZIndex = 5 }, sprintButton)
 	local sprintLabel = textLabel(sprintButton, {
-		Text = "SPRINT",
+		Text = "DASH",
 		Size = UDim2.new(1, -44, 1, 0),
 		Position = UDim2.fromOffset(38, 0),
 		TextColor3 = TEAL,
 		Font = Enum.Font.GothamBlack,
 		TextScaled = true,
+		ZIndex = 5,
 	})
 	pad(8, sprintLabel)
-	local sprinting = false
-	local function setSprint(on: boolean)
-		if sprinting == on then return end
-		sprinting = on
-		sprintButton.BackgroundColor3 = sprinting and TEAL or CARD
-		sprintLabel.TextColor3 = sprinting and INK or TEAL
-		request(Net.REQ.SPRINT, { on = sprinting })
+	local dashEndAt = 0
+	local dashReadyAt = 0
+	local baseCamFov = 70
+	local dashFovBoosted = false
+	local function restoreDashFov()
+		if not dashFovBoosted then return end
+		dashFovBoosted = false
+		local cam = workspace.CurrentCamera
+		if cam then
+			TweenService:Create(cam, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { FieldOfView = baseCamFov }):Play()
+		end
 	end
-	sprintButton.MouseButton1Click:Connect(function()
-		setSprint(not sprinting)
-	end)
+	local function triggerDash()
+		local treadSpd = tonumber(localPlayer:GetAttribute("TreadmillSpeed")) or 0
+		if treadSpd > 0 then return end
+		local nowT = os.clock()
+		if nowT < dashReadyAt then return end
+		local dur = Config.DASH_DURATION or 1.5
+		local cd = Config.DASH_COOLDOWN or 6.0
+		dashEndAt = nowT + dur
+		dashReadyAt = nowT + cd
+		Sfx.play("ui_click")
+		request(Net.REQ.SPRINT, { dash = true })
+		local cam = workspace.CurrentCamera
+		if cam then
+			baseCamFov = math.clamp(cam.FieldOfView, 65, 75)
+			dashFovBoosted = true
+			TweenService:Create(cam, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { FieldOfView = baseCamFov + 8 }):Play()
+		end
+	end
+	sprintButton.MouseButton1Click:Connect(triggerDash)
 	if not UserInputService.TouchEnabled then
 		UserInputService.InputBegan:Connect(function(input, gameProcessed)
 			if gameProcessed then return end
 			if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
-				setSprint(true)
+				triggerDash()
 			end
 		end)
-		UserInputService.InputEnded:Connect(function(input)
-			if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
-				setSprint(false)
-			end
-		end)
-		UserInputService.WindowFocusReleased:Connect(function()
-			setSprint(false)
-		end)
+		UserInputService.WindowFocusReleased:Connect(restoreDashFov)
 	end
+	localPlayer.CharacterRemoving:Connect(restoreDashFov)
+	task.spawn(function()
+		while gui and gui.Parent do
+			task.wait(0.1)
+			local nowT = os.clock()
+			local treadSpd = tonumber(localPlayer:GetAttribute("TreadmillSpeed")) or 0
+			if treadSpd > 0 then
+				sprintButton.BackgroundColor3 = CARD2
+				sprintButton.BackgroundTransparency = 0.45
+				sprintLabel.Text = "ON BELT"
+				sprintLabel.TextColor3 = MUTED
+				dashStroke.Color = MUTED
+				restoreDashFov()
+			elseif nowT < dashEndAt then
+				sprintButton.BackgroundColor3 = GOLD
+				sprintButton.BackgroundTransparency = 0
+				sprintLabel.Text = "DASH!"
+				sprintLabel.TextColor3 = INK
+				dashStroke.Color = GOLD
+			elseif nowT < dashReadyAt then
+				restoreDashFov()
+				local rem = dashReadyAt - nowT
+				sprintButton.BackgroundColor3 = CARD2
+				sprintButton.BackgroundTransparency = 0.25
+				sprintLabel.Text = string.format("DASH %.1fs", rem)
+				sprintLabel.TextColor3 = MUTED
+				dashStroke.Color = MUTED
+			else
+				restoreDashFov()
+				sprintButton.BackgroundColor3 = CARD
+				sprintButton.BackgroundTransparency = 0
+				sprintLabel.Text = "DASH"
+				sprintLabel.TextColor3 = TEAL
+				dashStroke.Color = TEAL
+			end
+		end
+	end)
 
 	-- Subtle Slow-Mode toggle (shown only once speed is high).
 	slowModeButton = new("TextButton", {
@@ -1237,13 +1291,15 @@ end
 -- Content ---------------------------------------------------------------------
 
 local function row(parent: Instance, height: number): Frame
-	local r = new("Frame", { Size = UDim2.new(1, 0, 0, height), BackgroundColor3 = CARD2, BackgroundTransparency = 0.15 }, parent)
+	local baseZ = (panelBody and panelBody.ZIndex or 22) + 1
+	local r = new("Frame", { Size = UDim2.new(1, 0, 0, height), BackgroundColor3 = CARD2, BackgroundTransparency = 0.15, ZIndex = baseZ, Visible = true }, parent)
 	corner(12, r)
 	return r
 end
 
 local function emptyNote(parent: Instance, text: string)
-	textLabel(parent, { Text = text, Size = UDim2.new(1, 0, 0, 60), TextColor3 = MUTED, Font = Enum.Font.GothamMedium, TextWrapped = true })
+	local baseZ = (panelBody and panelBody.ZIndex or 22) + 1
+	textLabel(parent, { Text = text, Size = UDim2.new(1, 0, 0, 60), TextColor3 = MUTED, Font = Enum.Font.GothamMedium, TextWrapped = true, ZIndex = baseZ, Visible = true })
 end
 
 local function isCompact(): boolean
@@ -2181,6 +2237,16 @@ renderPanel = function()
 	elseif kind == "rewards" then renderRewards()
 	elseif kind == "index" then renderIndex()
 	elseif kind == "rebirth" then renderRebirth()
+	end
+	-- Guarantee every dynamically generated modal child sits above panelBody and is visible.
+	local minZ = panelBody.ZIndex + 1
+	for _, desc in panelBody:GetDescendants() do
+		if desc:IsA("GuiObject") then
+			if desc.ZIndex < minZ then
+				desc.ZIndex = minZ
+			end
+			desc.Visible = true
+		end
 	end
 end
 
