@@ -21,6 +21,7 @@ local StealFeel = require(script.StealFeel)
 local EggFX = require(script.EggFX)
 local TreadmillVFX = require(script.TreadmillVFX)
 local OnboardingGuide = require(script.OnboardingGuide)
+local BiomeGrade = require(script.BiomeGrade)
 local AuditClient = require(script.AuditClient)
 
 HUD.build()
@@ -30,6 +31,7 @@ AudioSpatial.init()
 EggFX.start()
 TreadmillVFX.start()
 OnboardingGuide.start()
+BiomeGrade.start()
 
 -- Initial spawn camera framing: place Sanctuary_Gate dead center on the first
 -- frame without locking camera control away from the player.

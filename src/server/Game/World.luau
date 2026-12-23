@@ -552,7 +552,7 @@ local function buildEggVisual(parent: Instance, speciesId: string, mutation: str
 		light.Name = "CelestialLight"
 		light.Color = tier >= 8 and WHITE_GOLD or GOLD
 		light.Brightness = 0.8 + tier * 0.15
-		light.Range = 10 + tier
+		light.Range = math.min(18, 10 + tier)
 		light.Shadows = false
 		light.Parent = body
 	end
@@ -633,6 +633,15 @@ local function buildEggVisual(parent: Instance, speciesId: string, mutation: str
 		lbl.TextScaled = true
 		lbl.Parent = pill
 		bb.Parent = body
+	end
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CastShadow = false
+			if not d.CanCollide and not d:FindFirstChildWhichIsA("ProximityPrompt") then
+				d.CanTouch = false
+				d.CanQuery = false
+			end
+		end
 	end
 	return model
 end
@@ -1360,18 +1369,51 @@ local function tickAutoCollect()
 	end
 end
 
+local ACTIVE_PLAYER_RADIUS_SQ = 320 * 320
+local nestLastIdle: { [string]: number } = {}
+
 function World.tick()
 	local t = now()
+	local playerPositions: { Vector3 } = {}
+	for _, plr in Players:GetPlayers() do
+		local char = plr.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if hrp and hrp:IsA("BasePart") then
+			table.insert(playerPositions, hrp.Position)
+		end
+	end
 	for _, nest in World.nests do
 		local g = nest.guardian
 		local root = g.root
 		if root and root.Parent then
 			local targetPos = guardianTargetPosition(g)
 			if g.state == "sleep" then
-				-- Section 7: ordinary wild guardians strictly sleep beside their nest until an egg is stolen.
-				root.CFrame = CFrame.new(g.home + Vector3.new(0, math.sin(t * 1.2 + nest.slot) * 0.08, 0))
-				if not nest.egg and t >= nest.restockAt then
-					World.restockNest(nest, false)
+				local nearPlayer = false
+				local home = g.home
+				for _, pPos in playerPositions do
+					local dx = pPos.X - home.X
+					local dy = pPos.Y - home.Y
+					local dz = pPos.Z - home.Z
+					if (dx * dx + dy * dy + dz * dz) <= ACTIVE_PLAYER_RADIUS_SQ then
+						nearPlayer = true
+						break
+					end
+				end
+				if nearPlayer then
+					nestLastIdle[nest.id] = t
+					-- Section 7: ordinary wild guardians strictly sleep beside their nest until an egg is stolen.
+					root.CFrame = CFrame.new(home + Vector3.new(0, math.sin(t * 1.2 + nest.slot) * 0.08, 0))
+					if not nest.egg and t >= nest.restockAt then
+						World.restockNest(nest, false)
+					end
+				else
+					local last = nestLastIdle[nest.id] or 0
+					if t - last >= 1.0 then
+						nestLastIdle[nest.id] = t
+						if not nest.egg and t >= nest.restockAt then
+							World.restockNest(nest, false)
+						end
+					end
 				end
 			elseif g.state == "wake" then
 				root.CFrame = CFrame.new(g.home + Vector3.new(0, 2 + math.sin(t * 3) * 1.4, 0))

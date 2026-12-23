@@ -285,9 +285,16 @@ local function update()
 	end
 end
 
+local BELT_CULL_OFF_SQ = 260 * 260
+local BELT_CULL_ON_SQ = 240 * 240
+
 type BeltAnim = {
 	part: BasePart,
 	bars: { BasePart },
+	emitters: { ParticleEmitter },
+	lights: { PointLight },
+	billboards: { BillboardGui },
+	culled: boolean,
 	offset: number,
 	span: number,
 }
@@ -348,9 +355,26 @@ local function attachBelt(inst: Instance)
 		bar.Parent = f
 		table.insert(bars, bar)
 	end
+	local emitters: { ParticleEmitter } = {}
+	local lights: { PointLight } = {}
+	local billboards: { BillboardGui } = {}
+	local scanRoot = inst.Parent or inst
+	for _, d in scanRoot:GetDescendants() do
+		if d:IsA("ParticleEmitter") then
+			table.insert(emitters, d)
+		elseif d:IsA("PointLight") then
+			table.insert(lights, d)
+		elseif d:IsA("BillboardGui") then
+			table.insert(billboards, d)
+		end
+	end
 	belts[inst] = {
 		part = inst,
 		bars = bars,
+		emitters = emitters,
+		lights = lights,
+		billboards = billboards,
+		culled = false,
 		offset = 0,
 		span = span,
 	}
@@ -366,20 +390,49 @@ local function startBeltLoop()
 		if inst:IsA("BasePart") then detachBelt(inst) end
 	end)
 	beltConn = RunService.RenderStepped:Connect(function(dt: number)
+		local cam = workspace.CurrentCamera
+		local camPos = cam and cam.CFrame.Position or Vector3.zero
 		for part, anim in pairs(belts) do
 			if not part.Parent then
 				detachBelt(part)
 			else
-				local v = part:GetAttribute("BeltSpeed")
-				local spd = (typeof(v) == "number") and v or 1.0
-				local span = anim.span
-				anim.offset = (anim.offset + dt * spd) % span
-				local half = span * 0.5
-				local yOff = part.Size.Y * 0.5 + 0.05
-				local cf = part.CFrame
-				for i, bar in anim.bars do
-					local x = ((i - 1) * (span / BAR_COUNT) + anim.offset) % span - half
-					bar.CFrame = cf * CFrame.new(x, yOff, 0)
+				local diff = part.Position - camPos
+				local distSq = diff.X * diff.X + diff.Y * diff.Y + diff.Z * diff.Z
+				if not anim.culled and distSq > BELT_CULL_OFF_SQ then
+					anim.culled = true
+					for _, em in anim.emitters do
+						if em.Parent then em.Enabled = false end
+					end
+					for _, l in anim.lights do
+						if l.Parent then l.Enabled = false end
+					end
+					for _, bb in anim.billboards do
+						if bb.Parent then bb.Enabled = false end
+					end
+				elseif anim.culled and distSq <= BELT_CULL_ON_SQ then
+					anim.culled = false
+					for _, em in anim.emitters do
+						if em.Parent then em.Enabled = true end
+					end
+					for _, l in anim.lights do
+						if l.Parent then l.Enabled = true end
+					end
+					for _, bb in anim.billboards do
+						if bb.Parent then bb.Enabled = true end
+					end
+				end
+				if not anim.culled then
+					local v = part:GetAttribute("BeltSpeed")
+					local spd = (typeof(v) == "number") and v or 1.0
+					local span = anim.span
+					anim.offset = (anim.offset + dt * spd) % span
+					local half = span * 0.5
+					local yOff = part.Size.Y * 0.5 + 0.05
+					local cf = part.CFrame
+					for i, bar in anim.bars do
+						local x = ((i - 1) * (span / BAR_COUNT) + anim.offset) % span - half
+						bar.CFrame = cf * CFrame.new(x, yOff, 0)
+					end
 				end
 			end
 		end

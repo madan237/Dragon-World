@@ -863,6 +863,20 @@ function Kingdoms.rebuild(plotId: number)
 	local boardName = plot.ownerUserId and string.upper(plot.name) or "UNCLAIMED COMPOUND"
 	Build.sign(folder, CFrame.new(center + Vector3.new(side * 116, 15.8, 0)) * CFrame.Angles(0, rot, 0), Vector2.new(42, 3.6), "PLOT " .. plot.id .. "  ·  " .. boardName, GOLD, INK)
 	Build.sign(folder, CFrame.new(center + Vector3.new(side * 119.6, 7.2, 32)) * CFrame.Angles(0, rot, 0), Vector2.new(12, 2.4), "TIER " .. Util.roman(tier), Color3.fromRGB(255, 246, 222), INK)
+	-- Performance pass: strip broadphase touch/query from non-collidable decor
+	-- (keeping ProximityPrompt hosts intact) and disable shadows on small props, belt & placed eggs.
+	for _, inst in folder:GetDescendants() do
+		if inst:IsA("BasePart") then
+			if not inst.CanCollide and not inst:FindFirstChildWhichIsA("ProximityPrompt") then
+				inst.CanTouch = false
+				inst.CanQuery = false
+			end
+			local sz = inst.Size
+			if inst.Name == "PlacedEgg" or inst.Name == "BeltSurface" or inst.Material == Enum.Material.Neon or (not inst.CanCollide and sz.X <= 4.5 and sz.Y <= 4.5 and sz.Z <= 4.5) then
+				inst.CastShadow = false
+			end
+		end
+	end
 end
 
 function Kingdoms.ownerTint(userId: number): Color3

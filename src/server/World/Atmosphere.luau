@@ -45,28 +45,28 @@ AtmosphereService.PRESETS = {
 	-- Warm golden hour, mild saturation (+0.12), gentle contrast (+0.04) for
 	-- relaxation and shop/hub retention.
 	HubSafe = {
-		clock = 16.4,
-		brightness = 2.05,
-		ambient = "#B4A796",
-		outdoor = "#DFCEA8",
-		fogColor = "#FFEBD0",
+		clock = 15.2,
+		brightness = 2.6,
+		ambient = "#4C5E7E",
+		outdoor = "#607698",
+		fogColor = "#C4E0FF",
 		fogStart = 1600,
 		fogEnd = 7000,
-		atmDensity = 0.14,
-		atmOffset = 0.12,
-		atmHaze = 0.48,
-		atmGlare = 0.34,
-		atmColor = "#FFE4C2",
-		atmDecay = "#D8B68E",
-		bloomIntensity = 0.55,
-		bloomSize = 22,
-		bloomThreshold = 1.38,
-		raysIntensity = 0.1,
-		raysSpread = 0.9,
-		saturation = 0.12,
-		contrast = 0.04,
+		atmDensity = 0.24,
+		atmOffset = 0.15,
+		atmHaze = 1.6,
+		atmGlare = 0.28,
+		atmColor = "#C4E0FF",
+		atmDecay = "#82A5D7",
+		bloomIntensity = 0.28,
+		bloomSize = 20,
+		bloomThreshold = 1.25,
+		raysIntensity = 0.07,
+		raysSpread = 0.65,
+		saturation = 0.14,
+		contrast = 0.09,
 		ccBrightness = 0.02,
-		tint = "#FFF4E2",
+		tint = "#FFFAF2",
 		dofFar = 0,
 		dofNear = 0,
 		dofFocus = 300,
@@ -75,29 +75,29 @@ AtmosphereService.PRESETS = {
 	-- Cooler shadow shift, higher contrast (+0.12), tighter Atmosphere density
 	-- for heightened alertness in the wilderness.
 	WildTension = {
-		clock = 15.1,
-		brightness = 1.75,
-		ambient = "#6A7C9E",
-		outdoor = "#8BA0C2",
-		fogColor = "#9BB4D6",
-		fogStart = 950,
-		fogEnd = 4200,
-		atmDensity = 0.32,
-		atmOffset = 0.18,
-		atmHaze = 1.45,
-		atmGlare = 0.18,
-		atmColor = "#A5BEDD",
-		atmDecay = "#5D7496",
-		bloomIntensity = 0.46,
+		clock = 15.2,
+		brightness = 2.35,
+		ambient = "#4C5E7E",
+		outdoor = "#607698",
+		fogColor = "#B4D2F4",
+		fogStart = 1100,
+		fogEnd = 4800,
+		atmDensity = 0.28,
+		atmOffset = 0.16,
+		atmHaze = 1.7,
+		atmGlare = 0.24,
+		atmColor = "#B4D2F4",
+		atmDecay = "#7496C8",
+		bloomIntensity = 0.30,
 		bloomSize = 20,
-		bloomThreshold = 1.45,
-		raysIntensity = 0.05,
-		raysSpread = 0.8,
-		saturation = 0.04,
+		bloomThreshold = 1.25,
+		raysIntensity = 0.06,
+		raysSpread = 0.65,
+		saturation = 0.12,
 		contrast = 0.12,
-		ccBrightness = -0.02,
-		tint = "#DCE8FF",
-		dofFar = 0.04,
+		ccBrightness = 0.01,
+		tint = "#F4F8FF",
+		dofFar = 0.02,
 		dofNear = 0,
 		dofFocus = 260,
 		dofRadius = 170,
@@ -194,7 +194,27 @@ local function applyProps(target: Instance, props: { [string]: any }, duration: 
 	tw:Play()
 end
 
+local OWNED_EFFECTS: { [string]: boolean } = {
+	DK_Atmosphere = true,
+	DK_Bloom = true,
+	DK_SunRays = true,
+	DK_Grade = true,
+	DK_Depth = true,
+	DK_Sky = true,
+}
+
 local function ensureEffects()
+	-- Idempotent cleanup: remove stray duplicate post-FX so effects never stack.
+	for _, child in Lighting:GetChildren() do
+		if not OWNED_EFFECTS[child.Name] and (
+			child:IsA("Atmosphere")
+			or child:IsA("BloomEffect")
+			or child:IsA("SunRaysEffect")
+			or child:IsA("ColorCorrectionEffect")
+		) then
+			child:Destroy()
+		end
+	end
 	local sky = ensure("Sky", "DK_Sky") :: Sky
 	sky.SkyboxBk = "rbxasset://textures/sky/sky512_bk.tex"
 	sky.SkyboxDn = "rbxasset://textures/sky/sky512_dn.tex"
@@ -281,9 +301,15 @@ end
 function AtmosphereService.init()
 	Lighting.GlobalShadows = true
 	Lighting.ShadowSoftness = 0.25
-	Lighting.EnvironmentDiffuseScale = 0.55
-	Lighting.EnvironmentSpecularScale = 0.6
-	Lighting.ExposureCompensation = -0.12
+	Lighting.Brightness = 2.6
+	Lighting.ClockTime = 15.2
+	Lighting.Ambient = Color3.fromRGB(76, 94, 126)
+	Lighting.OutdoorAmbient = Color3.fromRGB(96, 118, 152)
+	Lighting.ColorShift_Top = Color3.fromRGB(255, 240, 214)
+	Lighting.ColorShift_Bottom = Color3.fromRGB(48, 62, 88)
+	Lighting.EnvironmentDiffuseScale = 0.65
+	Lighting.EnvironmentSpecularScale = 0.45
+	Lighting.ExposureCompensation = 0
 	Lighting.GeographicLatitude = 12
 	ensureEffects()
 	if not initialized then

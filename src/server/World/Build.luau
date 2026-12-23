@@ -88,7 +88,7 @@ function Build.wedge(parent: Instance, cf: CFrame, size: Vector3, color: Color3,
 end
 
 function Build.neon(parent: Instance, cf: CFrame, size: Vector3, color: Color3): BasePart
-	return Build.part({ size = size, cf = cf, color = color, material = Enum.Material.Neon }, parent)
+	return Build.part({ size = size, cf = cf, color = color, material = Enum.Material.Neon, castShadow = false }, parent)
 end
 
 function Build.glow(parent: Instance, cf: CFrame, size: Vector3, color: Color3): BasePart
@@ -97,7 +97,7 @@ function Build.glow(parent: Instance, cf: CFrame, size: Vector3, color: Color3):
 	local l = Instance.new("PointLight")
 	l.Color = color
 	l.Brightness = 1.6
-	l.Range = math.max(size.X, size.Y, size.Z) * 2.4
+	l.Range = math.min(18, math.max(size.X, size.Y, size.Z) * 2.4)
 	l.Shadows = false
 	l.Parent = p
 	return p
@@ -126,7 +126,7 @@ function Build.canopy(parent: Instance, center: Vector3, radius: number, colors:
 		local c = colors[(i % #colors) + 1]
 		local pos = center + v3(math.cos(a) * radius * 0.5, (rng() - 0.35) * radius * 0.45, math.sin(a) * radius * 0.5)
 		local ball = Build.ball(parent, CFrame.new(pos) * CFrame.Angles(rng() * 3, rng() * 3, rng() * 3), v3(r * 2, r * 1.5, r * 2), c, m)
-		ball.CastShadow = true
+		ball.CastShadow = false
 	end
 end
 
@@ -359,9 +359,9 @@ function Build.rockCluster(parent: Instance, pos: Vector3, region: any, rng: () 
 		local r = (1.2 + rng() * 3.2) * scale
 		local c = base:Lerp(Color3.new(1, 1, 1), rng() * 0.12)
 		local p = Build.ball(parent, CFrame.new(pos + v3((rng() - 0.5) * 5 * scale, r * 0.35, (rng() - 0.5) * 5 * scale)) * CFrame.Angles(rng() * 3, rng() * 3, rng() * 3), v3(r * 2.2, r * 1.1, r * 1.8), c, Enum.Material.Rock)
-		p.CastShadow = true
+		p.CastShadow = false
 		if rng() > 0.55 then
-			Build.ball(parent, CFrame.new(p.Position + v3(0, r * 0.55, 0)), v3(r * 1.4, r * 0.28, r * 1.1), moss, Enum.Material.LeafyGrass)
+			Build.ball(parent, CFrame.new(p.Position + v3(0, r * 0.55, 0)), v3(r * 1.4, r * 0.28, r * 1.1), moss, Enum.Material.LeafyGrass).CastShadow = false
 		end
 	end
 end
@@ -375,15 +375,15 @@ function Build.bushCluster(parent: Instance, pos: Vector3, region: any, rng: () 
 	if sculpted then
 		if rng() > 0.5 then
 			local a = rng() * math.pi * 2
-			Build.ball(parent, CFrame.new(pos + v3(math.cos(a) * 1.7 * size, 3.1 * size, math.sin(a) * 1.7 * size)), v3(0.8, 0.8, 0.8) * size, accent, Enum.Material.Neon)
+			Build.ball(parent, CFrame.new(pos + v3(math.cos(a) * 1.7 * size, 3.1 * size, math.sin(a) * 1.7 * size)), v3(0.8, 0.8, 0.8) * size, accent, Enum.Material.Neon).CastShadow = false
 		end
 		return
 	end
 	local r = 2.4 * scale
-	Build.ball(parent, CFrame.new(pos + v3(0, r * 0.8, 0)), v3(r * 2.0, r * 1.5, r * 2.0), foliage, Enum.Material.LeafyGrass)
+	Build.ball(parent, CFrame.new(pos + v3(0, r * 0.8, 0)), v3(r * 2.0, r * 1.5, r * 2.0), foliage, Enum.Material.LeafyGrass).CastShadow = false
 	for i = 1, 3 do
 		local a = i * 2.1 + rng()
-		Build.ball(parent, CFrame.new(pos + v3(math.cos(a) * r * 0.8, r * (1.1 + 0.2 * i), math.sin(a) * r * 0.8)), v3(r * 0.9, r * 0.9, r * 0.9), accent, Enum.Material.Neon)
+		Build.ball(parent, CFrame.new(pos + v3(math.cos(a) * r * 0.8, r * (1.1 + 0.2 * i), math.sin(a) * r * 0.8)), v3(r * 0.9, r * 0.9, r * 0.9), accent, Enum.Material.Neon).CastShadow = false
 	end
 end
 
@@ -408,6 +408,7 @@ function Build.crystalCluster(parent: Instance, pos: Vector3, region: any, rng: 
 			material = Enum.Material.Glass,
 			transparency = 0.1,
 			reflectance = 0.22,
+			castShadow = false,
 		}, parent)
 	end
 	Build.glow(parent, CFrame.new(pos + v3(0, 1.2, 0)), v3(1.2, 1.2, 1.2) * scale, colors[4])
@@ -420,15 +421,15 @@ function Build.flowerPatch(parent: Instance, pos: Vector3, region: any, rng: () 
 		local r = rng() * 7
 		local h = 0.6 + rng() * 1.2
 		local p = pos + v3(math.cos(a) * r, 0, math.sin(a) * r)
-		Build.cyl(parent, CFrame.new(p + v3(0, h * 0.5, 0)), h, 0.13, Color3.fromRGB(62, 96, 52), Enum.Material.Grass)
-		Build.ball(parent, CFrame.new(p + v3(0, h, 0)), v3(0.55, 0.35, 0.55), colors[(i % #colors) + 1], Enum.Material.Neon)
+		Build.cyl(parent, CFrame.new(p + v3(0, h * 0.5, 0)), h, 0.13, Color3.fromRGB(62, 96, 52), Enum.Material.Grass).CastShadow = false
+		Build.ball(parent, CFrame.new(p + v3(0, h, 0)), v3(0.55, 0.35, 0.55), colors[(i % #colors) + 1], Enum.Material.Neon).CastShadow = false
 	end
 end
 
 function Build.grassTuft(parent: Instance, pos: Vector3, region: any, rng: () -> number)
 	local c = Color3.fromHex(region.palette.foliage)
 	for i = 1, 3 do
-		Build.part({ size = v3(0.18, 1.6 + rng(), 0.18), cf = CFrame.new(pos + v3((i - 2) * 0.3, 0.8, (rng() - 0.5) * 0.4)) * CFrame.Angles((rng() - 0.5) * 0.4, 0, (rng() - 0.5) * 0.4), color = c, material = Enum.Material.Grass }, parent)
+		Build.part({ size = v3(0.18, 1.6 + rng(), 0.18), cf = CFrame.new(pos + v3((i - 2) * 0.3, 0.8, (rng() - 0.5) * 0.4)) * CFrame.Angles((rng() - 0.5) * 0.4, 0, (rng() - 0.5) * 0.4), color = c, material = Enum.Material.Grass, castShadow = false }, parent)
 	end
 end
 

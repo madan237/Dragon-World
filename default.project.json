@@ -53,24 +53,24 @@
     "Lighting": {
       "$properties": {
         "Ambient": [
-          0.32,
-          0.3,
-          0.38
+          0.298,
+          0.369,
+          0.494
         ],
         "OutdoorAmbient": [
-          0.45,
-          0.43,
-          0.5
+          0.376,
+          0.463,
+          0.596
         ],
-        "Brightness": 2.4,
-        "ClockTime": 14.5,
+        "Brightness": 2.6,
+        "ClockTime": 15.2,
         "GeographicLatitude": 12,
         "GlobalShadows": true,
-        "EnvironmentDiffuseScale": 0.55,
-        "EnvironmentSpecularScale": 0.7,
-        "ExposureCompensation": 0.18,
-        "ShadowSoftness": 0.35,
-        "Technology": "Future"
+        "EnvironmentDiffuseScale": 0.65,
+        "EnvironmentSpecularScale": 0.45,
+        "ExposureCompensation": 0,
+        "ShadowSoftness": 0.25,
+        "Technology": "ShadowMap"
       }
     },
     "SoundService": {

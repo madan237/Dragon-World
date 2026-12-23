@@ -451,7 +451,7 @@ local function revealDragon(position: Vector3, speciesId: string, energy: Color3
 	local rimLight = Instance.new("PointLight")
 	rimLight.Color = rarityColor:Lerp(WHITE, 0.4)
 	rimLight.Brightness = math.clamp(1.6 + weight * 1.1, 1.6, 3.6)
-	rimLight.Range = math.clamp(14 + weight * 6, 14, 24)
+	rimLight.Range = math.clamp(14 + weight * 6, 14, 18)
 	rimLight.Shadows = false
 	rimLight.Parent = root
 
@@ -554,7 +554,8 @@ function HatchVFX.play(position: Vector3, speciesId: string, sizeClass: string?)
 	local sphereLight = Instance.new("PointLight")
 	sphereLight.Color = energy2
 	sphereLight.Brightness = 0
-	sphereLight.Range = 30
+	sphereLight.Range = 18
+	sphereLight.Shadows = false
 	sphereLight.Parent = sphere
 
 	local moteVol = tempPart(Vector3.new(12, 12, 12), baseCF, energy, Enum.Material.SmoothPlastic)
@@ -765,7 +766,7 @@ function HatchVFX.play(position: Vector3, speciesId: string, sizeClass: string?)
 			run.sphere.Transparency = 0.42 - p * 0.2
 			run.sphere.Color = energy:Lerp(WHITE, 0.2 + p * 0.5)
 			run.sphereLight.Brightness = 8 + p * 10 + pulse * 4
-			run.sphereLight.Range = 30 + p * 8
+			run.sphereLight.Range = 18
 			run.eggHL.FillTransparency = 0.32 - p * 0.18
 			run.eggHL.OutlineTransparency = 0.05
 			run.motes.Rate = (78 + p * 64) * q

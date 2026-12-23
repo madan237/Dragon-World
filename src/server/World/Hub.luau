@@ -1055,6 +1055,20 @@ function Hub.build(): Folder
 		plot.side = cfg.side
 		step("Plot" .. i, function() buildPlotBase(plots, plot, i) end)
 	end
+	-- Performance pass: disable broadphase touch/query on non-collidable decorative
+	-- parts (preserving ProximityPrompt hosts) and strip shadows from small decor.
+	for _, inst in root:GetDescendants() do
+		if inst:IsA("BasePart") then
+			if not inst.CanCollide and not inst:FindFirstChildWhichIsA("ProximityPrompt") then
+				inst.CanTouch = false
+				inst.CanQuery = false
+			end
+			local sz = inst.Size
+			if inst.Material == Enum.Material.Neon or (not inst.CanCollide and sz.X <= 4.5 and sz.Y <= 4.5 and sz.Z <= 4.5) then
+				inst.CastShadow = false
+			end
+		end
+	end
 	return root
 end
 

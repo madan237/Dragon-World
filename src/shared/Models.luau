@@ -223,13 +223,29 @@ Models.DRAGONS = {
 local templates: { [string]: any } = {}
 local blenderTemplates: { [string]: any } = {}
 
-local function configureVisualParts(inst: Instance, tint: Color3?, isTree: boolean?, isEgg: boolean?)
+local function configureVisualParts(inst: Instance, tint: Color3?, isTree: boolean?, isEgg: boolean?, isCluster: boolean?)
 	local function applyPart(p: BasePart)
 		p.Anchored = true
 		p.CanCollide = false
 		p.CanQuery = false
 		p.CanTouch = false
-		p.CastShadow = true
+		if p:IsA("MeshPart") then
+			pcall(function()
+				(p :: any).RenderFidelity = Enum.RenderFidelity.Automatic
+			end)
+		end
+		if isEgg or isCluster then
+			p.CastShadow = false
+		elseif isTree then
+			local lower = string.lower(p.Name)
+			local isTrunk = lower:find("trunk", 1, true) ~= nil
+				or lower:find("bark", 1, true) ~= nil
+				or lower:find("wood", 1, true) ~= nil
+				or lower:find("root", 1, true) ~= nil
+			p.CastShadow = isTrunk
+		else
+			p.CastShadow = true
+		end
 		if tint then
 			local lower = string.lower(p.Name)
 			local skipTint = (isTree and (
@@ -537,7 +553,7 @@ function Models.cloneBlender(assetName: string, tint: Color3?): Instance?
 	local tpl = Models.resolveBlender(assetName)
 	if not tpl then return nil end
 	local copy = tpl:Clone()
-	configureVisualParts(copy, tint, assetName:sub(1, 5) == "Tree_", assetName:sub(1, 4) == "Egg_")
+	configureVisualParts(copy, tint, assetName:sub(1, 5) == "Tree_", assetName:sub(1, 4) == "Egg_", assetName:sub(1, 8) == "Cluster_")
 	return copy
 end
 
@@ -577,6 +593,7 @@ function Models.placeBlender(assetName: string, parent: Instance, pos: Vector3, 
 				or lower:find("base", 1, true) ~= nil
 			part.CanCollide = isSolid
 			part.CanQuery = isSolid
+			part.CanTouch = false
 		elseif isCastle then
 			local isSolid = lower:find("wall", 1, true) ~= nil
 				or lower:find("tower", 1, true) ~= nil
@@ -586,6 +603,7 @@ function Models.placeBlender(assetName: string, parent: Instance, pos: Vector3, 
 				or lower:find("stone", 1, true) ~= nil
 			part.CanCollide = isSolid
 			part.CanQuery = isSolid
+			part.CanTouch = false
 		end
 	end
 

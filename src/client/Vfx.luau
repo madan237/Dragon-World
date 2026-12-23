@@ -162,7 +162,8 @@ function Vfx.coreFlash(position: Vector3, color: Color3, size: number?, duration
 	local light = Instance.new("PointLight")
 	light.Color = color
 	light.Brightness = 6
-	light.Range = s * 4
+	light.Range = math.min(18, s * 4)
+	light.Shadows = false
 	light.Parent = ball
 	Debris:AddItem(ball, dur + 0.1)
 	Debris:AddItem(glow, dur + 0.1)

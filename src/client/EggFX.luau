@@ -12,17 +12,22 @@ local Workspace = game:GetService("Workspace")
 local EggFX = {}
 
 local TAG = "DK_CelestialEgg"
-local CULL = 240
+local CULL_OFF_SQ = 260 * 260
+local CULL_ON_SQ = 240 * 240
 
 type Entry = {
 	base: CFrame,
 	phase: number,
 	t: number,
 	carried: boolean,
+	culled: boolean,
 	tier: number,
 	mutated: boolean,
 	beatPeriod: number,
 	flares: { BasePart },
+	emitters: { ParticleEmitter },
+	lights: { PointLight },
+	billboards: { BillboardGui },
 	light: PointLight?,
 	lightBase: number,
 	nestRing: BasePart?,
@@ -46,6 +51,9 @@ end
 local function add(model: Model)
 	if entries[model] then return end
 	local flares: { BasePart } = {}
+	local emitters: { ParticleEmitter } = {}
+	local lights: { PointLight } = {}
+	local billboards: { BillboardGui } = {}
 	local light: PointLight? = nil
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
@@ -53,7 +61,12 @@ local function add(model: Model)
 				table.insert(flares, d)
 			end
 		elseif d:IsA("PointLight") then
+			table.insert(lights, d)
 			light = d
+		elseif d:IsA("ParticleEmitter") then
+			table.insert(emitters, d)
+		elseif d:IsA("BillboardGui") then
+			table.insert(billboards, d)
 		end
 	end
 	local tier = tonumber(model:GetAttribute("RarityTier")) or 1
@@ -64,10 +77,14 @@ local function add(model: Model)
 		phase = math.random() * math.pi * 2,
 		t = math.random() * 2.5,
 		carried = model:GetAttribute("Carried") == true or model:GetAttribute("Grounded") == true,
+		culled = false,
 		tier = tier,
 		mutated = mutated,
 		beatPeriod = mutated and 2.3 or math.clamp(3.3 - tier * 0.14, 2.2, 3.3),
 		flares = flares,
+		emitters = emitters,
+		lights = lights,
+		billboards = billboards,
 		light = light,
 		lightBase = light and light.Brightness or 0,
 		nestRing = nestRing,
@@ -127,8 +144,33 @@ function EggFX.start()
 							end
 						end
 					end
-					e.t += dt
-					if (e.base.Position - camPos).Magnitude < CULL then
+					local diff = e.base.Position - camPos
+					local distSq = diff.X * diff.X + diff.Y * diff.Y + diff.Z * diff.Z
+					if not e.culled and distSq > CULL_OFF_SQ then
+						e.culled = true
+						for _, em in e.emitters do
+							if em.Parent then em.Enabled = false end
+						end
+						for _, l in e.lights do
+							if l.Parent then l.Enabled = false end
+						end
+						for _, bb in e.billboards do
+							if bb.Parent then bb.Enabled = false end
+						end
+					elseif e.culled and distSq <= CULL_ON_SQ then
+						e.culled = false
+						for _, em in e.emitters do
+							if em.Parent then em.Enabled = true end
+						end
+						for _, l in e.lights do
+							if l.Parent then l.Enabled = true end
+						end
+						for _, bb in e.billboards do
+							if bb.Parent then bb.Enabled = true end
+						end
+					end
+					if not e.culled then
+						e.t += dt
 						local intensity = (e.mutated and 1.45 or 1.0) * (0.85 + math.min(e.tier, 8) * 0.08)
 						local wiggle, lift = heartbeatPulse(e.t, e.beatPeriod)
 						if wiggle ~= 0 or lift ~= 0 then
