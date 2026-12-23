@@ -114,8 +114,9 @@ local function spawnSummitEgg()
 	local eggBase = SUMMIT_POS + Vector3.new(0, 2.2, 0)
 	local sculpted = Models.egg(model, eggBase, 11, design.shellColor, false)
 	if sculpted then
-		sculpted.Name = "Egg_Colossal"
-		Models.snapToGround(sculpted, SUMMIT_POS.Y + 1.8)
+		local eggModel: Instance = if sculpted.Parent and sculpted.Parent:IsA("Model") and sculpted.Parent ~= model then sculpted.Parent else model
+		eggModel.Name = "Egg_Colossal"
+		Models.snapToGround(eggModel, SUMMIT_POS.Y + 1.8)
 	else
 		Build.ball(model, CFrame.new(SUMMIT_POS + Vector3.new(0, 7.5, 0)), Vector3.new(7.4, 9.6, 7.4), design.shellColor, Enum.Material.Marble)
 		Build.ball(model, CFrame.new(SUMMIT_POS + Vector3.new(0, 11.2, 0)), Vector3.new(7.8, 2.0, 7.8), design.bandColor, Enum.Material.Neon)

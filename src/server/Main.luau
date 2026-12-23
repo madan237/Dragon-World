@@ -36,7 +36,11 @@ function Main.start()
 	Hub.build()
 	Kingdoms.init()
 	Arena.build()
-	Divine.build()
+	local divineOk, divineErr = xpcall(Divine.build, debug.traceback)
+	if not divineOk then
+		Divine.built = false
+		warn("[Main] Divine.build() failed (isolated from core startup):\n" .. tostring(divineErr))
+	end
 	Divine.schedule()
 	Events.start()
 	World.start()

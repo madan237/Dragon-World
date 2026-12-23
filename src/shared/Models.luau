@@ -732,17 +732,42 @@ function Models.tintFor(color: Color3, amount: number): Color3
 	return Color3.new(1, 1, 1):Lerp(color, math.clamp(amount, 0, 1))
 end
 
-function Models.snapToGround(model: Model, targetY: number, yaw: number?)
-	if yaw ~= nil then
-		model:PivotTo(CFrame.new(model:GetPivot().Position) * CFrame.Angles(0, yaw, 0))
+function Models.snapToGround(inst: Instance, targetY: number, yaw: number?)
+	if typeof(inst) ~= "Instance" then
+		warn("[Models.snapToGround] Expected Instance, got " .. typeof(inst))
+		return
 	end
-	local cf, size = model:GetBoundingBox()
-	local r, u, l = cf.RightVector, cf.UpVector, cf.LookVector
-	local worldHeight = math.abs(r.Y) * size.X + math.abs(u.Y) * size.Y + math.abs(l.Y) * size.Z
-	local minY = cf.Position.Y - worldHeight * 0.5
-	local deltaY = targetY - minY
-	if math.abs(deltaY) > 0.001 then
-		model:PivotTo(model:GetPivot() + Vector3.new(0, deltaY, 0))
+	if inst:IsA("Model") then
+		if not inst:FindFirstChildWhichIsA("BasePart", true) then
+			warn("[Models.snapToGround] Model has no BaseParts: " .. inst:GetFullName())
+			return
+		end
+		if yaw ~= nil then
+			inst:PivotTo(CFrame.new(inst:GetPivot().Position) * CFrame.Angles(0, yaw, 0))
+		end
+		local cf, size = inst:GetBoundingBox()
+		local r, u, l = cf.RightVector, cf.UpVector, cf.LookVector
+		local worldHeight = math.abs(r.Y) * size.X + math.abs(u.Y) * size.Y + math.abs(l.Y) * size.Z
+		local minY = cf.Position.Y - worldHeight * 0.5
+		local deltaY = targetY - minY
+		if math.abs(deltaY) > 0.001 then
+			inst:PivotTo(inst:GetPivot() + Vector3.new(0, deltaY, 0))
+		end
+	elseif inst:IsA("BasePart") then
+		if yaw ~= nil then
+			inst.CFrame = CFrame.new(inst.CFrame.Position) * CFrame.Angles(0, yaw, 0)
+		end
+		local cf = inst.CFrame
+		local size = inst.Size
+		local r, u, l = cf.RightVector, cf.UpVector, cf.LookVector
+		local worldHeight = math.abs(r.Y) * size.X + math.abs(u.Y) * size.Y + math.abs(l.Y) * size.Z
+		local minY = cf.Position.Y - worldHeight * 0.5
+		local deltaY = targetY - minY
+		if math.abs(deltaY) > 0.001 then
+			inst.CFrame = cf + Vector3.new(0, deltaY, 0)
+		end
+	else
+		warn("[Models.snapToGround] Unsupported instance class '" .. inst.ClassName .. "' (" .. inst:GetFullName() .. ")")
 	end
 end
 
