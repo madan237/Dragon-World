@@ -68,9 +68,10 @@ function Main.start()
 	workspace:GetAttributeChangedSignal("DKAudit"):Connect(triggerAudit)
 	if workspace:GetAttribute("DKAudit") == true then triggerAudit() end
 
-	-- Treadmill, belt animation and training gains.
+	-- Treadmill, belt animation, training gains, and Sovereign's Nest gaze/catch-pad loop.
 	RunService.Heartbeat:Connect(function(dt)
 		Kingdoms.trainTick(dt)
+		Divine.step(dt)
 	end)
 
 	-- Periodic systems. Each tick is guarded so one bad profile cannot kill

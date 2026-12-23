@@ -97,6 +97,10 @@ local panelBody: ScrollingFrame
 local battleFrame: Frame
 local divineBanner: Frame
 local divineLabel: TextLabel
+local gazeBanner: Frame
+local gazeLabel: TextLabel
+local gazeStroke: UIStroke
+local gazeClearToken = 0
 local luckBanner: Frame
 local luckLabel: TextLabel
 local eventBanner: Frame
@@ -685,6 +689,23 @@ function HUD.build()
 	stroke(PURPLE, 1.5, 0.2, divineBanner)
 	divineLabel = textLabel(divineBanner, { Text = "", Size = UDim2.fromScale(1, 1), Font = Enum.Font.GothamBold })
 	pad(4, divineLabel)
+
+	-- Sovereign's Gaze warning banner (red-light/green-light climb cue)
+	gazeBanner = new("Frame", {
+		Name = "DK_SovereignGazeBanner",
+		Size = UDim2.new(1, -48, 0, 46),
+		Position = UDim2.fromScale(0.5, 0.16),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = INK,
+		BackgroundTransparency = 0.08,
+		Visible = false,
+		ZIndex = 11,
+	}, root)
+	new("UISizeConstraint", { MaxSize = Vector2.new(460, 50), MinSize = Vector2.new(250, 42) }, gazeBanner)
+	corner(14, gazeBanner)
+	gazeStroke = stroke(CORAL, 2.5, 0.05, gazeBanner)
+	gazeLabel = textLabel(gazeBanner, { Text = "", Size = UDim2.fromScale(1, 1), TextColor3 = GOLD, Font = Enum.Font.GothamBlack, ZIndex = 12 })
+	pad(8, gazeLabel)
 
 	-- Global server luck boost banner
 	luckBanner = new("Frame", {
@@ -2424,7 +2445,44 @@ function HUD.battle(payload: any)
 	end
 end
 
+function HUD.setGaze(phase: string, text: string?)
+	if not gazeBanner or not gazeLabel or not gazeStroke then return end
+	gazeClearToken += 1
+	local token = gazeClearToken
+	if phase == "clear" then
+		gazeBanner.Visible = false
+		return
+	end
+	gazeBanner.Visible = true
+	gazeLabel.Text = text or ""
+	if phase == "telegraph" then
+		gazeBanner.BackgroundColor3 = Color3.fromRGB(54, 18, 12)
+		gazeStroke.Color = Color3.fromRGB(255, 132, 48)
+		gazeLabel.TextColor3 = Color3.fromRGB(255, 224, 128)
+	elseif phase == "inspect" or phase == "hit" then
+		gazeBanner.BackgroundColor3 = Color3.fromRGB(78, 12, 16)
+		gazeStroke.Color = RED
+		gazeLabel.TextColor3 = Color3.fromRGB(255, 240, 236)
+		if phase == "hit" then
+			task.delay(1.5, function()
+				if token == gazeClearToken and gazeBanner then gazeBanner.Visible = false end
+			end)
+		end
+	elseif phase == "safe" then
+		gazeBanner.BackgroundColor3 = Color3.fromRGB(16, 46, 36)
+		gazeStroke.Color = GREEN
+		gazeLabel.TextColor3 = Color3.fromRGB(190, 255, 224)
+		task.delay(1.6, function()
+			if token == gazeClearToken and gazeBanner then gazeBanner.Visible = false end
+		end)
+	end
+end
+
 function HUD.divine(payload: any)
+	if payload and type(payload.gazePhase) == "string" then
+		HUD.setGaze(payload.gazePhase, payload.text)
+		if payload.open == nil then return end
+	end
 	if payload and payload.open == true then
 		-- Server clocks are not comparable with the client: anchor the window
 		-- locally from the event duration.

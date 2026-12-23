@@ -34,6 +34,18 @@ Divine.folder = nil :: Folder?
 
 local CENTER = Config.DIVINE_REALM_CENTER
 local RETURN_SPOT = Vector3.new(0, 906, 35984)
+local PILLAR_CENTER = CENTER + Vector3.new(0, 10, 18) -- (0, 910, 36018)
+local CLIMB_START = Vector3.new(0, 914, 35998)
+local CATCH_Y = 892
+local CLIMB_TIERS = 6
+local TIER_HEIGHT = 18
+local SUMMIT_Y = PILLAR_CENTER.Y + CLIMB_TIERS * TIER_HEIGHT -- 1018 (+108 studs)
+local SUMMIT_POS = Vector3.new(PILLAR_CENTER.X, SUMMIT_Y, PILLAR_CENTER.Z)
+local GAZE_TELEGRAPH_SEC = 1.8
+local GAZE_INSPECT_SEC = 2.2
+local GAZE_MOVE_THRESHOLD = 3.8
+local SUMMIT_COOLDOWN_SEC = 30
+
 local EGG_SPOTS = {
 	Vector3.new(-58, 906, 36014),
 	Vector3.new(46, 906, 36022),
@@ -41,9 +53,327 @@ local EGG_SPOTS = {
 	Vector3.new(28, 906, 35994),
 }
 
+local HALO_GOLD = Color3.fromRGB(255, 240, 166)
+local HALO_WARN = Color3.fromRGB(255, 92, 46)
+local HALO_GAZE = Color3.fromRGB(255, 36, 36)
+
+local haloParts: { BasePart } = {}
+local summitFolder: Folder? = nil
+local summitPrompt: ProximityPrompt? = nil
+local summitEggModel: Instance? = nil
+local summitSpeciesId: string = ""
+local summitCooldownUntil = 0
+local summitCycle = 0
+
+local gazeState = {
+	phase = "calm" :: string, -- "calm" | "telegraph" | "inspect"
+	phaseUntil = 0,
+	inspectStartedAt = 0,
+	shocked = {} :: { [number]: boolean },
+	notified = {} :: { [number]: boolean },
+}
+local stepAccum = 0
+
+local function setHaloColor(col: Color3)
+	for _, p in haloParts do
+		if p and p.Parent then
+			p.Color = col
+		end
+	end
+end
+
+local function pickDivineSpecies(): any
+	local pool = {}
+	for _, family in Families.Divine do
+		local list = Species.forFamily(family.id)
+		if list and list[1] then
+			table.insert(pool, list[1])
+		end
+	end
+	if #pool == 0 then
+		return Species.List[1]
+	end
+	summitCycle += 1
+	return pool[((summitCycle - 1) % #pool) + 1]
+end
+
+local function spawnSummitEgg()
+	if not summitFolder or not summitFolder.Parent then return end
+	if summitEggModel and summitEggModel.Parent then
+		summitEggModel:Destroy()
+	end
+	local sp = pickDivineSpecies()
+	summitSpeciesId = sp.id
+	local Eggs = require(Shared.Eggs)
+	local design = Eggs.design(sp.id)
+
+	local model = Instance.new("Model")
+	model.Name = "SovereignSummitEgg"
+	model.Parent = summitFolder
+
+	local eggBase = SUMMIT_POS + Vector3.new(0, 2.2, 0)
+	local sculpted = Models.egg(model, eggBase, 11, design.shellColor, false)
+	if sculpted then
+		sculpted.Name = "Egg_Colossal"
+		Models.snapToGround(sculpted, SUMMIT_POS.Y + 1.8)
+	else
+		Build.ball(model, CFrame.new(SUMMIT_POS + Vector3.new(0, 7.5, 0)), Vector3.new(7.4, 9.6, 7.4), design.shellColor, Enum.Material.Marble)
+		Build.ball(model, CFrame.new(SUMMIT_POS + Vector3.new(0, 11.2, 0)), Vector3.new(7.8, 2.0, 7.8), design.bandColor, Enum.Material.Neon)
+	end
+	local beacon = Build.glow(model, CFrame.new(SUMMIT_POS + Vector3.new(0, 14.5, 0)), Vector3.new(2.8, 2.8, 2.8), HALO_GOLD)
+	beacon.Name = "SummitBeacon"
+
+	local anchor = model:FindFirstChildWhichIsA("BasePart", true)
+	if anchor then
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "ClaimDivineEggPrompt"
+		prompt.ActionText = "Claim Divine Egg"
+		prompt.ObjectText = "Sovereign's Egg · " .. sp.name
+		prompt.HoldDuration = 2.6
+		prompt.MaxActivationDistance = 18
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = anchor
+		summitPrompt = prompt
+
+		prompt.PromptButtonHoldBegan:Connect(function(player)
+			local profile = Runtime.profile(player.UserId)
+			local str = profile and (profile.strengthLevel or 0) or 0
+			local dragons = profile and #(profile.dragons or {}) or 0
+			prompt.HoldDuration = math.clamp(3.2 - str * 0.08 - dragons * 0.04, 0.9, 3.2)
+		end)
+
+		prompt.Triggered:Connect(function(player)
+			Divine.claimSummit(player)
+		end)
+	end
+	summitEggModel = model
+end
+
+local function buildCrackedShells(parent: Instance)
+	local shellsFolder = Instance.new("Folder")
+	shellsFolder.Name = "CrackedShellAbyss"
+	shellsFolder.Parent = parent
+
+	local placements = {
+		{ offset = Vector3.new(-32, 9.5, 24), yaw = 0.4, scale = 1.15, col = Color3.fromRGB(238, 232, 248) },
+		{ offset = Vector3.new(36, 9.5, 28), yaw = 1.9, scale = 1.3, col = Color3.fromRGB(246, 236, 214) },
+		{ offset = Vector3.new(-42, 9.5, -8), yaw = 2.7, scale = 1.0, col = Color3.fromRGB(228, 220, 244) },
+		{ offset = Vector3.new(44, 9.5, -14), yaw = 4.1, scale = 1.2, col = Color3.fromRGB(244, 228, 216) },
+		{ offset = Vector3.new(-22, 9.5, 52), yaw = 5.2, scale = 1.05, col = Color3.fromRGB(236, 228, 250) },
+		{ offset = Vector3.new(24, 9.5, 54), yaw = 0.9, scale = 1.25, col = Color3.fromRGB(250, 240, 220) },
+	}
+
+	for idx, spec in placements do
+		local m = Instance.new("Model")
+		m.Name = "CrackedGiantShell_" .. tostring(idx)
+		m.Parent = shellsFolder
+		local base = CENTER + spec.offset
+		local s = spec.scale
+		-- Tilted broken lower cup of a giant ancient egg
+		local cup = Build.ball(m, CFrame.new(base + Vector3.new(0, 1.4 * s, 0)) * CFrame.Angles(math.rad(16), spec.yaw, math.rad(-14)), Vector3.new(9.5 * s, 6.2 * s, 9.5 * s), spec.col, Enum.Material.Marble)
+		cup.CanCollide = true
+		-- 3 jagged shell shards scattered around the break
+		for j = 1, 3 do
+			local a = spec.yaw + j * 2.1
+			local shardPos = base + Vector3.new(math.cos(a) * (4.6 * s), 1.8 * s, math.sin(a) * (4.6 * s))
+			local shard = Build.part({
+				name = "ShellShard",
+				size = Vector3.new(4.2 * s, 5.2 * s, 0.9 * s),
+				cf = CFrame.new(shardPos) * CFrame.Angles(math.rad(28 + j * 8), a, math.rad(-18 + j * 12)),
+				color = spec.col,
+				material = Enum.Material.Marble,
+			}, m)
+			shard.CanCollide = true
+		end
+		-- Glowing astral crack inside the broken shell
+		local crack = Build.glow(m, CFrame.new(base + Vector3.new(0, 2.2 * s, 0)), Vector3.new(3.4 * s, 0.8 * s, 3.4 * s), Color3.fromRGB(255, 206, 112))
+		crack.CanCollide = false
+	end
+end
+
+local function buildPowerGate(parent: Instance)
+	local gatePos = Vector3.new(PILLAR_CENTER.X, PILLAR_CENTER.Y, 36001)
+	local gateFolder = Instance.new("Folder")
+	gateFolder.Name = "SovereignPowerGate"
+	gateFolder.Parent = parent
+
+	for side = -1, 1, 2 do
+		local p = gatePos + Vector3.new(side * 9, 0, 0)
+		local col = Build.cyl(gateFolder, CFrame.new(p + Vector3.new(0, 7, 0)), 14, 2.4, Color3.fromRGB(186, 176, 224), Enum.Material.Marble)
+		col.CanCollide = true
+		Build.glow(gateFolder, CFrame.new(p + Vector3.new(0, 14.8, 0)), Vector3.new(1.8, 1.8, 1.8), HALO_GOLD)
+	end
+	local lintel = Build.part({
+		name = "PowerGateSign",
+		size = Vector3.new(20, 4.4, 1.6),
+		cf = CFrame.new(gatePos + Vector3.new(0, 14.5, 0)),
+		color = Color3.fromRGB(34, 28, 56),
+		material = Enum.Material.Marble,
+	}, gateFolder)
+	lintel.CanCollide = true
+
+	local bb = Instance.new("BillboardGui")
+	bb.Name = "PowerGateBoard"
+	bb.Size = UDim2.fromOffset(360, 78)
+	bb.StudsOffset = Vector3.new(0, 3.8, 0)
+	bb.MaxDistance = 110
+	bb.AlwaysOnTop = false
+	bb.Adornee = lintel
+	bb.Parent = lintel
+
+	local bg = Instance.new("Frame")
+	bg.Size = UDim2.fromScale(1, 1)
+	bg.BackgroundColor3 = Color3.fromRGB(20, 16, 36)
+	bg.BackgroundTransparency = 0.12
+	bg.Parent = bb
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 12)
+	corner.Parent = bg
+	local st = Instance.new("UIStroke")
+	st.Color = HALO_GOLD
+	st.Thickness = 2
+	st.Parent = bg
+
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(1, -12, 0, 26)
+	title.Position = UDim2.fromOffset(6, 4)
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.GothamBlack
+	title.Text = "THE SOVEREIGN'S NEST · DIVINE CLIMB"
+	title.TextColor3 = HALO_GOLD
+	title.TextScaled = true
+	title.Parent = bg
+
+	local sub = Instance.new("TextLabel")
+	sub.Size = UDim2.new(1, -12, 0, 20)
+	sub.Position = UDim2.fromOffset(6, 32)
+	sub.BackgroundTransparency = 1
+	sub.Font = Enum.Font.GothamBold
+	sub.Text = "RECOMMENDED: SPD 10+ · STR 10+ · FREEZE ON RED GAZE"
+	sub.TextColor3 = Color3.fromRGB(255, 168, 128)
+	sub.TextScaled = true
+	sub.Parent = bg
+
+	local tip = Instance.new("TextLabel")
+	tip.Size = UDim2.new(1, -12, 0, 18)
+	tip.Position = UDim2.fromOffset(6, 54)
+	tip.BackgroundTransparency = 1
+	tip.Font = Enum.Font.GothamMedium
+	tip.Text = "Train on Treadmill for faster ascent, jump boost & shockwave resistance"
+	tip.TextColor3 = Color3.fromRGB(190, 232, 255)
+	tip.TextScaled = true
+	tip.Parent = bg
+end
+
+local function buildSkyPillar(parent: Instance)
+	local pillarFolder = Instance.new("Folder")
+	pillarFolder.Name = "SovereignSkyPillar"
+	pillarFolder.Parent = parent
+
+	-- Central monolith spire rising from island floor (Y=910) to Summit (Y=1016)
+	local coreH = SUMMIT_Y - PILLAR_CENTER.Y - 2
+	local core = Build.cyl(pillarFolder, CFrame.new(PILLAR_CENTER + Vector3.new(0, coreH * 0.5, 0)), coreH, 16, Color3.fromRGB(98, 90, 134), Enum.Material.Slate)
+	core.Name = "SkyPillarCore"
+	core.CanCollide = true
+
+	-- Glowing gold/astral bands wrapping the spire at each tier
+	for tier = 1, CLIMB_TIERS do
+		local ty = PILLAR_CENTER.Y + tier * TIER_HEIGHT
+		local band = Build.cyl(pillarFolder, CFrame.new(PILLAR_CENTER.X, ty - 1, PILLAR_CENTER.Z), 1.4, 17.6, HALO_GOLD, Enum.Material.Neon)
+		band.Name = "TierBand_" .. tostring(tier)
+		band.CanCollide = false
+		table.insert(haloParts, band)
+	end
+
+	-- 6 spiral tiers x 3 intermediate steps = 18 steps + 6 wide tier landings
+	-- Start at angle -pi/2 (south, facing the arrival portal and Power Gate)
+	local totalSteps = CLIMB_TIERS * 3
+	for s = 1, totalSteps do
+		local frac = s / totalSteps
+		local stepY = PILLAR_CENTER.Y + frac * (SUMMIT_Y - PILLAR_CENTER.Y - 2)
+		local isLanding = (s % 3 == 0)
+		local angle = -math.pi * 0.5 + (s - 1) * (math.pi * 2 / 7.5)
+		local radius = isLanding and 19.5 or 18.0
+		local pos = Vector3.new(
+			PILLAR_CENTER.X + math.cos(angle) * radius,
+			stepY,
+			PILLAR_CENTER.Z + math.sin(angle) * radius
+		)
+		local size = isLanding and Vector3.new(15, 2.6, 15) or Vector3.new(11, 2.0, 11)
+		local mat = isLanding and Enum.Material.Marble or Enum.Material.SmoothPlastic
+		local col = isLanding and Color3.fromRGB(224, 218, 246) or Color3.fromRGB(168, 158, 206)
+		local stepPart = Build.part({
+			name = isLanding and ("TierLanding_" .. tostring(s // 3)) or ("ClimbStep_" .. tostring(s)),
+			size = size,
+			cf = CFrame.new(pos) * CFrame.Angles(0, -angle, 0),
+			color = col,
+			material = mat,
+		}, pillarFolder)
+		stepPart.CanCollide = true
+
+		-- Glowing edge rim for clear depth/sightline reading
+		local rim = Build.part({
+			name = "StepGlow",
+			size = Vector3.new(size.X + 0.6, 0.5, size.Z + 0.6),
+			cf = CFrame.new(pos + Vector3.new(0, size.Y * 0.5 + 0.1, 0)) * CFrame.Angles(0, -angle, 0),
+			color = isLanding and HALO_GOLD or Color3.fromRGB(142, 224, 255),
+			material = Enum.Material.Neon,
+		}, pillarFolder)
+		rim.CanCollide = false
+		if isLanding then
+			table.insert(haloParts, rim)
+			-- AstralSpire accent on alternating landings
+			if (s // 3) % 2 == 0 then
+				local spirePos = pos + Vector3.new(math.cos(angle) * 5.2, 1.2, math.sin(angle) * 5.2)
+				local crystal = Models.place("crystal", pillarFolder, spirePos, 10, angle, Color3.fromRGB(169, 139, 255), "celestial")
+				if crystal then
+					crystal.Name = "TierAstralSpire"
+				end
+			end
+		end
+	end
+
+	-- Summit Nest Platform (Y = 1018)
+	summitFolder = Instance.new("Folder")
+	summitFolder.Name = "SovereignSummitNest"
+	summitFolder.Parent = pillarFolder
+
+	local deck = Build.cyl(summitFolder, CFrame.new(SUMMIT_POS), 3.6, 44, Color3.fromRGB(238, 234, 252), Enum.Material.Marble)
+	deck.Name = "SummitDeck"
+	deck.CanCollide = true
+	local innerNest = Build.cyl(summitFolder, CFrame.new(SUMMIT_POS + Vector3.new(0, 1.9, 0)), 1.2, 18, Color3.fromRGB(58, 44, 88), Enum.Material.Slate)
+	innerNest.Name = "SummitNestBowl"
+	innerNest.CanCollide = true
+	local summitRing = Build.cyl(summitFolder, CFrame.new(SUMMIT_POS + Vector3.new(0, 1.85, 0)), 0.7, 45.2, HALO_GOLD, Enum.Material.Neon)
+	summitRing.Name = "SummitHaloRing"
+	summitRing.CanCollide = false
+	table.insert(haloParts, summitRing)
+
+	-- 4 crowning AstralSpires framing the Sovereign's Nest
+	for i = 0, 3 do
+		local a = i * math.pi * 0.5 + math.pi * 0.25
+		local spPos = SUMMIT_POS + Vector3.new(math.cos(a) * 18.5, 1.5, math.sin(a) * 18.5)
+		local spire = Models.place("crystal", summitFolder, spPos, 16, a, HALO_GOLD, "celestial")
+		if spire then
+			spire.Name = "SummitSpire"
+		end
+	end
+
+	-- Catch pad visual shimmer net below the island (Y = 890)
+	local catchNet = Build.cyl(pillarFolder, CFrame.new(CENTER.X, CATCH_Y - 2, CENTER.Z), 1.2, 340, Color3.fromRGB(122, 198, 255), Enum.Material.ForceField)
+	catchNet.Name = "AstralCatchNet"
+	catchNet.Transparency = 0.68
+	catchNet.CanCollide = false
+	catchNet.CanQuery = false
+	catchNet.CanTouch = false
+
+	spawnSummitEgg()
+end
+
 function Divine.build()
 	if Divine.built then return end
 	Divine.built = true
+	haloParts = {}
 	local existing = Workspace:FindFirstChild("DK_DivineRealm")
 	if existing then existing:Destroy() end
 	local folder = Instance.new("Folder")
@@ -59,7 +389,7 @@ function Divine.build()
 		local r = 96 + (i % 3) * 10
 		local p = CENTER + Vector3.new(math.cos(a) * r, 8, math.sin(a) * r)
 		Build.cyl(folder, CFrame.new(p + Vector3.new(0, 10, 0)), 22, 3.2, Color3.fromRGB(178, 168, 214), Enum.Material.Glass)
-		local accent = (i % 2 == 0) and Color3.fromRGB(255, 240, 166) or Color3.fromRGB(169, 139, 255)
+		local accent = (i % 2 == 0) and HALO_GOLD or Color3.fromRGB(169, 139, 255)
 		-- Sculpted astral crystal crowning each halo pillar.
 		local crystal = Models.place("crystal", folder, p + Vector3.new(0, 20.5, 0), 12, a, accent, "celestial")
 		if crystal then
@@ -69,13 +399,15 @@ function Divine.build()
 		end
 		Build.glow(folder, CFrame.new(p + Vector3.new(0, 30, 0)), Vector3.new(1.8, 1.8, 1.8), accent)
 	end
-	-- Central halo.
+	-- Central halo (tints golden-red during Sovereign's Gaze).
 	local ring = Instance.new("Folder")
 	ring.Name = "Halo"
 	ring.Parent = folder
 	for i = 0, 23 do
 		local a = i / 24 * math.pi * 2
-		Build.part({ size = Vector3.new(1.6, 1.6, 7), cf = CFrame.new(CENTER + Vector3.new(math.cos(a) * 30, 32, math.sin(a) * 30)) * CFrame.Angles(0, -a, 0), color = Color3.fromRGB(255, 240, 166), material = Enum.Material.Neon }, ring)
+		local seg = Build.part({ size = Vector3.new(1.6, 1.6, 7), cf = CFrame.new(CENTER + Vector3.new(math.cos(a) * 38, 42, math.sin(a) * 38)) * CFrame.Angles(0, -a, 0), color = HALO_GOLD, material = Enum.Material.Neon }, ring)
+		seg.CanCollide = false
+		table.insert(haloParts, seg)
 	end
 	-- Return portal, flanked by two sculpted astral spires.
 	local portal = Build.cyl(folder, CFrame.new(RETURN_SPOT + Vector3.new(0, 6, 0)), 10, 12, Color3.fromRGB(169, 139, 255), Enum.Material.ForceField)
@@ -89,7 +421,7 @@ function Divine.build()
 		else
 			Build.cyl(folder, CFrame.new(spirePos + Vector3.new(0, 7.5, 0)), 15, 2.6, Color3.fromRGB(178, 168, 214), Enum.Material.Glass)
 		end
-		Build.glow(folder, CFrame.new(spirePos + Vector3.new(0, 17, 0)), Vector3.new(1.8, 1.8, 1.8), Color3.fromRGB(255, 240, 166))
+		Build.glow(folder, CFrame.new(spirePos + Vector3.new(0, 17, 0)), Vector3.new(1.8, 1.8, 1.8), HALO_GOLD)
 	end
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Return"
@@ -100,10 +432,10 @@ function Divine.build()
 	prompt.Triggered:Connect(function(player)
 		Divine.leave(player)
 	end)
-	-- Pedestals for eggs.
+	-- Pedestals for event eggs.
 	for _, spot in EGG_SPOTS do
 		Build.cyl(folder, CFrame.new(spot + Vector3.new(0, 1.4, 0)), 2.8, 9, Color3.fromRGB(210, 202, 232), Enum.Material.Marble)
-		Build.glow(folder, CFrame.new(spot + Vector3.new(0, 4.6, 0)), Vector3.new(1.2, 1.2, 1.2), Color3.fromRGB(255, 240, 166))
+		Build.glow(folder, CFrame.new(spot + Vector3.new(0, 4.6, 0)), Vector3.new(1.2, 1.2, 1.2), HALO_GOLD)
 	end
 	-- Elite guardian marker.
 	local gRoot = Build.part({ name = "DivineGuardianRoot", size = Vector3.new(6, 6, 6), cf = CFrame.new(CENTER + Vector3.new(0, 14, 0)), color = Color3.new(1, 1, 1), transparency = 1 }, folder)
@@ -117,6 +449,69 @@ function Divine.build()
 		stunUntil = 0,
 		state = "sleep",
 	}
+
+	-- Mega-Ticket B: Sovereign's Nest Sky-Pillar, Cracked-Egg Floor & Power Gate.
+	buildCrackedShells(folder)
+	buildPowerGate(folder)
+	buildSkyPillar(folder)
+end
+
+function Divine.isInRealm(player: Player): boolean
+	if Divine.inside[player.UserId] then return true end
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then return false end
+	local dx = root.Position.X - CENTER.X
+	local dz = root.Position.Z - CENTER.Z
+	return (dx * dx + dz * dz) <= (280 * 280) and root.Position.Y >= 860
+end
+
+-- Power-driven climb scaling inside DK_DivineRealm:
+-- SPD boosts walk/climb agility and JumpPower (capped safely); low-SPD players
+-- feel a slight climb weight so training on the treadmill visibly pays off.
+function Divine.climbModifiers(_player: Player, profile: any): (number, number)
+	local spd = profile and (tonumber(profile.speedLevel) or 0) or 0
+	local speedDelta = spd < 5 and -2 or math.clamp((spd - 4) * 0.45, 0, 12)
+	local jumpPower = math.clamp(Config.JUMP_POWER + spd * 0.65, Config.JUMP_POWER, 68)
+	return speedDelta, jumpPower
+end
+
+function Divine.releasePlayer(userId: number)
+	Divine.inside[userId] = nil
+	Divine.carried[userId] = nil
+	gazeState.shocked[userId] = nil
+	gazeState.notified[userId] = nil
+end
+
+function Divine.claimSummit(player: Player)
+	local now = os.clock()
+	if now < summitCooldownUntil then
+		Runtime.toast(player, "The Sovereign's Nest is recharging (" .. tostring(math.ceil(summitCooldownUntil - now)) .. "s).", "info")
+		return
+	end
+	local spId = summitSpeciesId
+	if #spId == 0 then
+		spId = pickDivineSpecies().id
+	end
+	summitCooldownUntil = now + SUMMIT_COOLDOWN_SEC
+	if summitPrompt then summitPrompt.Enabled = false end
+	if summitEggModel and summitEggModel.Parent then
+		summitEggModel:Destroy()
+		summitEggModel = nil
+	end
+
+	Inventory.addEgg(player.UserId, { speciesId = spId, rarity = "Divine", sizeClass = "Colossal" }, "divine")
+	Runtime.addCoins(player.UserId, 2500, "Sovereign's Nest Summit")
+	Net.broadcast(Net.EV.TOAST, { text = player.DisplayName .. " conquered the Sovereign's Nest!", kind = "good" })
+	for _, p in Players:GetPlayers() do
+		if Divine.isInRealm(p) then
+			Net.send(p, Net.EV.FX, { kind = "divine_summit_claim", position = SUMMIT_POS, userId = player.UserId })
+			Net.send(p, Net.EV.DIVINE, { gazePhase = "clear" })
+		end
+	end
+	setHaloColor(HALO_GOLD)
+	gazeState.phase = "calm"
+	gazeState.phaseUntil = now + 5
 end
 
 function Divine.schedule()
@@ -215,12 +610,12 @@ function Divine.enter(player: Player): boolean
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if root then
-		root.CFrame = CFrame.new(RETURN_SPOT + Vector3.new(6, 8, 10))
+		root.CFrame = CFrame.lookAt(CLIMB_START, Vector3.new(PILLAR_CENTER.X, CLIMB_START.Y, PILLAR_CENTER.Z))
 		-- Arrival reveal: the client opens a tear, floods gold light in and
 		-- plays the power stinger. Purely cosmetic, sent to the visitor only.
 		Net.send(player, Net.EV.FX, { kind = "divine_reveal", position = root.Position })
 	end
-	Runtime.toast(player, "You step into the Secret Divine Realm.", "good")
+	Runtime.toast(player, "You step into the Secret Divine Realm. Ascend the Sovereign's Nest!", "good")
 	return true
 end
 
@@ -234,11 +629,13 @@ function Divine.leave(player: Player)
 		Inventory.addEgg(player.UserId, { speciesId = egg.speciesId, rarity = "Divine", sizeClass = "Titan" }, "divine")
 		Runtime.toast(player, "A Divine egg hums in your satchel.", "good")
 	end
+	Net.send(player, Net.EV.DIVINE, { gazePhase = "clear" })
 	Divine.toHub(player)
 end
 
 function Divine.toHub(player: Player)
 	Divine.inside[player.UserId] = nil
+	gazeState.notified[player.UserId] = nil
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if root then
@@ -267,6 +664,120 @@ function Divine.take(player: Player, egg: any)
 	end
 	Net.broadcast(Net.EV.DIVINE, { open = true, eventIndex = Divine.eventIndex, closesAt = Divine.closesAt, remaining = #Divine.eggs - 1 })
 	Runtime.toast(player, "The guardian wakes. Reach the Astral Gate!", "bad")
+end
+
+-- High-frequency (0.1s) Sovereign's Gaze & Catch-Pad loop.
+function Divine.step(dt: number)
+	stepAccum += dt
+	if stepAccum < 0.1 then return end
+	stepAccum = 0
+	if not Divine.built then return end
+
+	local now = os.clock()
+	-- Respawn summit egg cleanly once cooldown expires.
+	if summitCooldownUntil > 0 and now >= summitCooldownUntil then
+		summitCooldownUntil = 0
+		spawnSummitEgg()
+	end
+
+	local realmPlayers: { Player } = {}
+	local climbers: { { player: Player, root: BasePart } } = {}
+	for _, player in Players:GetPlayers() do
+		if Divine.isInRealm(player) then
+			table.insert(realmPlayers, player)
+			local char = player.Character
+			local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root then
+				-- Catch pad: falling below the island drops the climber right back to start with zero death.
+				if root.Position.Y < CATCH_Y then
+					root.AssemblyLinearVelocity = Vector3.zero
+					root.CFrame = CFrame.lookAt(CLIMB_START, Vector3.new(PILLAR_CENTER.X, CLIMB_START.Y, PILLAR_CENTER.Z))
+					Runtime.toast(player, "Astral Catch-Net saved you — instant retry!", "info")
+				elseif root.Position.Y >= PILLAR_CENTER.Y + 4 and root.Position.Y < SUMMIT_Y - 2 then
+					table.insert(climbers, { player = player, root = root })
+				end
+			end
+		elseif gazeState.notified[player.UserId] then
+			gazeState.notified[player.UserId] = nil
+			Net.send(player, Net.EV.DIVINE, { gazePhase = "clear" })
+		end
+	end
+
+	if #climbers == 0 or now < summitCooldownUntil then
+		if gazeState.phase ~= "calm" then
+			gazeState.phase = "calm"
+			gazeState.phaseUntil = 0
+			setHaloColor(HALO_GOLD)
+			for _, p in realmPlayers do
+				if gazeState.notified[p.UserId] then
+					gazeState.notified[p.UserId] = nil
+					Net.send(p, Net.EV.DIVINE, { gazePhase = "clear" })
+				end
+			end
+		end
+		return
+	end
+
+	-- Initialize cycle when first climber starts ascending.
+	if gazeState.phaseUntil <= 0 then
+		gazeState.phase = "calm"
+		gazeState.phaseUntil = now + (4.2 + math.random() * 3.4) -- 8..12s total cycle with 1.8s + 2.2s
+		setHaloColor(HALO_GOLD)
+		return
+	end
+
+	if gazeState.phase == "calm" and now >= gazeState.phaseUntil then
+		gazeState.phase = "telegraph"
+		gazeState.phaseUntil = now + GAZE_TELEGRAPH_SEC
+		gazeState.shocked = {}
+		setHaloColor(HALO_WARN)
+		for _, p in realmPlayers do
+			gazeState.notified[p.UserId] = true
+			Net.send(p, Net.EV.DIVINE, { gazePhase = "telegraph", text = "SOVEREIGN IS CHECKING — FREEZE!" })
+			Net.send(p, Net.EV.FX, { kind = "divine_tap", position = PILLAR_CENTER + Vector3.new(0, 60, 0) })
+		end
+	elseif gazeState.phase == "telegraph" and now >= gazeState.phaseUntil then
+		gazeState.phase = "inspect"
+		gazeState.inspectStartedAt = now
+		gazeState.phaseUntil = now + GAZE_INSPECT_SEC
+		setHaloColor(HALO_GAZE)
+		for _, p in realmPlayers do
+			gazeState.notified[p.UserId] = true
+			Net.send(p, Net.EV.DIVINE, { gazePhase = "inspect", text = "SOVEREIGN'S GAZE — DO NOT MOVE!" })
+		end
+	elseif gazeState.phase == "inspect" then
+		-- 0.15s grace period for network latency after telegraph ends.
+		if now - gazeState.inspectStartedAt >= 0.15 then
+			for _, entry in climbers do
+				local uid = entry.player.UserId
+				if not gazeState.shocked[uid] then
+					local vel = entry.root.AssemblyLinearVelocity
+					if vel.Magnitude > GAZE_MOVE_THRESHOLD then
+						gazeState.shocked[uid] = true
+						local profile = Runtime.profile(uid)
+						local str = profile and (tonumber(profile.strengthLevel) or 0) or 0
+						local resistance = math.clamp(str * 0.022, 0, 0.55)
+						local force = 1 - resistance
+						local out = Vector3.new(entry.root.Position.X - PILLAR_CENTER.X, 0, entry.root.Position.Z - PILLAR_CENTER.Z)
+						local outDir = out.Magnitude > 0.5 and out.Unit or Vector3.new(0, 0, -1)
+						entry.root.AssemblyLinearVelocity = outDir * (64 * force) + Vector3.new(0, 20 * force, 0)
+						Net.send(entry.player, Net.EV.FX, { kind = "divine_shockwave", position = entry.root.Position, userId = uid })
+						Net.send(entry.player, Net.EV.DIVINE, { gazePhase = "hit", text = "CAUGHT MOVING! SHOCKWAVE HIT!" })
+					end
+				end
+			end
+		end
+		if now >= gazeState.phaseUntil then
+			gazeState.phase = "calm"
+			gazeState.phaseUntil = now + (4.0 + math.random() * 3.8)
+			setHaloColor(HALO_GOLD)
+			for _, entry in climbers do
+				if not gazeState.shocked[entry.player.UserId] then
+					Net.send(entry.player, Net.EV.DIVINE, { gazePhase = "safe", text = "SAFE — KEEP CLIMBING" })
+				end
+			end
+		end
+	end
 end
 
 function Divine.tick()

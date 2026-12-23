@@ -581,6 +581,7 @@ function Session.start()
 		Retention.releasePlayer(player.UserId)
 		World.releasePlayer(player.UserId)
 		Arena.releasePlayer(player.UserId)
+		Divine.releasePlayer(player.UserId)
 		Profiles.release(player)
 		task.defer(Retention.refreshFriends)
 	end)
@@ -609,6 +610,12 @@ function Session.start()
 						if Session.slowMode[player.UserId] then
 							speed = math.min(speed, Config.WALK_SPEED)
 						end
+						local jumpPower = Config.JUMP_POWER
+						if Divine.isInRealm(player) then
+							local speedDelta, climbJump = Divine.climbModifiers(player, profile)
+							speed = math.max(12, speed + speedDelta)
+							jumpPower = climbJump
+						end
 						if Kingdoms.isTraining(player) then
 							-- Held on the treadmill belt: no walking, but jumping
 							-- keeps air control so the runner can hop off.
@@ -617,6 +624,10 @@ function Session.start()
 							humanoid.WalkSpeed = airborne and base or 0
 						else
 							humanoid.WalkSpeed = speed
+						end
+						if humanoid.JumpPower ~= jumpPower then
+							humanoid.UseJumpPower = true
+							humanoid.JumpPower = jumpPower
 						end
 					end
 				end

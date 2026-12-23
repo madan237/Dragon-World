@@ -107,6 +107,23 @@ local function onFx(payload: any)
 		Vfx.divineReveal(pos)
 		Sfx.play("power", 0.7)
 		Sfx.play("reward", 0.55)
+	elseif fx == "divine_tap" then
+		Vfx.divineTap(pos)
+		Sfx.play("stomp", 0.95, 0.78)
+		Sfx.play("chase_alarm", 0.55, 0.85)
+		Juice.shake(0.28, 1.8)
+	elseif fx == "divine_shockwave" then
+		Vfx.divineShockwave(pos)
+		Juice.shake(0.75, 2.2)
+		Juice.chromaticFlash(0.8, 0.25)
+		Juice.rumble(0.9, 0.22)
+		Sfx.play("egg_thud", 0.95, 0.75)
+		Sfx.play("dragon_roar", 0.5, 0.9)
+	elseif fx == "divine_summit_claim" then
+		Vfx.divineSummitClaim(pos)
+		Juice.shake(0.5, 2.0)
+		Sfx.play("power", 0.85)
+		Sfx.play("reward", 0.95)
 	elseif fx == "dragon_display" then
 		Vfx.dragonDisplay(pos, payload.speciesId)
 	elseif fx == "hatch_pulse" then

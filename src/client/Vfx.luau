@@ -961,6 +961,39 @@ function Vfx.divineReveal(position: Vector3)
 	Vfx.speedLines(gold, 0.7)
 end
 
+-- Sovereign's Gaze telegraph pulse: golden-red sky flash + shockwave ring + tremor.
+function Vfx.divineTap(position: Vector3)
+	local warnCol = Color3.fromRGB(255, 92, 46)
+	Vfx.ring(position, warnCol, 18, { duration = 1.2, grow = 4.5, thickness = 0.9 })
+	Vfx.flash(Color3.fromRGB(255, 96, 52), 0.78, 0.35)
+	Vfx.shake(0.32, 0.35)
+end
+
+-- Sovereign's Gaze punishment shockwave when caught moving during inspection.
+function Vfx.divineShockwave(position: Vector3)
+	local red = Color3.fromRGB(255, 48, 48)
+	Vfx.ring(position + Vector3.new(0, 1.5, 0), red, 8, { duration = 0.75, grow = 5.5, thickness = 0.6 })
+	Vfx.coreFlash(position + Vector3.new(0, 3, 0), red, 6.5, 0.3)
+	Vfx.burst(position + Vector3.new(0, 2.5, 0), Color3.fromRGB(255, 130, 72), { count = 36, speedMin = 12, speedMax = 30, size = 1.2 })
+	Vfx.flash(red, 0.62, 0.32)
+	Vfx.shake(0.75, 0.42)
+end
+
+-- Sovereign's Nest Summit climax: towering golden pillar of light + triple rings.
+function Vfx.divineSummitClaim(position: Vector3)
+	local gold = Color3.fromRGB(255, 226, 120)
+	local white = Color3.fromRGB(255, 252, 236)
+	Vfx.pillar(position, gold, 140, 10, 2.2)
+	Vfx.ring(position + Vector3.new(0, 2, 0), gold, 14, { duration = 1.5, grow = 6, thickness = 0.9 })
+	Vfx.ring(position + Vector3.new(0, 6, 0), white, 9, { duration = 1.7, grow = 5, thickness = 0.7 })
+	Vfx.burst(position + Vector3.new(0, 6, 0), gold, { count = 72, speedMin = 14, speedMax = 40, size = 1.6 })
+	Vfx.coreFlash(position + Vector3.new(0, 6, 0), gold, 11, 0.55)
+	Vfx.ambience(position, gold, "motes")
+	Vfx.flash(gold, 0.55, 0.55)
+	Vfx.speedLines(gold, 0.75)
+	Vfx.shake(0.55, 0.45)
+end
+
 -- Colosseum -------------------------------------------------------------------
 
 -- Reality tear: the glitch reference (docs/VFX_REFERENCES.md #1) cut down to
