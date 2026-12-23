@@ -1049,23 +1049,26 @@ function HUD.build()
 	stroke(PURPLE, 1.5, 0.3, battleFrame)
 	pad(10, battleFrame)
 
-	-- Overlay / panel
+	-- Overlay / panel (ZIndex 20+ sits cleanly above rail, MORE drawer, RUN!!, and Sovereign Gaze banner)
 	overlay = new("Frame", {
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Color3.new(0, 0, 0),
 		BackgroundTransparency = 0.45,
+		Active = true,
 		Visible = false,
+		ZIndex = 20,
 	}, root)
 	panelCard = new("Frame", {
 		Size = UDim2.fromScale(0.92, 0.86),
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = CARD,
+		ZIndex = 21,
 	}, overlay)
 	corner(18, panelCard)
 	stroke(GOLD, 1.5, 0.35, panelCard)
 	pad(14, panelCard)
-	panelTitle = textLabel(panelCard, { Text = "", Size = UDim2.new(1, -48, 0, 30), Font = Enum.Font.GothamBlack, TextXAlignment = Enum.TextXAlignment.Left })
+	panelTitle = textLabel(panelCard, { Text = "", Size = UDim2.new(1, -54, 0, 30), Font = Enum.Font.GothamBlack, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 22 })
 	local close = new("TextButton", {
 		Size = UDim2.fromOffset(46, 46),
 		Position = UDim2.new(1, -46, 0, -4),
@@ -1074,17 +1077,19 @@ function HUD.build()
 		Font = Enum.Font.GothamBlack,
 		TextColor3 = TEXT,
 		TextScaled = true,
+		ZIndex = 23,
 	}, panelCard)
 	corner(23, close)
 	close.MouseButton1Click:Connect(function() HUD.close() end)
 	panelBody = new("ScrollingFrame", {
-		Size = UDim2.new(1, 0, 1, -42),
-		Position = UDim2.fromOffset(0, 42),
+		Size = UDim2.new(1, 0, 1, -44),
+		Position = UDim2.fromOffset(0, 44),
 		BackgroundTransparency = 1,
 		ScrollBarThickness = 6,
 		ScrollBarImageColor3 = GOLD,
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ZIndex = 22,
 	}, panelCard)
 	new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, panelBody)
 
@@ -1181,6 +1186,7 @@ function HUD.build()
 		if narrow then
 			sprintButton.Position = UDim2.new(1, -142, 1, -190)
 			actionButton.Position = UDim2.new(1, -142, 1, -248)
+			slowModeButton.Position = UDim2.new(1, -118, 1, -288)
 			stats.Position = UDim2.new(0.5, 0, 1, -66)
 			stats.AnchorPoint = Vector2.new(0.5, 1)
 			toastFrame.Position = UDim2.new(0.5, 0, 1, -264)
@@ -1190,6 +1196,7 @@ function HUD.build()
 		elseif compact then
 			sprintButton.Position = UDim2.new(1, -142, 1, -50)
 			actionButton.Position = UDim2.new(1, -142, 1, -106)
+			slowModeButton.Position = UDim2.new(1, -118, 1, -144)
 			stats.Position = UDim2.new(0.5, 0, 1, -8)
 			stats.AnchorPoint = Vector2.new(0.5, 1)
 			toastFrame.Position = UDim2.new(0.5, 0, 1, -112)
@@ -1200,6 +1207,7 @@ function HUD.build()
 			local phoneLand = h < 420
 			sprintButton.Position = UDim2.new(1, -142, 1, phoneLand and -120 or -144)
 			actionButton.Position = UDim2.new(1, -142, 1, phoneLand and -176 or -200)
+			slowModeButton.Position = UDim2.new(1, -118, 1, phoneLand and -216 or -240)
 			stats.Position = UDim2.new(0.5, 0, 1, phoneLand and -12 or -16)
 			stats.AnchorPoint = Vector2.new(0.5, 1)
 			toastFrame.Position = UDim2.new(0.5, 0, 1, -124)

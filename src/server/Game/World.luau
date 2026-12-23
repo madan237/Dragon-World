@@ -838,7 +838,12 @@ local function setGuardianState(guardian: Guardian, state: string)
 	if guardian.root and guardian.root.Parent then
 		guardian.root:SetAttribute("GuardianState", state)
 	end
-	Net.broadcast(Net.EV.GUARDIAN, { nestId = guardian.nestId, state = state, position = guardian.root.Position })
+	Net.broadcast(Net.EV.GUARDIAN, {
+		nestId = guardian.nestId,
+		state = state,
+		position = guardian.root.Position,
+		target = guardian.target,
+	})
 end
 
 -- Carried eggs: one STACK per player ----------------------------------------

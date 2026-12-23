@@ -357,6 +357,137 @@ function Models.applyDragonColors(
 	end
 end
 
+-- Apply rich, direct semantic colors to untextured Blender structure MeshParts
+-- (Castle_Tier1/2/3, Treadmill_Station) so they never render as flat grey.
+function Models.applyStructureColors(
+	inst: Instance,
+	kind: string,
+	opts: { primary: Color3?, accent: Color3?, trim: Color3? }?
+)
+	local o = opts or {}
+	local gold = o.trim or Color3.fromRGB(245, 196, 81)
+
+	local function paintCastle(p: BasePart)
+		if p:IsA("MeshPart") and p.TextureID ~= "" then
+			return
+		end
+		local lower = string.lower(p.Name)
+		local stone = o.primary or Color3.fromRGB(234, 222, 198)
+		local stoneDark = stone:Lerp(Color3.fromRGB(118, 108, 94), 0.42)
+		local roof = o.accent or Color3.fromRGB(196, 66, 86)
+		if
+			lower:find("window", 1, true)
+			or lower:find("glow", 1, true)
+			or lower:find("lantern", 1, true)
+			or lower:find("torch", 1, true)
+			or lower:find("crystal", 1, true)
+			or lower:find("gem", 1, true)
+		then
+			p.Color = Color3.fromRGB(255, 214, 112)
+			p.Material = Enum.Material.Neon
+		elseif
+			lower:find("gold", 1, true)
+			or lower:find("crown", 1, true)
+			or lower:find("finial", 1, true)
+			or lower:find("trim", 1, true)
+			or lower:find("crest", 1, true)
+		then
+			p.Color = gold
+			p.Material = Enum.Material.Metal
+		elseif lower:find("banner", 1, true) or lower:find("flag", 1, true) then
+			p.Color = roof
+			p.Material = Enum.Material.Fabric
+		elseif
+			lower:find("roof", 1, true)
+			or lower:find("spire", 1, true)
+			or lower:find("cone", 1, true)
+			or lower:find("tile", 1, true)
+			or lower:find("slate", 1, true)
+		then
+			p.Color = roof
+			p.Material = Enum.Material.Slate
+		elseif
+			lower:find("door", 1, true)
+			or lower:find("gate", 1, true)
+			or lower:find("wood", 1, true)
+			or lower:find("plank", 1, true)
+			or lower:find("beam", 1, true)
+		then
+			p.Color = Color3.fromRGB(96, 62, 42)
+			p.Material = Enum.Material.WoodPlanks
+		elseif
+			lower:find("base", 1, true)
+			or lower:find("plinth", 1, true)
+			or lower:find("foundation", 1, true)
+			or lower:find("step", 1, true)
+			or lower:find("stair", 1, true)
+			or lower:find("dark", 1, true)
+		then
+			p.Color = stoneDark
+			p.Material = Enum.Material.Limestone
+		else
+			p.Color = stone
+			p.Material = Enum.Material.Limestone
+		end
+	end
+
+	local function paintTreadmill(p: BasePart)
+		if p:IsA("MeshPart") and p.TextureID ~= "" then
+			return
+		end
+		local lower = string.lower(p.Name)
+		local frameColor = o.primary or Color3.fromRGB(54, 58, 70)
+		local accentGlow = o.accent or Color3.fromRGB(72, 236, 224)
+		if
+			lower:find("belt", 1, true)
+			or lower:find("tread", 1, true)
+			or lower:find("track", 1, true)
+			or lower:find("rubber", 1, true)
+			or lower:find("deck", 1, true)
+			or lower:find("mat", 1, true)
+		then
+			p.Color = Color3.fromRGB(40, 38, 44)
+			p.Material = Enum.Material.Rubber
+		elseif
+			lower:find("screen", 1, true)
+			or lower:find("display", 1, true)
+			or lower:find("rune", 1, true)
+			or lower:find("glow", 1, true)
+			or lower:find("led", 1, true)
+		then
+			p.Color = accentGlow
+			p.Material = Enum.Material.Neon
+		elseif
+			lower:find("gold", 1, true)
+			or lower:find("trim", 1, true)
+			or lower:find("accent", 1, true)
+			or lower:find("ring", 1, true)
+			or lower:find("emblem", 1, true)
+			or lower:find("stripe", 1, true)
+			or lower:find("cap", 1, true)
+		then
+			p.Color = gold
+			p.Material = Enum.Material.Metal
+		else
+			p.Color = frameColor
+			p.Material = Enum.Material.Metal
+		end
+	end
+
+	local painter = if kind == "castle" then paintCastle elseif kind == "treadmill" then paintTreadmill else nil
+	if not painter then
+		return
+	end
+	if inst:IsA("BasePart") then
+		painter(inst)
+	end
+	for _, d in inst:GetDescendants() do
+		if d:IsA("BasePart") then
+			painter(d)
+		end
+	end
+end
+
 -- Resolve a Blender template from ReplicatedStorage/BlenderAssets/<AssetName>
 -- first, then from Models.BLENDER_ASSETS[AssetName] if an rbxassetid:// is set.
 function Models.resolveBlender(assetName: string): Instance?

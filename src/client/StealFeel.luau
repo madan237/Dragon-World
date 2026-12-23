@@ -27,8 +27,10 @@ local localPlayer = Players.LocalPlayer
 
 local carrying = 0
 local safeCleared = false
+local chasing = false
 local hasUnplacedEggs = false
 local carryColor = Color3.fromRGB(255, 210, 96)
+local CHASE_RED = Color3.fromRGB(255, 58, 52)
 local guardPos: Vector3? = nil
 local guardStun = 0
 local lastAlarm = 0
@@ -386,6 +388,14 @@ local function updateHeatCue()
 	end
 end
 
+local function clearChaseState()
+	chasing = false
+	guardPos = nil
+	guardStun = 0
+	if escapeGui then escapeGui.Enabled = false end
+	AudioSpatial.setChaseTension(0)
+end
+
 function StealFeel.setCarry(count: number, speciesColor: Color3?, isSafe: boolean?)
 	carrying = math.max(0, math.floor(count))
 	safeCleared = isSafe == true
@@ -399,14 +409,14 @@ function StealFeel.setCarry(count: number, speciesColor: Color3?, isSafe: boolea
 		ensureReturnBeam()
 		ensureEscapeRim()
 		if trail then trail.Enabled = true end
-		if escapeGui then
-			escapeGui.Enabled = not safeCleared
-			for _, st in escapeStrokes do
-				st.Color = carryColor
-			end
-		end
 		if safeCleared then
-			AudioSpatial.setChaseTension(0)
+			clearChaseState()
+		elseif escapeGui then
+			escapeGui.Enabled = true
+			for _, st in escapeStrokes do
+				st.Color = chasing and CHASE_RED or carryColor
+				st.Thickness = chasing and 16 or 12
+			end
 		end
 	else
 		if trail then trail.Enabled = false end
@@ -415,8 +425,7 @@ function StealFeel.setCarry(count: number, speciesColor: Color3?, isSafe: boolea
 			blaze = nil
 		end
 		destroyReturnBeam()
-		if escapeGui then escapeGui.Enabled = false end
-		AudioSpatial.setChaseTension(0)
+		clearChaseState()
 	end
 end
 
@@ -427,6 +436,7 @@ localPlayer.CharacterAdded:Connect(function()
 	heatLabel = nil
 	heatStroke = nil
 	destroyReturnBeam()
+	clearChaseState()
 	fov = 70
 	fovPunch = 0
 	if carrying > 0 then
@@ -477,8 +487,12 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 	if escapeGui and escapeGui.Enabled then
-		local pulse = 0.62 + math.sin(now * 6) * 0.14
+		local pulse = if chasing
+			then (0.42 + math.sin(now * 9.5) * 0.22)
+			else (0.64 + math.sin(now * 5.5) * 0.14)
 		for _, st in escapeStrokes do
+			st.Color = chasing and CHASE_RED or carryColor
+			st.Thickness = chasing and 16 or 12
 			st.Transparency = pulse
 		end
 	end
@@ -624,9 +638,21 @@ function StealFeel.onEvent(kind: string, payload: any)
 		if type(payload) == "table" and typeof(payload.position) == "Vector3" then
 			guardPos = payload.position
 			guardStun = tonumber(payload.stun) or 0
-			updateGuardTimer(tostring(payload.nestId), guardStun, tostring(payload.state))
-			if payload.state == "pursue" and payload.target == localPlayer.UserId and guardStun <= 0 then
+			local st = tostring(payload.state)
+			updateGuardTimer(tostring(payload.nestId), guardStun, st)
+			local targetingMe = payload.target == localPlayer.UserId
+			if (st == "wake" or st == "pursue") and targetingMe and guardStun <= 0 and not safeCleared then
+				local wasChasing = chasing
+				chasing = true
+				ensureEscapeRim()
+				if escapeGui then escapeGui.Enabled = true end
 				chaseAlarm()
+				if st == "wake" and not wasChasing then
+					Juice.shake(0.32, 2.2)
+					Vfx.flash(CHASE_RED, 0.84, 0.28)
+				end
+			elseif (st == "return" or st == "sleep") and (targetingMe or payload.target == nil) then
+				chasing = false
 			end
 		end
 	elseif kind == Net.EV.FX and type(payload) == "table" then
@@ -662,6 +688,12 @@ function StealFeel.onEvent(kind: string, payload: any)
 			if hrp and (hrp.Position - pos).Magnitude < 120 then
 				Juice.shake(0.45, 2.0)
 				Juice.rumble(0.5, 0.22)
+				if carrying > 0 and not safeCleared then
+					chasing = true
+					ensureEscapeRim()
+					if escapeGui then escapeGui.Enabled = true end
+					Vfx.flash(CHASE_RED, 0.84, 0.28)
+				end
 			end
 		elseif fxKind == "guardian_stomp" and pos then
 			local hrp = rootPart()
@@ -676,16 +708,23 @@ function StealFeel.onEvent(kind: string, payload: any)
 			end
 		elseif fxKind == "safe_relief" and payload.userId == localPlayer.UserId then
 			safeCleared = true
+			clearChaseState()
 			updateHeatCue()
-			AudioSpatial.setChaseTension(0)
-			if pos then
-				AudioSpatial.playAt("reward", pos, { volume = 0.85, attenuationCurve = "NearField" })
+			Vfx.flash(Color3.fromRGB(112, 248, 186), 0.72, 0.38)
+			local hrp = rootPart()
+			local popPos = pos or (hrp and hrp.Position) or nil
+			if popPos then
+				spawnWorldPopup(popPos, "ESCAPED!", Color3.fromRGB(118, 250, 188))
+				AudioSpatial.playAt("reward", popPos, { volume = 0.85, attenuationCurve = "NearField" })
 			else
 				Sfx.play("reward", 0.85)
 			end
-		elseif fxKind == "egg_drop" and payload.reason == "caught" then
+		elseif fxKind == "egg_drop" then
 			if payload.userId == nil or payload.userId == localPlayer.UserId then
-				stealStreak = 0
+				clearChaseState()
+				if payload.reason == "caught" then
+					stealStreak = 0
+				end
 				updateHeatCue()
 			end
 		elseif fxKind == "egg_placed" and pos then
