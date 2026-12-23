@@ -3,6 +3,7 @@
 -- hatchery, habitats, dragon display, and income. Every structure is rebuilt
 -- from the owner's tier so upgrades are physically visible.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -35,6 +36,8 @@ type PlotState = {
 	court: Model?,
 	treadmill: Model?,
 	treadmillPos: Vector3?,
+	treadmillBelt: BasePart?,
+	treadmillDeck: BasePart?,
 	belt: { BasePart },
 	beltOffset: number,
 	trainers: { [number]: number },
@@ -49,6 +52,7 @@ Kingdoms.onHatch = nil :: any
 -- "Place Egg Here" prompt (carried egg first, else an unplaced inventory egg).
 Kingdoms.hatchHook = nil :: any
 Kingdoms.penHook = nil :: any
+Kingdoms.warmHook = nil :: any
 -- Hook set by Session for AnalyticsService onboarding funnel events.
 Kingdoms.onUpgrade = nil :: ((Player) -> ())?
 
@@ -206,6 +210,12 @@ local STONE_DARK = Color3.fromRGB(150, 142, 128)
 local GOLD = Color3.fromRGB(245, 196, 81)
 local INK = Color3.fromRGB(42, 36, 34)
 
+local function solid(p: BasePart): BasePart
+	p.CanCollide = true
+	p.CanQuery = true
+	return p
+end
+
 local function tower(parent: Instance, pos: Vector3, height: number, radius: number, roofColor: Color3, tier: number)
 	-- Sculpted keep tower (cream stone, arched glowing windows, conical roof and
 	-- gold star finial) replaces the cylinder + cone stack when available.
@@ -218,11 +228,12 @@ local function tower(parent: Instance, pos: Vector3, height: number, radius: num
 		sculpted.Size = Vector3.new(targetW, fittedH, targetW * (native.Z / native.X))
 		sculpted.CFrame = CFrame.new(pos.X, baseY + fittedH * 0.5, pos.Z)
 		sculpted.Color = Models.tintFor(roofColor, 0.16)
+		solid(sculpted)
 		sculpted.Parent = parent
 		Build.glow(parent, CFrame.new(pos.X, baseY + fittedH + 1.2, pos.Z), Vector3.new(1.1, 1.1, 1.1), GOLD)
 		return
 	end
-	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, height * 0.5, 0)), height, radius, STONE, Enum.Material.Limestone)
+	solid(Build.cyl(parent, CFrame.new(pos + Vector3.new(0, height * 0.5, 0)), height, radius, STONE, Enum.Material.Limestone))
 	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, height + 0.6, 0)), 1.2, radius * 1.18, STONE_DARK, Enum.Material.Limestone)
 	-- crenellations
 	for i = 0, 7 do
@@ -242,8 +253,8 @@ end
 
 local function habitat(parent: Instance, pos: Vector3, index: number, tier: number, color: Color3, facingYaw: number?)
 	local height = 4 + tier
-	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, height * 0.5, 0)), height, 14, STONE_DARK, Enum.Material.Limestone)
-	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, height + 0.2, 0)), 0.8, 15.4, GOLD, Enum.Material.Metal)
+	solid(Build.cyl(parent, CFrame.new(pos + Vector3.new(0, height * 0.5, 0)), height, 14, STONE_DARK, Enum.Material.Limestone))
+	solid(Build.cyl(parent, CFrame.new(pos + Vector3.new(0, height + 0.2, 0)), 0.8, 15.4, GOLD, Enum.Material.Metal))
 	Build.cyl(parent, CFrame.new(pos + Vector3.new(0, height + 0.4, 0)), 0.4, 12.4, Color3.fromRGB(54, 160, 178), Enum.Material.Glass)
 	-- Sculpted resident dragon perched on the roost (alternating sets so the
 	-- row reads as a menagerie); fallback is the original silhouette.
@@ -279,18 +290,18 @@ local function hatchery(parent: Instance, pos: Vector3, _tier: number, slots: nu
 	if __snapped then
 		if typeof(__snapped) == "Instance" and __snapped:IsA("Model") then Models.snapToGround(__snapped, pos.Y, 0) end
 	else
-		Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 0.7, 0)), 1.4, 24, STONE, Enum.Material.Marble)
+		solid(Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 0.7, 0)), 1.4, 24, STONE, Enum.Material.Marble))
 		Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 9, 0)) * CFrame.Angles(0, 0, 0), 0.8, 26, GOLD, Enum.Material.Metal)
 		for i = 0, 5 do
 			local a = i / 6 * math.pi * 2
-			Build.cyl(parent, CFrame.new(pos + Vector3.new(math.cos(a) * 11, 5, math.sin(a) * 11)), 10, 0.8, STONE, Enum.Material.Marble)
+			solid(Build.cyl(parent, CFrame.new(pos + Vector3.new(math.cos(a) * 11, 5, math.sin(a) * 11)), 10, 0.8, STONE, Enum.Material.Marble))
 		end
 		Build.ball(parent, CFrame.new(pos + Vector3.new(0, 11.4, 0)), Vector3.new(26, 6, 26), Color3.fromRGB(120, 88, 60), Enum.Material.Slate)
 	end
 	for i = 1, math.min(slots, 8) do
 		local a = (i - 1) / math.max(1, math.min(slots, 8)) * math.pi * 2
 		local p = pos + Vector3.new(math.cos(a) * 7, 2.2, math.sin(a) * 7)
-		Build.cyl(parent, CFrame.new(p + Vector3.new(0, 0.6, 0)), 1.2, 4.6, STONE_DARK, Enum.Material.Limestone)
+		solid(Build.cyl(parent, CFrame.new(p + Vector3.new(0, 0.6, 0)), 1.2, 4.6, STONE_DARK, Enum.Material.Limestone))
 		if eggs[i] then
 			local design = Eggs.design(eggs[i])
 			local sculpted = Models.egg(parent, p + Vector3.new(0, 1.1, 0), 2.8, design.shellColor, false)
@@ -309,10 +320,11 @@ local function treadmillStation(parent: Instance, pos: Vector3, tier: number, _p
 	local beltColor = Color3.fromRGB(58, 54, 58)
 	local blenderTread = Models.placeBlender("Treadmill_Station", model, pos, 15.6, math.pi, nil)
 	local sculpted = if blenderTread then nil else Models.create("treadmill")
+	local deck: BasePart
 	if blenderTread then
 		blenderTread.Name = "SculptedTreadmill"
 		if blenderTread:IsA("Model") then Models.snapToGround(blenderTread, pos.Y, math.pi) end
-		Build.part({
+		deck = Build.part({
 			name = "BeltDeck",
 			size = Vector3.new(26, 1.0, 9),
 			cf = CFrame.new(pos + Vector3.new(0, 2.5, 0)),
@@ -334,7 +346,7 @@ local function treadmillStation(parent: Instance, pos: Vector3, tier: number, _p
 		sculpted.Parent = model
 		-- Invisible collidable belt deck keeps the gameplay surface identical
 		-- (top = pos.Y + 3.0) regardless of the sculpted art.
-		Build.part({
+		deck = Build.part({
 			name = "BeltDeck",
 			size = Vector3.new(26, 1.0, 9),
 			cf = CFrame.new(pos + Vector3.new(0, 2.5, 0)),
@@ -346,10 +358,10 @@ local function treadmillStation(parent: Instance, pos: Vector3, tier: number, _p
 		}, model)
 		Build.glow(model, CFrame.new(pos + Vector3.new(-13.6, 9.6, 0)), Vector3.new(1.3, 1.3, 1.3), GOLD)
 	else
-		Build.box(model, CFrame.new(pos + Vector3.new(0, 1.3, 0)), Vector3.new(30, 2, 12), STONE_DARK, Enum.Material.Metal)
+		solid(Build.box(model, CFrame.new(pos + Vector3.new(0, 1.3, 0)), Vector3.new(30, 2, 12), STONE_DARK, Enum.Material.Metal))
 		-- Collidable belt deck: its top face sits flush with the moving slats so a
 		-- runner actually stands ON the belt (top surface = pos.Y + 3.0).
-		Build.part({
+		deck = Build.part({
 			name = "BeltDeck",
 			size = Vector3.new(26, 1.0, 9),
 			cf = CFrame.new(pos + Vector3.new(0, 2.5, 0)),
@@ -359,28 +371,44 @@ local function treadmillStation(parent: Instance, pos: Vector3, tier: number, _p
 			query = true,
 		}, model)
 		for s = -1, 1, 2 do
-			Build.box(model, CFrame.new(pos + Vector3.new(0, 4, s * 4.9)), Vector3.new(28, 1.2, 0.6), Color3.fromHex(up.trim), Enum.Material.Metal)
+			solid(Build.box(model, CFrame.new(pos + Vector3.new(0, 4, s * 4.9)), Vector3.new(28, 1.2, 0.6), Color3.fromHex(up.trim), Enum.Material.Metal))
 		end
 		-- console and banner
-		Build.cyl(model, CFrame.new(pos + Vector3.new(-15, 6, 0)), 10, 1.2, STONE_DARK, Enum.Material.Metal)
-		Build.box(model, CFrame.new(pos + Vector3.new(-15, 11.4, 0)) * CFrame.Angles(0, 0, math.rad(-12)), Vector3.new(6, 3.4, 5), INK, Enum.Material.Metal)
+		solid(Build.cyl(model, CFrame.new(pos + Vector3.new(-15, 6, 0)), 10, 1.2, STONE_DARK, Enum.Material.Metal))
+		solid(Build.box(model, CFrame.new(pos + Vector3.new(-15, 11.4, 0)) * CFrame.Angles(0, 0, math.rad(-12)), Vector3.new(6, 3.4, 5), INK, Enum.Material.Metal))
 		Build.glow(model, CFrame.new(pos + Vector3.new(-14, 11.4, 2.4)), Vector3.new(1.2, 1.2, 0.4), GOLD)
 		-- moving belt slats
 		for i = -6, 6 do
 			Build.box(model, CFrame.new(pos + Vector3.new(i * 1.9, 2.9, 0)), Vector3.new(1.7, 0.2, 8.6), (i % 2 == 0) and beltColor:Lerp(Color3.new(1, 1, 1), 0.06) or beltColor, Enum.Material.Rubber)
 		end
 	end
+	-- Conveyor physics: anchored belt pushes runners backward (+X) while facing -X.
+	deck.AssemblyLinearVelocity = Vector3.new(1.0, 0, 0)
+	-- Client-animated scrolling tread surface overlaid on top of BeltDeck.
+	local beltSurface = Build.part({
+		name = "BeltSurface",
+		size = Vector3.new(24.4, 0.14, 7.6),
+		cf = CFrame.new(pos + Vector3.new(0, 3.02, 0)),
+		color = beltColor,
+		material = Enum.Material.Rubber,
+		collide = false,
+		query = false,
+		transparency = 0.08,
+	}, model)
+	beltSurface:SetAttribute("BeltSpeed", 1.0)
+	beltSurface:SetAttribute("TrimHex", up.trim)
+	CollectionService:AddTag(beltSurface, "DK_TreadmillBelt")
 	Build.banner(model, pos + Vector3.new(-19, 0, -6), Color3.fromHex(up.trim), GOLD, 13)
-	-- Clean Speed Shop station beside the treadmill (stepping onto the belt auto-trains; no [E] Train prompt or floating wooden plank sign).
-	local shopPed = Build.cyl(model, CFrame.new(pos + Vector3.new(0, 1.8, 9.2)), 3.6, 4.2, STONE_DARK, Enum.Material.Marble)
+	-- Clean Speed Shop station offset clear of the treadmill belt.
+	local shopPed = solid(Build.cyl(model, CFrame.new(pos + Vector3.new(-15.5, 1.8, 12.5)), 3.6, 4.2, STONE_DARK, Enum.Material.Marble))
 	shopPed.Name = "SpeedShopStation"
-	Build.cyl(model, CFrame.new(pos + Vector3.new(0, 3.8, 9.2)), 0.5, 4.8, Color3.fromHex(up.trim), Enum.Material.Metal)
+	Build.cyl(model, CFrame.new(pos + Vector3.new(-15.5, 3.8, 12.5)), 0.5, 4.8, Color3.fromHex(up.trim), Enum.Material.Metal)
 	local shopPrompt = Instance.new("ProximityPrompt")
 	shopPrompt.Name = "SpeedShopPrompt"
 	shopPrompt.ActionText = "Speed Shop"
 	shopPrompt.ObjectText = "Upgrade Treadmill"
 	shopPrompt.HoldDuration = 0
-	shopPrompt.MaxActivationDistance = 16
+	shopPrompt.MaxActivationDistance = 11
 	shopPrompt.RequiresLineOfSight = false
 	shopPrompt.Parent = shopPed
 	shopPrompt.Triggered:Connect(function(player)
@@ -415,8 +443,8 @@ local function castle(parent: Instance, center: Vector3, tier: number, tint: Col
 	local WARM = Color3.fromRGB(255, 210, 110)
 
 	-- Stone plinth and the main warm-stone keep.
-	Build.box(parent, CFrame.new(keep + Vector3.new(0, 1.3, 0)), Vector3.new(W + 4.4, 2.6, D + 4.4), WALL_DARK, Enum.Material.Limestone)
-	Build.box(parent, CFrame.new(keep + Vector3.new(0, topY * 0.5, 0)), Vector3.new(W, topY, D), WALL, Enum.Material.Limestone)
+	solid(Build.box(parent, CFrame.new(keep + Vector3.new(0, 1.3, 0)), Vector3.new(W + 4.4, 2.6, D + 4.4), WALL_DARK, Enum.Material.Limestone))
+	solid(Build.box(parent, CFrame.new(keep + Vector3.new(0, topY * 0.5, 0)), Vector3.new(W, topY, D), WALL, Enum.Material.Limestone))
 	-- Coloured corner quoins brand the keep with the owner's colour.
 	for _, sx in { -1, 1 } do
 		for _, sz in { -1, 1 } do
@@ -520,7 +548,7 @@ local function castle(parent: Instance, center: Vector3, tier: number, tint: Col
 
 	-- Golden treasury beside the gate: coin hoard, golden egg, orbiting gems.
 	local treasury = keep + Vector3.new(-(W * 0.5 + 8.4), 0, fz + 2.4)
-	Build.cyl(parent, CFrame.new(treasury + Vector3.new(0, 1.5, 0)), 3.0, 9.6, WALL_DARK, Enum.Material.Marble)
+	solid(Build.cyl(parent, CFrame.new(treasury + Vector3.new(0, 1.5, 0)), 3.0, 9.6, WALL_DARK, Enum.Material.Marble))
 	Build.ball(parent, CFrame.new(treasury + Vector3.new(0, 3.5, 0)), Vector3.new(7.4, 2.6, 7.4), Color3.fromRGB(255, 204, 72), Enum.Material.Metal)
 	local goldenEgg = Build.ball(parent, CFrame.new(treasury + Vector3.new(0, 5.7, 0)), Vector3.new(2.3, 3.0, 2.3), Color3.fromRGB(255, 216, 104), Enum.Material.SmoothPlastic)
 	goldenEgg.CastShadow = true
@@ -566,10 +594,12 @@ function Kingdoms.rebuild(plotId: number)
 	local treadmillPos = center + Vector3.new(-side * 44, 0, 34)
 	plot.treadmillPos = treadmillPos
 	plot.treadmill = treadmillStation(folder, treadmillPos, plot.treadmillTier, plotId)
+	plot.treadmillBelt = plot.treadmill:FindFirstChild("BeltSurface") :: BasePart?
+	plot.treadmillDeck = plot.treadmill:FindFirstChild("BeltDeck") :: BasePart?
 	plot.belt = {}
 	plot.beltOrigin = treadmillPos + Vector3.new(0, 2.9, 0)
 	for _, part in plot.treadmill:GetDescendants() do
-		if part:IsA("BasePart") and part.Material == Enum.Material.Rubber and part.Size.Y < 0.4 then
+		if part:IsA("BasePart") and part.Name ~= "BeltSurface" and part.Material == Enum.Material.Rubber and part.Size.Y < 0.4 then
 			table.insert(plot.belt, part)
 		end
 	end
@@ -590,8 +620,8 @@ function Kingdoms.rebuild(plotId: number)
 		local col = (i - 1) % perRow
 		local u = centerU - span * 0.5 + col * spacing
 		local p = center + Vector3.new(side * u, 0, row == 0 and -84 or -108)
-		Build.cyl(folder, CFrame.new(p + Vector3.new(0, 1.6, 0)), 3.2, 7, STONE_DARK, Enum.Material.Marble)
-		Build.cyl(folder, CFrame.new(p + Vector3.new(0, 3.3, 0)), 0.4, 7.8, STONE, Enum.Material.Marble)
+		solid(Build.cyl(folder, CFrame.new(p + Vector3.new(0, 1.6, 0)), 3.2, 7, STONE_DARK, Enum.Material.Marble))
+		solid(Build.cyl(folder, CFrame.new(p + Vector3.new(0, 3.3, 0)), 0.4, 7.8, STONE, Enum.Material.Marble))
 		local marker = Build.part({ name = "DisplayMarker", size = Vector3.new(2, 2, 2), cf = CFrame.new(p + Vector3.new(0, 5, 0)), color = Color3.new(1, 1, 1), transparency = 1 }, folder)
 		marker:SetAttribute("Slot", i)
 		plot.displayMarkers[i] = marker
@@ -642,13 +672,13 @@ function Kingdoms.rebuild(plotId: number)
 	-- Golden gateposts marking the middle of the display avenue.
 	for _, eu in { -97.5, 75.5 } do
 		local ep = center + Vector3.new(side * eu, 0, -96)
-		Build.cyl(folder, CFrame.new(ep + Vector3.new(0, 4.5, 0)), 9, 1.6, STONE_DARK, Enum.Material.Limestone)
+		solid(Build.cyl(folder, CFrame.new(ep + Vector3.new(0, 4.5, 0)), 9, 1.6, STONE_DARK, Enum.Material.Limestone))
 		Build.glow(folder, CFrame.new(ep + Vector3.new(0, 9.8, 0)), Vector3.new(1.8, 1.8, 1.8), GOLD)
 	end
 	-- Lantern posts down the middle of the display avenue.
 	for _, eu in { -78, -52, -26, 0, 26, 52 } do
 		local ep = center + Vector3.new(side * eu, 0, -96)
-		Build.cyl(folder, CFrame.new(ep + Vector3.new(0, 2.2, 0)), 4.4, 1.5, STONE_DARK, Enum.Material.Limestone)
+		solid(Build.cyl(folder, CFrame.new(ep + Vector3.new(0, 2.2, 0)), 4.4, 1.5, STONE_DARK, Enum.Material.Limestone))
 		Build.glow(folder, CFrame.new(ep + Vector3.new(0, 5.1, 0)), Vector3.new(1.5, 1.8, 1.5), Color3.fromRGB(255, 208, 112))
 	end
 	-- Candy-flower tufts scattered over the open lawn, kept clear of every
@@ -711,6 +741,7 @@ function Kingdoms.rebuild(plotId: number)
 			shell.Name = "PlacedEgg"
 			shell:SetAttribute("EggUid", egg.uid)
 			shell:SetAttribute("ReadyAt", egg.readyAt or 0)
+			shell:SetAttribute("LuckBonus", tonumber(egg.luckBonus) or 0)
 			if mutInfo then
 				shell:SetAttribute("Mutation", egg.mutation)
 				local hl = Instance.new("Highlight")
@@ -732,7 +763,7 @@ function Kingdoms.rebuild(plotId: number)
 			-- Clean countdown billboard above each incubating egg.
 			local bb = Instance.new("BillboardGui")
 			bb.Name = "EggTimer"
-			bb.Size = UDim2.fromOffset(132, 34)
+			bb.Size = UDim2.fromOffset(148, 34)
 			bb.StudsOffset = Vector3.new(0, eggH * 0.5 + 1.5, 0)
 			bb.MaxDistance = 75
 			bb.AlwaysOnTop = false
@@ -757,9 +788,12 @@ function Kingdoms.rebuild(plotId: number)
 			tLbl.TextColor3 = Color3.fromRGB(255, 244, 214)
 			tLbl.TextScaled = true
 			local rem = egg.incubating and math.max(0, (egg.readyAt or 0) - os.time()) or -1
-			tLbl.Text = rem > 0 and (Util.formatTime(rem) .. " left") or (rem == 0 and "Hatching!" or "Queued")
+			local luckPct = math.floor((tonumber(egg.luckBonus) or 0) * 100 + 0.5)
+			local baseText = rem > 0 and (Util.formatTime(rem) .. " left") or (rem == 0 and "Hatching!" or "Queued")
+			tLbl.Text = luckPct > 0 and (baseText .. " · +" .. luckPct .. "% Luck") or baseText
 			tLbl.Parent = pill
 			bb.Parent = shell
+			local eggUid = egg.uid
 			if not egg.incubating then
 				local prompt = Instance.new("ProximityPrompt")
 				prompt.ActionText = "Hatch Egg"
@@ -768,9 +802,20 @@ function Kingdoms.rebuild(plotId: number)
 				prompt.MaxActivationDistance = 15
 				prompt.RequiresLineOfSight = false
 				prompt.Parent = shell
-				local eggUid = egg.uid
 				prompt.Triggered:Connect(function(player)
 					if Kingdoms.hatchHook then Kingdoms.hatchHook(player, eggUid) end
+				end)
+			else
+				local warmPrompt = Instance.new("ProximityPrompt")
+				warmPrompt.Name = "WarmEggPrompt"
+				warmPrompt.ActionText = "Warm Egg"
+				warmPrompt.ObjectText = Eggs.label(egg) .. " (-2s & +Luck)"
+				warmPrompt.HoldDuration = 0
+				warmPrompt.MaxActivationDistance = 12
+				warmPrompt.RequiresLineOfSight = false
+				warmPrompt.Parent = shell
+				warmPrompt.Triggered:Connect(function(player)
+					if Kingdoms.warmHook then Kingdoms.warmHook(player, eggUid) end
 				end)
 			end
 		end
@@ -804,6 +849,8 @@ function Kingdoms.init()
 			court = nil,
 			treadmill = nil,
 			treadmillPos = nil,
+			treadmillBelt = nil,
+			treadmillDeck = nil,
 			belt = {},
 			beltOffset = 0,
 			trainers = {},
@@ -818,7 +865,7 @@ function Kingdoms.init()
 			local cfg = Config.KINGDOM_PLOTS[i]
 			local towardRoad = cfg.side == "West" and 1 or -1
 			local pedPos = Vector3.new(cfg.center.X + towardRoad * 60, GROUND, cfg.center.Z + 26)
-			local ped = Build.cyl(plot, CFrame.new(pedPos + Vector3.new(0, 1.4, 0)), 2.8, 7, Color3.fromRGB(206, 198, 180), Enum.Material.Marble)
+			local ped = solid(Build.cyl(plot, CFrame.new(pedPos + Vector3.new(0, 1.4, 0)), 2.8, 7, Color3.fromRGB(206, 198, 180), Enum.Material.Marble))
 			Build.glow(plot, CFrame.new(pedPos + Vector3.new(0, 4, 0)), Vector3.new(1.4, 1.4, 1.4), Color3.fromRGB(245, 196, 81))
 			local prompt = Instance.new("ProximityPrompt")
 			prompt.ActionText = "Claim Kingdom"
@@ -838,7 +885,7 @@ function Kingdoms.init()
 			upgradePrompt.HoldDuration = 0.6
 			upgradePrompt.MaxActivationDistance = 16
 			upgradePrompt.RequiresLineOfSight = false
-			upgradePrompt.Parent = Build.box(plot, CFrame.new(pedPos + Vector3.new(towardRoad * 6, 2, -6)), Vector3.new(3, 4, 3), Color3.fromRGB(120, 96, 70), Enum.Material.WoodPlanks)
+			upgradePrompt.Parent = solid(Build.box(plot, CFrame.new(pedPos + Vector3.new(towardRoad * 6, 2, -6)), Vector3.new(3, 4, 3), Color3.fromRGB(120, 96, 70), Enum.Material.WoodPlanks))
 			upgradePrompt.Triggered:Connect(function(player)
 				Kingdoms.upgrade(player)
 				Net.request(player, Net.REQ.UPGRADE_KINGDOM, {})
@@ -1150,6 +1197,29 @@ function Kingdoms.hatchPosition(plotId: number, uid: string?): Vector3?
 	return Vector3.new(pen.X, GROUND + 1.05, pen.Z)
 end
 
+function Kingdoms.refreshEggTimer(plotId: number, uid: string, readyAt: number, luckBonus: number?)
+	local plot = Kingdoms.plots[plotId]
+	if not plot or not plot.court then return end
+	local nowSec = os.time()
+	for _, desc in plot.court:GetDescendants() do
+		if desc:IsA("BasePart") and desc.Name == "PlacedEgg" and desc:GetAttribute("EggUid") == uid then
+			desc:SetAttribute("ReadyAt", readyAt)
+			if luckBonus ~= nil then
+				desc:SetAttribute("LuckBonus", luckBonus)
+			end
+			local bb = desc:FindFirstChild("EggTimer")
+			local lbl = bb and bb:FindFirstChild("TimerLabel", true)
+			if lbl and lbl:IsA("TextLabel") then
+				local rem = math.max(0, readyAt - nowSec)
+				local baseText = rem > 0 and (Util.formatTime(rem) .. " left") or "Hatching!"
+				local luckPct = math.floor((tonumber(desc:GetAttribute("LuckBonus")) or 0) * 100 + 0.5)
+				lbl.Text = luckPct > 0 and (baseText .. " · +" .. luckPct .. "% Luck") or baseText
+			end
+			break
+		end
+	end
+end
+
 local eggTimerAcc = 0
 
 function Kingdoms.trainTick(dt: number)
@@ -1166,16 +1236,26 @@ function Kingdoms.trainTick(dt: number)
 					local lbl = bb and bb:FindFirstChild("TimerLabel", true)
 					if typeof(readyAt) == "number" and readyAt > 0 and lbl and lbl:IsA("TextLabel") then
 						local rem = math.max(0, readyAt - nowSec)
-						lbl.Text = rem > 0 and (Util.formatTime(rem) .. " left") or "Hatching!"
+						local baseText = rem > 0 and (Util.formatTime(rem) .. " left") or "Hatching!"
+						local luckPct = math.floor((tonumber(desc:GetAttribute("LuckBonus")) or 0) * 100 + 0.5)
+						lbl.Text = luckPct > 0 and (baseText .. " · +" .. luckPct .. "% Luck") or baseText
 					end
 				end
 			end
 		end
 		local runSpeed = Kingdoms.treadmillRunSpeed(plot.treadmillTier)
+		local active = next(plot.trainers) ~= nil
+		local beltSpeed = active and runSpeed or 1.0
+		if plot.treadmillBelt and plot.treadmillBelt.Parent then
+			plot.treadmillBelt:SetAttribute("BeltSpeed", beltSpeed)
+		end
+		if plot.treadmillDeck and plot.treadmillDeck.Parent then
+			plot.treadmillDeck.AssemblyLinearVelocity = Vector3.new(beltSpeed, 0, 0)
+		end
 		-- Belt animation: slats scroll and wrap along the belt, faster with
 		-- every treadmill upgrade and faster still while someone runs on it.
 		if plot.belt and #plot.belt > 0 and plot.beltOrigin then
-			local speed = (next(plot.trainers) ~= nil) and runSpeed or 0.6
+			local speed = active and runSpeed or 0.6
 			plot.beltOffset = (plot.beltOffset + dt * speed) % 2.4
 			for i, slat in plot.belt do
 				if slat.Parent then
@@ -1205,6 +1285,12 @@ function Kingdoms.trainTick(dt: number)
 					-- off the belt; no points accrue while airborne.
 					local airborne = hum ~= nil and isAirborne(hum)
 					if not airborne then
+						local standCf = treadmillStandCFrame(plot)
+						local curPos = root.Position
+						local targetPos = Vector3.new(standCf.Position.X, curPos.Y, standCf.Position.Z)
+						local nextPos = curPos:Lerp(targetPos, math.clamp(dt * 12, 0, 1))
+						root.CFrame = CFrame.lookAt(nextPos, nextPos + BELT_FACING)
+						root.AssemblyLinearVelocity = Vector3.new(0, root.AssemblyLinearVelocity.Y, 0)
 						local rate = Upgrades.trainRate(plot.treadmillTier)
 						local gain = rate * dt
 						profile.speedPoints += gain

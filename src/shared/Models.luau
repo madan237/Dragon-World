@@ -415,21 +415,56 @@ end
 function Models.placeBlender(assetName: string, parent: Instance, pos: Vector3, height: number, yaw: number?, tint: Color3?): Instance?
 	local copy = Models.cloneBlender(assetName, tint)
 	if not copy then return nil end
-	if assetName:sub(1, 5) == "Tree_" or assetName:sub(1, 8) == "Cluster_" then
+	local isTree = assetName:sub(1, 5) == "Tree_"
+	local isCluster = assetName:sub(1, 8) == "Cluster_"
+	local isGazebo = assetName == "Hatchery_Gazebo"
+	local isCastle = assetName:sub(1, 11) == "Castle_Tier"
+
+	local function configureCollision(part: BasePart)
+		local lower = string.lower(part.Name)
+		if isTree then
+			local isTrunk = lower:find("trunk", 1, true) ~= nil
+				or lower:find("bark", 1, true) ~= nil
+				or lower:find("wood", 1, true) ~= nil
+				or lower:find("root", 1, true) ~= nil
+			part.CanCollide = isTrunk
+			part.CanQuery = isTrunk
+			part.CanTouch = false
+			part.CastShadow = isTrunk
+		elseif isCluster then
+			part.CanCollide = false
+			part.CanTouch = false
+			part.CanQuery = false
+			part.CastShadow = false
+		elseif isGazebo then
+			local isSolid = lower:find("pillar", 1, true) ~= nil
+				or lower:find("column", 1, true) ~= nil
+				or lower:find("rail", 1, true) ~= nil
+				or lower:find("post", 1, true) ~= nil
+				or lower:find("pedestal", 1, true) ~= nil
+				or lower:find("wall", 1, true) ~= nil
+				or lower:find("base", 1, true) ~= nil
+			part.CanCollide = isSolid
+			part.CanQuery = isSolid
+		elseif isCastle then
+			local isSolid = lower:find("wall", 1, true) ~= nil
+				or lower:find("tower", 1, true) ~= nil
+				or lower:find("keep", 1, true) ~= nil
+				or lower:find("base", 1, true) ~= nil
+				or lower:find("pillar", 1, true) ~= nil
+				or lower:find("stone", 1, true) ~= nil
+			part.CanCollide = isSolid
+			part.CanQuery = isSolid
+		end
+	end
+
+	if isTree or isCluster or isGazebo or isCastle then
 		if copy:IsA("BasePart") then
-			copy.CanTouch = false
-			copy.CanQuery = false
-			if not copy.Name:find("Trunk", 1, true) then
-				copy.CastShadow = false
-			end
+			configureCollision(copy)
 		end
 		for _, part in copy:GetDescendants() do
 			if part:IsA("BasePart") then
-				part.CanTouch = false
-				part.CanQuery = false
-				if not part.Name:find("Trunk", 1, true) then
-					part.CastShadow = false
-				end
+				configureCollision(part)
 			end
 		end
 	end

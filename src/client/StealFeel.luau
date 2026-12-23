@@ -5,9 +5,11 @@
 -- sprint FOV, bright species-tinted escape rim vignette, Juice impacts,
 -- AudioSpatial 3D cues + chase tension, and world-space guard timer.
 
+local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
@@ -48,6 +50,46 @@ local guardGuis: { [string]: BillboardGui } = {}
 
 local function punchFov(deg: number)
 	fovPunch = math.clamp(fovPunch + deg, 0, 6)
+end
+
+local function spawnWorldPopup(pos: Vector3, text: string, color: Color3)
+	local host = Instance.new("Part")
+	host.Name = "DK_WorldPopup"
+	host.Anchored = true
+	host.CanCollide = false
+	host.CanQuery = false
+	host.CanTouch = false
+	host.Transparency = 1
+	host.Size = Vector3.new(0.2, 0.2, 0.2)
+	host.CFrame = CFrame.new(pos + Vector3.new(0, 3.2, 0))
+	host.Parent = workspace
+
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.fromOffset(230, 36)
+	bb.AlwaysOnTop = true
+	bb.MaxDistance = 95
+	bb.Adornee = host
+	bb.Parent = host
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.fromScale(1, 1)
+	lbl.BackgroundTransparency = 1
+	lbl.Font = Enum.Font.GothamBlack
+	lbl.TextSize = 16
+	lbl.TextColor3 = color
+	lbl.TextStrokeTransparency = 0.15
+	lbl.TextStrokeColor3 = Color3.fromRGB(16, 14, 24)
+	lbl.Text = text
+	lbl.Parent = bb
+
+	TweenService:Create(host, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		CFrame = CFrame.new(pos + Vector3.new(0, 6.8, 0)),
+	}):Play()
+	TweenService:Create(lbl, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		TextTransparency = 1,
+		TextStrokeTransparency = 1,
+	}):Play()
+	Debris:AddItem(host, 1.25)
 end
 local guardModels: { [string]: Model? } = {}
 local lastPromptCheck = 0
@@ -565,6 +607,9 @@ function StealFeel.onEvent(kind: string, payload: any)
 		syncPenPrompts()
 	elseif kind == Net.EV.CARGO then
 		if type(payload) == "table" then
+			if type(payload.streak) == "number" then
+				stealStreak = math.max(0, math.floor(payload.streak))
+			end
 			local count = tonumber(payload.count) or (payload.eggs and #payload.eggs) or (payload.egg and 1) or 0
 			local color: Color3? = nil
 			if type(payload.eggs) == "table" and #payload.eggs > 0 then
@@ -639,11 +684,29 @@ function StealFeel.onEvent(kind: string, payload: any)
 				Sfx.play("reward", 0.85)
 			end
 		elseif fxKind == "egg_drop" and payload.reason == "caught" then
-			stealStreak = 0
-			updateHeatCue()
+			if payload.userId == nil or payload.userId == localPlayer.UserId then
+				stealStreak = 0
+				updateHeatCue()
+			end
 		elseif fxKind == "egg_placed" and pos then
-			stealStreak += 1
-			updateHeatCue()
+			local isMe = payload.userId == nil or payload.userId == localPlayer.UserId
+			if isMe then
+				if type(payload.streak) == "number" then
+					stealStreak = math.max(0, math.floor(payload.streak))
+				else
+					stealStreak += 1
+				end
+				updateHeatCue()
+				local streakMult = tonumber(payload.streakMult) or 1
+				if streakMult > 1.01 then
+					local pct = math.floor((streakMult - 1) * 100 + 0.5)
+					local bonusGold = math.floor(tonumber(payload.bonusGold) or 0)
+					local label = bonusGold > 0
+						and string.format("+%d%% STREAK BONUS · +%d GOLD", pct, bonusGold)
+						or string.format("+%d%% STREAK BONUS", pct)
+					spawnWorldPopup(pos, label, Color3.fromRGB(255, 224, 96))
+				end
+			end
 			Juice.shake(0.22, 3.0)
 			Juice.rumble(0.28, 0.14)
 			punchFov(3.5)
@@ -657,6 +720,25 @@ function StealFeel.onEvent(kind: string, payload: any)
 				drag = 1.8,
 			})
 			AudioSpatial.playAt("reward", pos, { volume = 0.9, attenuationCurve = "NearField" })
+		elseif fxKind == "egg_warm" and pos then
+			local isMe = payload.userId == nil or payload.userId == localPlayer.UserId
+			if isMe then
+				Juice.shake(0.14, 2.6)
+				punchFov(2.0)
+				local shaved = math.floor(tonumber(payload.shaved) or 2)
+				local luckPct = math.floor((tonumber(payload.luckBonus) or 0) * 100 + 0.5)
+				spawnWorldPopup(pos, string.format("-%ds · +%d%% LUCK", shaved, luckPct), Color3.fromRGB(255, 206, 98))
+			end
+			Vfx.ring(pos + Vector3.new(0, 0.4, 0), Color3.fromRGB(255, 184, 72), 2.6, { duration = 0.45, grow = 2.4, thickness = 0.22 })
+			Vfx.burst(pos + Vector3.new(0, 1.1, 0), Color3.fromRGB(255, 204, 96), {
+				count = 12,
+				speedMin = 3,
+				speedMax = 9,
+				size = 0.65,
+				lifetime = 0.48,
+				drag = 2.0,
+			})
+			AudioSpatial.playAt("reward", pos, { volume = 0.65, attenuationCurve = "NearField" })
 		end
 	end
 end

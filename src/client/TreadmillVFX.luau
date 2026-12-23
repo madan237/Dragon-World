@@ -5,6 +5,7 @@
 -- Everything is created on demand and torn down when speed drops to 0 or the
 -- character respawns.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -227,6 +228,9 @@ function connectPace()
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
 		if not hum then return end
 		local scale = math.clamp(1 + speed / 16, 1, 2.2)
+		if not runTrack or not runTrack.IsPlaying then
+			startRunTrack(char)
+		end
 		if runTrack then runTrack:AdjustSpeed(scale) end
 		for _, track in hum:GetPlayingAnimationTracks() do
 			local n = string.lower(track.Animation.Name)
@@ -281,11 +285,113 @@ local function update()
 	end
 end
 
+type BeltAnim = {
+	part: BasePart,
+	bars: { BasePart },
+	offset: number,
+	span: number,
+}
+
+local belts: { [BasePart]: BeltAnim } = {}
+local beltFolder: Folder? = nil
+local beltConn: RBXScriptConnection? = nil
+local BAR_COUNT = 10
+
+local function ensureBeltFolder(): Folder
+	if beltFolder and beltFolder.Parent then return beltFolder end
+	local f = Instance.new("Folder")
+	f.Name = "DK_TreadmillBeltFX"
+	f.Parent = workspace
+	beltFolder = f
+	return f
+end
+
+local function detachBelt(part: BasePart)
+	local anim = belts[part]
+	if not anim then return end
+	belts[part] = nil
+	for _, bar in anim.bars do
+		if bar.Parent then bar:Destroy() end
+	end
+end
+
+local function attachBelt(inst: Instance)
+	if not inst:IsA("BasePart") then return end
+	if belts[inst] then return end
+	local trimHex = inst:GetAttribute("TrimHex")
+	local trimColor = Color3.fromRGB(245, 196, 81)
+	if type(trimHex) == "string" then
+		local ok, parsed = pcall(Color3.fromHex, trimHex)
+		if ok and parsed then trimColor = parsed end
+	end
+	local f = ensureBeltFolder()
+	local bars: { BasePart } = {}
+	local span = math.max(4, inst.Size.X - 0.8)
+	for i = 1, BAR_COUNT do
+		local bar = Instance.new("Part")
+		bar.Name = "TreadBar"
+		bar.Anchored = true
+		bar.CanCollide = false
+		bar.CanTouch = false
+		bar.CanQuery = false
+		bar.CastShadow = false
+		bar.TopSurface = Enum.SurfaceType.Smooth
+		bar.BottomSurface = Enum.SurfaceType.Smooth
+		bar.Size = Vector3.new(0.45, 0.08, math.max(1, inst.Size.Z - 0.6))
+		if i % 5 == 0 then
+			bar.Color = trimColor
+			bar.Material = Enum.Material.Neon
+		else
+			bar.Color = Color3.fromRGB(76, 76, 88)
+			bar.Material = Enum.Material.SmoothPlastic
+		end
+		bar.Parent = f
+		table.insert(bars, bar)
+	end
+	belts[inst] = {
+		part = inst,
+		bars = bars,
+		offset = 0,
+		span = span,
+	}
+end
+
+local function startBeltLoop()
+	if beltConn then return end
+	for _, inst in CollectionService:GetTagged("DK_TreadmillBelt") do
+		attachBelt(inst)
+	end
+	CollectionService:GetInstanceAddedSignal("DK_TreadmillBelt"):Connect(attachBelt)
+	CollectionService:GetInstanceRemovedSignal("DK_TreadmillBelt"):Connect(function(inst)
+		if inst:IsA("BasePart") then detachBelt(inst) end
+	end)
+	beltConn = RunService.RenderStepped:Connect(function(dt: number)
+		for part, anim in pairs(belts) do
+			if not part.Parent then
+				detachBelt(part)
+			else
+				local v = part:GetAttribute("BeltSpeed")
+				local spd = (typeof(v) == "number") and v or 1.0
+				local span = anim.span
+				anim.offset = (anim.offset + dt * spd) % span
+				local half = span * 0.5
+				local yOff = part.Size.Y * 0.5 + 0.05
+				local cf = part.CFrame
+				for i, bar in anim.bars do
+					local x = ((i - 1) * (span / BAR_COUNT) + anim.offset) % span - half
+					bar.CFrame = cf * CFrame.new(x, yOff, 0)
+				end
+			end
+		end
+	end)
+end
+
 local started = false
 
 function TreadmillVFX.start()
 	if started then return end
 	started = true
+	startBeltLoop()
 	local function read()
 		local v = localPlayer:GetAttribute("TreadmillSpeed")
 		local nextSpeed = (typeof(v) == "number") and v or 0

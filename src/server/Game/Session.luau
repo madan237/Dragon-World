@@ -269,6 +269,10 @@ local function route(player: Player, kind: string, data: any)
 		handleHatch(player, uid)
 	elseif kind == Net.REQ.HATCH_SPEED then
 		Inventory.speedUp(player, data.uid)
+	elseif kind == Net.REQ.WARM_EGG then
+		if type(data.uid) == "string" then
+			Inventory.warmEgg(player, data.uid)
+		end
 	elseif kind == Net.REQ.SELL_EGG then
 		Inventory.sellEgg(player, data.uid)
 	elseif kind == Net.REQ.SELL_DRAGON then
@@ -476,6 +480,9 @@ end
 function Session.start()
 	Kingdoms.hatchHook = handleHatch
 	Kingdoms.penHook = handlePlace
+	Kingdoms.warmHook = function(player: Player, uid: string)
+		Inventory.warmEgg(player, uid)
+	end
 	World.onSteal = function(player: Player)
 		Session.logOnboarding(player, "StoleFirstEgg")
 	end

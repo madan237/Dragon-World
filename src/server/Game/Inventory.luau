@@ -21,6 +21,7 @@ local AtmosphereService = require(script.Parent.Parent.World.Atmosphere)
 local Inventory = {}
 -- Hook set by Session for AnalyticsService onboarding funnel events.
 Inventory.onHatch = nil :: ((Player) -> ())?
+local lastWarmAt: { [number]: number } = {}
 
 function Inventory.summary(profile)
 	local eggs = {}
@@ -36,6 +37,7 @@ function Inventory.summary(profile)
 				readyAt = egg.readyAt,
 				hatchSeconds = Eggs.hatchSeconds(egg),
 				mutation = egg.mutation,
+				luckBonus = egg.luckBonus,
 			})
 		end
 	end
@@ -114,6 +116,7 @@ local function eggSummary(egg: any): any
 		placed = egg.placed == true,
 		incubating = egg.incubating == true,
 		readyAt = egg.readyAt,
+		luckBonus = egg.luckBonus,
 	}
 end
 
@@ -261,6 +264,43 @@ function Inventory.speedUp(player: Player, uid: string): boolean
 	return true
 end
 
+function Inventory.warmEgg(player: Player, uid: string): boolean
+	local profile = Runtime.profile(player.UserId)
+	if not profile or not profile.kingdom then return false end
+	local egg = findEgg(profile, uid)
+	if not egg or egg.placed ~= true or not egg.incubating or egg.hatched then return false end
+	if not inOwnPen(player, profile) then
+		Runtime.toast(player, "Stand inside your kingdom's egg pen to warm this egg.", "bad")
+		return false
+	end
+	local nowClock = os.clock()
+	if nowClock - (lastWarmAt[player.UserId] or 0) < 2.5 then
+		return false
+	end
+	lastWarmAt[player.UserId] = nowClock
+	local nowSec = os.time()
+	egg.readyAt = math.max(nowSec, (egg.readyAt or nowSec) - 2)
+	egg.luckBonus = math.min(0.35, (tonumber(egg.luckBonus) or 0) + 0.03)
+	Profiles.markDirty(player.UserId)
+	local plotId = profile.kingdom.plotId
+	Kingdoms.refreshEggTimer(plotId, egg.uid, egg.readyAt, egg.luckBonus)
+	Net.send(player, Net.EV.EGG, {
+		action = "incubating",
+		egg = { uid = egg.uid, readyAt = egg.readyAt, luckBonus = egg.luckBonus },
+	})
+	local eggPos = Kingdoms.placedEggPosition(plotId, egg.uid) or Kingdoms.penPosition(plotId)
+	if eggPos then
+		Net.broadcast(Net.EV.FX, {
+			kind = "egg_warm",
+			userId = player.UserId,
+			position = eggPos,
+			shaved = 2,
+			luckBonus = egg.luckBonus,
+		})
+	end
+	return true
+end
+
 local function completeHatch(player: Player, profile: any, egg: any, index: number): boolean
 	local sp = Species.get(egg.speciesId)
 	if #profile.dragons >= Config.MAX_DRAGONS then
@@ -270,6 +310,10 @@ local function completeHatch(player: Player, profile: any, egg: any, index: numb
 	local uid = egg.uid
 	local plotId = profile.kingdom and profile.kingdom.plotId
 	local hatchPos = plotId and (Kingdoms.placedEggPosition(plotId, uid) or Kingdoms.hatchPosition(plotId, uid)) or nil
+	if egg.mutation == nil and (tonumber(egg.luckBonus) or 0) > 0 then
+		local bonusChance = math.min(0.65, Config.MUTATION_CHANCE + (tonumber(egg.luckBonus) or 0))
+		egg.mutation = Eggs.rollMutation(function() return math.random() end, { chance = bonusChance })
+	end
 	egg.hatched = true
 	table.remove(profile.eggs, index)
 	local dragon = {

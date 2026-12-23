@@ -77,6 +77,7 @@ World.nestsByRegion = {} :: { [number]: { Nest } }
 World.eggById = {} :: { [string]: any }
 -- userId -> stack of carried eggs (1..Config.STOLEN_EGG_STACK_MAX)
 World.carried = {} :: { [number]: { any } }
+World.stealStreak = {} :: { [number]: number }
 World.traps = {} :: { [string]: any }
 World.trapCount = {} :: { [number]: number }
 World.trapRestockAt = {} :: { [number]: number }
@@ -858,7 +859,7 @@ local function cargoPayload(userId: number): any
 		if not egg.safeCleared then allSafe = false end
 		table.insert(list, { uid = egg.uid, speciesId = egg.speciesId, rarity = egg.rarity, sizeClass = egg.sizeClass, mutation = egg.mutation })
 	end
-	return { eggs = list, count = #list, safe = allSafe, traps = World.trapCount[userId] or Config.BEAR_TRAP_COUNT }
+	return { eggs = list, count = #list, safe = allSafe, traps = World.trapCount[userId] or Config.BEAR_TRAP_COUNT, streak = World.stealStreak[userId] or 0 }
 end
 
 local function sendCargo(player: Player)
@@ -949,6 +950,9 @@ function World.dropEgg(player: Player, reason: string)
 	local stack = World.carried[player.UserId]
 	if not stack or #stack == 0 then return end
 	World.carried[player.UserId] = nil
+	if reason == "caught" then
+		World.stealStreak[player.UserId] = 0
+	end
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local pos = root and root.Position or stack[1].model:GetPivot().Position
@@ -965,7 +969,7 @@ function World.dropEgg(player: Player, reason: string)
 			setGuardianState(nest.guardian, "return")
 		end
 	end
-	Net.broadcast(Net.EV.FX, { kind = "egg_drop", position = pos, reason = reason })
+	Net.broadcast(Net.EV.FX, { kind = "egg_drop", position = pos, reason = reason, userId = player.UserId })
 	sendCargo(player)
 end
 
@@ -1154,11 +1158,26 @@ function World.placeEgg(player: Player): boolean
 		nest.guardian.target = nil
 		setGuardianState(nest.guardian, "return")
 	end
+	local streak = (World.stealStreak[player.UserId] or 0) + 1
+	World.stealStreak[player.UserId] = streak
+	local mult = math.min(2.0, 1.0 + math.max(0, streak - 1) * 0.25)
+	local baseBonus = math.max(15, math.floor(Eggs.value(stored) * 0.25))
+	local bonusGold = math.floor(baseBonus * mult)
+	Runtime.addCoins(player.UserId, bonusGold)
+	if mult > 1.0 then
+		stored.luckBonus = math.min(0.35, (stored.luckBonus or 0) + (mult - 1.0) * 0.15)
+	end
 	sendCargo(player)
 	Kingdoms.rebuild(plotId)
 	local eggPos = Kingdoms.placedEggPosition(plotId, stored.uid) or Kingdoms.penPosition(plotId) or root.Position
-	Net.broadcast(Net.EV.FX, { kind = "egg_placed", position = eggPos })
-	Net.send(player, Net.EV.TOAST, { text = "Egg placed in your pen! Incubating now...", kind = "good" })
+	Net.broadcast(Net.EV.FX, { kind = "egg_placed", position = eggPos, userId = player.UserId, streak = streak, streakMult = mult, bonusGold = bonusGold })
+	if streak >= 2 then
+		local pct = math.floor((mult - 1.0) * 100 + 0.5)
+		local luckPct = math.floor((stored.luckBonus or 0) * 100 + 0.5)
+		Net.send(player, Net.EV.TOAST, { text = string.format("Egg placed! +%d%% STREAK BONUS (+%d G · +%d%% Hatch Luck)", pct, bonusGold, luckPct), kind = "good" })
+	else
+		Net.send(player, Net.EV.TOAST, { text = string.format("Egg placed (+%d G)! Press [E] to warm it for faster hatch & luck.", bonusGold), kind = "good" })
+	end
 	return true
 end
 
@@ -1494,6 +1513,7 @@ function World.releasePlayer(userId: number)
 	World.trapRestockAt[userId] = nil
 	World.trapReadyAt[userId] = nil
 	World.carried[userId] = nil
+	World.stealStreak[userId] = nil
 end
 
 return World

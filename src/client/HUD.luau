@@ -2363,12 +2363,14 @@ function HUD.setCargo(cargo: any)
 		local first = eggs[1] or (cargo and cargo.egg)
 		local sp = first and Species.get(first.speciesId) or nil
 		local mutPrefix = (first and first.mutation and (string.upper(first.mutation) .. " ")) or ""
+		local streak = (cargo and tonumber(cargo.streak)) or 0
+		local streakTag = streak >= 2 and ("  ·  STREAK x" .. tostring(streak)) or ""
 		cargoFrame.Visible = true
 		if isSafe then
-			cargoLabel.Text = count .. (count == 1 and " EGG" or " EGGS") .. (sp and ("  ·  " .. mutPrefix .. string.upper(sp.name)) or "") .. "  ·  RETURN TO PEN"
+			cargoLabel.Text = count .. (count == 1 and " EGG" or " EGGS") .. (sp and ("  ·  " .. mutPrefix .. string.upper(sp.name)) or "") .. streakTag .. "  ·  RETURN TO PEN"
 			cargoLabel.TextColor3 = GREEN
 		else
-			cargoLabel.Text = count .. (count == 1 and " EGG" or " EGGS") .. (sp and ("  ·  " .. mutPrefix .. string.upper(sp.name)) or "") .. "  ·  RUN TO SAFE LINE"
+			cargoLabel.Text = count .. (count == 1 and " EGG" or " EGGS") .. (sp and ("  ·  " .. mutPrefix .. string.upper(sp.name)) or "") .. streakTag .. "  ·  RUN TO SAFE LINE"
 			cargoLabel.TextColor3 = GOLD
 		end
 	else

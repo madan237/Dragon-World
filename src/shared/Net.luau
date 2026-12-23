@@ -16,6 +16,7 @@ Net.REQ = {
 	STEAL = "steal",
 	PLACE_EGG = "placeEgg",
 	HATCH = "hatch",
+	WARM_EGG = "warmEgg",
 	HATCH_SPEED = "hatchSpeed",
 	SELL_EGG = "sellEgg",
 	SELL_DRAGON = "sellDragon",
