@@ -58,7 +58,7 @@ end
 Families.List = {
 	-- Region 1: Beginner Wildlands (12)
 	f(1, "mossmaw", "Mossmaw", "Mossback Drake", "Verdant", "drake",
-		{ "#57CC6A", "#C8F06B", "#25602F", "#8FE07A" }, "Mossy Hollow", 1, 3, "Mossmaw the Grovekeeper", 24, 21,
+		{ "#3D9E52", "#9EC95B", "#1E4D28", "#74C968" }, "Mossy Hollow", 1, 3, "Mossmaw the Grovekeeper", 24, 21,
 		{ "Mossmaw Whelp", "Fernhorn Grazer", "Verdant Bulwark" }, "Moss-covered antlers"),
 	f(1, "emberwing", "Emberwing", "Cinder Finch Drake", "Ember", "wyvern",
 		{ "#FF7138", "#FFC24D", "#7C1F16", "#FFD98A" }, "Sunbaked Burrow", 2, 2, "Emberwing the First Spark", 18, 23,

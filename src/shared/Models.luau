@@ -223,7 +223,7 @@ Models.DRAGONS = {
 local templates: { [string]: any } = {}
 local blenderTemplates: { [string]: any } = {}
 
-local function configureVisualParts(inst: Instance, tint: Color3?, isTree: boolean?)
+local function configureVisualParts(inst: Instance, tint: Color3?, isTree: boolean?, isEgg: boolean?)
 	local function applyPart(p: BasePart)
 		p.Anchored = true
 		p.CanCollide = false
@@ -232,13 +232,16 @@ local function configureVisualParts(inst: Instance, tint: Color3?, isTree: boole
 		p.CastShadow = true
 		if tint then
 			local lower = string.lower(p.Name)
-			local skipTint = isTree and (
+			local skipTint = (isTree and (
 				lower:find("trunk", 1, true) ~= nil
 				or lower:find("bark", 1, true) ~= nil
 				or lower:find("root", 1, true) ~= nil
 				or lower:find("wood", 1, true) ~= nil
 				or lower:find("snow", 1, true) ~= nil
-			)
+			)) or (isEgg and (
+				lower:find("nest", 1, true) ~= nil
+				or lower:find("rock", 1, true) ~= nil
+			))
 			if not skipTint then
 				local untextured = p:IsA("MeshPart") and p.TextureID == ""
 				p.Color = p.Color:Lerp(tint, untextured and 0.65 or 0.35)
@@ -337,8 +340,10 @@ function Models.applyDragonColors(
 			or lower:find("mane", 1, true)
 		then
 			p.Color = wingColor
+			p.Material = Enum.Material.SmoothPlastic
 		else
 			p.Color = primary
+			p.Material = Enum.Material.SmoothPlastic
 		end
 	end
 
@@ -401,7 +406,7 @@ function Models.cloneBlender(assetName: string, tint: Color3?): Instance?
 	local tpl = Models.resolveBlender(assetName)
 	if not tpl then return nil end
 	local copy = tpl:Clone()
-	configureVisualParts(copy, tint, assetName:sub(1, 5) == "Tree_")
+	configureVisualParts(copy, tint, assetName:sub(1, 5) == "Tree_", assetName:sub(1, 4) == "Egg_")
 	return copy
 end
 
@@ -623,45 +628,56 @@ function Models.place(key: string, parent: Instance, pos: Vector3, height: numbe
 end
 
 -- Place a sculpted egg with its base at `bottomCenter`, `height` studs tall.
--- Prioritizes BlenderAssets when present and returns a BasePart handle.
-function Models.egg(parent: Instance, bottomCenter: Vector3, height: number, tint: Color3?, runeStyle: boolean?): BasePart?
+-- Prioritizes BlenderAssets when present and returns a strictly upright BasePart handle.
+function Models.egg(parent: Instance, bottomCenter: Vector3, height: number, tint: Color3?, runeStyle: boolean?, tierHeight: number?): BasePart?
 	local key = runeStyle and "rune_egg" or "egg"
 	local defaultName = Models.BLENDER_KEY_MAP[key] or key
 	local blenderName = defaultName
-	if height <= 1.35 then
+	local pickH = tierHeight or height
+	if pickH <= 1.35 then
 		blenderName = "Egg_Tiny"
-	elseif height <= 2.05 then
+	elseif pickH <= 2.05 then
 		blenderName = "Egg_Small"
-	elseif height <= 3.05 then
+	elseif pickH <= 3.05 then
 		blenderName = "Egg_Medium"
-	elseif height <= 5.05 then
+	elseif pickH <= 5.05 then
 		blenderName = "Egg_Large"
-	elseif height <= 8.05 then
+	elseif pickH <= 8.05 then
 		blenderName = "Egg_Titan"
 	else
 		blenderName = "Egg_Colossal"
 	end
-	local blenderPlaced = Models.placeBlender(blenderName, parent, bottomCenter, height, math.rad(18), tint)
+	local yaw = math.rad(18)
+	local blenderPlaced = Models.placeBlender(blenderName, parent, bottomCenter, height, yaw, tint)
 	if not blenderPlaced and blenderName ~= defaultName then
-		blenderPlaced = Models.placeBlender(defaultName, parent, bottomCenter, height, math.rad(18), tint)
+		blenderPlaced = Models.placeBlender(defaultName, parent, bottomCenter, height, yaw, tint)
 	end
 	if blenderPlaced then
 		if blenderPlaced:IsA("BasePart") then
 			return blenderPlaced
 		elseif blenderPlaced:IsA("Model") then
-			local rootPart = blenderPlaced.PrimaryPart or blenderPlaced:FindFirstChildWhichIsA("BasePart", true)
-			if rootPart then
-				for _, d in blenderPlaced:GetDescendants() do
-					if d:IsA("BasePart") and d ~= rootPart then
-						local weld = Instance.new("WeldConstraint")
-						weld.Part0 = rootPart
-						weld.Part1 = d
-						weld.Parent = rootPart
-					end
+			local bboxCF, _ = blenderPlaced:GetBoundingBox()
+			local eggRoot = Instance.new("Part")
+			eggRoot.Name = "EggRoot"
+			eggRoot.Size = Vector3.new(1, 1, 1)
+			eggRoot.Transparency = 1
+			eggRoot.Anchored = true
+			eggRoot.CanCollide = false
+			eggRoot.CanQuery = false
+			eggRoot.CanTouch = false
+			eggRoot.CastShadow = false
+			eggRoot.CFrame = CFrame.new(bboxCF.Position) * CFrame.Angles(0, yaw, 0)
+			eggRoot.Parent = blenderPlaced
+			for _, d in blenderPlaced:GetDescendants() do
+				if d:IsA("BasePart") and d ~= eggRoot then
+					local weld = Instance.new("WeldConstraint")
+					weld.Part0 = eggRoot
+					weld.Part1 = d
+					weld.Parent = eggRoot
 				end
-				return rootPart
 			end
-			blenderPlaced:Destroy()
+			blenderPlaced.PrimaryPart = eggRoot
+			return eggRoot
 		end
 	end
 	local part = Models.create(key)
@@ -669,7 +685,7 @@ function Models.egg(parent: Instance, bottomCenter: Vector3, height: number, tin
 	if not part or not def then return nil end
 	local scale = height / def.size.Y
 	part.Size = def.size * scale
-	part.CFrame = CFrame.new(bottomCenter + Vector3.new(0, height * 0.5, 0)) * CFrame.Angles(0, math.rad(18), 0)
+	part.CFrame = CFrame.new(bottomCenter + Vector3.new(0, height * 0.5, 0)) * CFrame.Angles(0, yaw, 0)
 	if tint then part.Color = tint end
 	part.Parent = parent
 	return part

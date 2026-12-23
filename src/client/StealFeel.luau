@@ -38,6 +38,10 @@ local returnStart: Attachment? = nil
 local returnEnd: Attachment? = nil
 local escapeGui: ScreenGui? = nil
 local escapeStrokes: { UIStroke } = {}
+local stealStreak = 0
+local heatGui: BillboardGui? = nil
+local heatLabel: TextLabel? = nil
+local heatStroke: UIStroke? = nil
 local fov = 70
 local fovPunch = 0
 local guardGuis: { [string]: BillboardGui } = {}
@@ -278,6 +282,68 @@ local function ensureRunnerFx()
 	end
 end
 
+local function updateHeatCue()
+	if carrying <= 0 then
+		if heatGui then heatGui.Enabled = false end
+		return
+	end
+	local char = character()
+	local anchor = (char and char:FindFirstChild("Head") :: BasePart?) or rootPart()
+	if not anchor then return end
+	if not heatGui or heatGui.Parent ~= anchor then
+		if heatGui then heatGui:Destroy() end
+		local bb = Instance.new("BillboardGui")
+		bb.Name = "DK_HeatCue"
+		bb.Size = UDim2.fromOffset(148, 28)
+		bb.StudsOffset = Vector3.new(0, 2.8, 0)
+		bb.AlwaysOnTop = false
+		bb.MaxDistance = 70
+		bb.Adornee = anchor
+		bb.Parent = anchor
+		local pill = Instance.new("Frame")
+		pill.Size = UDim2.fromScale(1, 1)
+		pill.BackgroundColor3 = Color3.fromRGB(18, 16, 26)
+		pill.BackgroundTransparency = 0.18
+		pill.Parent = bb
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 14)
+		corner.Parent = pill
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness = 2
+		stroke.Color = Color3.fromRGB(255, 208, 92)
+		stroke.Parent = pill
+		local lbl = Instance.new("TextLabel")
+		lbl.Size = UDim2.fromScale(1, 1)
+		lbl.BackgroundTransparency = 1
+		lbl.Font = Enum.Font.GothamBlack
+		lbl.TextSize = 12
+		lbl.TextColor3 = Color3.fromRGB(255, 238, 178)
+		lbl.Text = ""
+		lbl.Parent = pill
+		heatGui = bb
+		heatLabel = lbl
+		heatStroke = stroke
+	end
+	if heatGui and heatLabel and heatStroke then
+		local accent: Color3
+		local text: string
+		if safeCleared then
+			accent = Color3.fromRGB(112, 244, 178)
+			text = stealStreak > 0 and ("SAFE · STREAK x" .. stealStreak) or "SAFE · RUN TO PEN"
+		elseif carrying >= 2 then
+			accent = Color3.fromRGB(255, 118, 96)
+			text = stealStreak > 0 and ("HIGH HEAT x" .. stealStreak .. " · " .. carrying .. " EGGS") or ("HIGH HEAT · " .. carrying .. " EGGS")
+		else
+			accent = Color3.fromRGB(255, 208, 92)
+			text = stealStreak > 0 and ("HOT STREAK x" .. stealStreak) or "HOT RUN · ESCAPE!"
+		end
+		heatLabel.Text = text
+		heatLabel.TextColor3 = accent:Lerp(Color3.new(1, 1, 1), 0.25)
+		heatStroke.Color = accent
+		heatGui.Enabled = true
+	end
+end
+
 function StealFeel.setCarry(count: number, speciesColor: Color3?, isSafe: boolean?)
 	carrying = math.max(0, math.floor(count))
 	safeCleared = isSafe == true
@@ -285,6 +351,7 @@ function StealFeel.setCarry(count: number, speciesColor: Color3?, isSafe: boolea
 		carryColor = speciesColor
 	end
 	syncPenPrompts()
+	updateHeatCue()
 	if carrying > 0 then
 		ensureRunnerFx()
 		ensureReturnBeam()
@@ -314,6 +381,9 @@ end
 localPlayer.CharacterAdded:Connect(function()
 	trail = nil
 	blaze = nil
+	heatGui = nil
+	heatLabel = nil
+	heatStroke = nil
 	destroyReturnBeam()
 	fov = 70
 	fovPunch = 0
@@ -321,6 +391,7 @@ localPlayer.CharacterAdded:Connect(function()
 		task.defer(function()
 			ensureRunnerFx()
 			ensureReturnBeam()
+			updateHeatCue()
 		end)
 	end
 end)
@@ -559,13 +630,20 @@ function StealFeel.onEvent(kind: string, payload: any)
 				end
 			end
 		elseif fxKind == "safe_relief" and payload.userId == localPlayer.UserId then
+			safeCleared = true
+			updateHeatCue()
 			AudioSpatial.setChaseTension(0)
 			if pos then
 				AudioSpatial.playAt("reward", pos, { volume = 0.85, attenuationCurve = "NearField" })
 			else
 				Sfx.play("reward", 0.85)
 			end
+		elseif fxKind == "egg_drop" and payload.reason == "caught" then
+			stealStreak = 0
+			updateHeatCue()
 		elseif fxKind == "egg_placed" and pos then
+			stealStreak += 1
+			updateHeatCue()
 			Juice.shake(0.22, 3.0)
 			Juice.rumble(0.28, 0.14)
 			punchFov(3.5)

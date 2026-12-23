@@ -67,6 +67,8 @@ type Nest = {
 	guardian: Guardian,
 	restockAt: number,
 	model: Model,
+	glowRing: BasePart?,
+	prompt: ProximityPrompt?,
 }
 
 World.regionsReady = {}
@@ -372,6 +374,30 @@ end
 local GOLD = Color3.fromRGB(255, 205, 96)
 local WHITE_GOLD = Color3.fromRGB(255, 240, 200)
 local SPARKLE_TEX = "rbxasset://textures/particles/sparkles_main.dds"
+local WILD_EGG_SCALE = 1.4
+
+local function groundSurfaceY(x: number, z: number, fallbackY: number): number
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { Workspace.Terrain }
+	local hit = Workspace:Raycast(Vector3.new(x, fallbackY + 40, z), Vector3.new(0, -100, 0), params)
+	if hit then
+		return hit.Position.Y
+	end
+	return fallbackY
+end
+
+local function eggShell(model: Model): BasePart?
+	local primary = model.PrimaryPart
+	if primary and primary:IsA("BasePart") then
+		return primary
+	end
+	local found = model:FindFirstChild("Shell", true)
+	if found and found:IsA("BasePart") then
+		return found
+	end
+	return model:FindFirstChildWhichIsA("BasePart", true)
+end
 
 -- Every nest egg is celestial: rarity sets the shell polish, gold trim, runes,
 -- halo, sparkles and (for the rarest) a light pillar visible across the region.
@@ -391,8 +417,9 @@ local function buildEggVisual(parent: Instance, speciesId: string, mutation: str
 		model:SetAttribute("Mutation", mutation)
 	end
 	CollectionService:AddTag(model, "DK_CelestialEgg")
-	-- Section 6 size-tiered egg height (Tiny 0.8-1.2 .. Colossal 8-12 studs).
-	local h = math.clamp(design.height, 0.8, 12.0)
+	-- Section 6 size-tiered egg height scaled 1.4x for clearer wild-nest sightlines.
+	local baseH = math.clamp(design.height, 0.8, 12.0)
+	local h = baseH * WILD_EGG_SCALE
 	local w = h * 0.72
 	local shellMaterial = Enum.Material.SmoothPlastic
 	if tier >= 7 then
@@ -405,14 +432,27 @@ local function buildEggVisual(parent: Instance, speciesId: string, mutation: str
 	local blenderFolder = ReplicatedStorage:FindFirstChild("BlenderAssets")
 	local sculpted: BasePart? = nil
 	if blenderFolder and (blenderFolder:FindFirstChild("Egg_Medium") or blenderFolder:FindFirstChild("Egg_Small") or blenderFolder:FindFirstChild("Egg_Tiny")) then
-		sculpted = Models.egg(model, Vector3.zero, h, design.shellColor, tier < 4)
+		sculpted = Models.egg(model, Vector3.zero, h, design.shellColor, tier < 4, baseH)
 	end
 	local body: BasePart
 	if sculpted then
 		body = sculpted
-		body.Name = "Shell"
-		body.Transparency = 0
-		if tier >= 5 then body.Reflectance = 0.14 end
+		if sculpted.Name == "EggRoot" then
+			if tier >= 5 then
+				for _, d in model:GetDescendants() do
+					if d:IsA("BasePart") and d ~= sculpted and d.Transparency < 0.95 then
+						local lower = string.lower(d.Name)
+						if not lower:find("nest", 1, true) and not lower:find("rock", 1, true) then
+							d.Reflectance = 0.14
+						end
+					end
+				end
+			end
+		else
+			body.Name = "Shell"
+			body.Transparency = 0
+			if tier >= 5 then body.Reflectance = 0.14 end
+		end
 	else
 		local ball = Build.ball(model, CFrame.new(0, h * 0.5, 0), Vector3.new(w, h, w), design.shellColor, shellMaterial)
 		ball.Name = "Shell"
@@ -519,7 +559,18 @@ local function buildEggVisual(parent: Instance, speciesId: string, mutation: str
 		local mutColor = Color3.fromHex(mutInfo.colorHex)
 		local outlineColor = Color3.fromHex(mutInfo.outlineHex)
 		local particleColor = Color3.fromHex(mutInfo.particleHex)
-		body.Color = body.Color:Lerp(mutColor, 0.45)
+		if body.Name == "EggRoot" then
+			for _, d in model:GetDescendants() do
+				if d:IsA("BasePart") and d ~= body and d.Transparency < 0.95 then
+					local lower = string.lower(d.Name)
+					if not lower:find("nest", 1, true) and not lower:find("rock", 1, true) then
+						d.Color = d.Color:Lerp(mutColor, 0.45)
+					end
+				end
+			end
+		else
+			body.Color = body.Color:Lerp(mutColor, 0.45)
+		end
 		local hl = Instance.new("Highlight")
 		hl.Name = "MutationHighlight"
 		hl.FillColor = mutColor
@@ -589,7 +640,9 @@ function World.createNest(regionId: number, slot: number)
 	local id = "n" .. regionId .. "_" .. slot
 	if World.nests[id] then return World.nests[id] end
 	local region = Regions.get(regionId)
-	local pos = World.nestPosition(regionId, slot)
+	local rawPos = World.nestPosition(regionId, slot)
+	local surfaceY = groundSurfaceY(rawPos.X, rawPos.Z, rawPos.Y)
+	local pos = Vector3.new(rawPos.X, surfaceY, rawPos.Z)
 	local families = {}
 	for _, family in Families.List do
 		if family.regionId == regionId then table.insert(families, family) end
@@ -601,35 +654,49 @@ function World.createNest(regionId: number, slot: number)
 	model.Parent = folder
 
 	local rng = Util.rng("nest_" .. id)
-	-- Nest bowl: woven branches and stones, deliberately irregular.
+	-- Strictly horizontal nest bowl seated flush on terrain (zero pitch/roll; yaw only).
+	local pad = Build.cyl(model, CFrame.new(pos + Vector3.new(0, 0.35, 0)), 0.7, 20, Color3.fromRGB(74, 58, 40), Enum.Material.Ground)
+	pad.Name = "NestPad"
+	local bed = Build.cyl(model, CFrame.new(pos + Vector3.new(0, 0.62, 0)), 0.52, 14.5, Color3.fromRGB(92, 74, 50), Enum.Material.Ground)
+	bed.Name = "NestBed"
+	-- Subtle rarity-colored shimmer ring inside the nest bowl (pulsed by client EggFX).
+	local glowRing = Build.cyl(model, CFrame.new(pos + Vector3.new(0, 0.68, 0)), 0.16, 15.2, Color3.fromHex(family.palette[2]), Enum.Material.Neon)
+	glowRing.Name = "NestGlowRing"
+	glowRing.Transparency = 0.62
+	glowRing.CanCollide = false
+	glowRing.CanQuery = false
+	glowRing.CastShadow = false
+	-- Woven rim branches and stones around the flat bowl.
 	for i = 1, 12 do
 		local a = i / 12 * math.pi * 2
-		local r = 7 + rng() * 2
-		Build.cyl(model, CFrame.new(math.cos(a) * r, 0.8, math.sin(a) * r) * CFrame.Angles(0, -a, math.rad(80 + rng() * 14)), 9 + rng() * 4, 0.7, Color3.fromRGB(96, 72, 48), Enum.Material.Wood)
+		local r = 7.4 + rng() * 1.6
+		Build.cyl(model, CFrame.new(pos + Vector3.new(math.cos(a) * r, 0.78, math.sin(a) * r)) * CFrame.Angles(0, -a, math.rad(82 + rng() * 8)), 7.5 + rng() * 3, 0.65, Color3.fromRGB(96, 72, 48), Enum.Material.Wood)
 	end
 	for _ = 1, 9 do
 		local a = rng() * math.pi * 2
-		Build.ball(model, CFrame.new(math.cos(a) * (9 + rng() * 3), 0.5, math.sin(a) * (9 + rng() * 3)), Vector3.new(2 + rng() * 2, 1.2, 2 + rng() * 2), Color3.fromRGB(128, 122, 108):Lerp(Color3.fromRGB(88, 84, 74), rng()), Enum.Material.Rock)
+		local r = 9.2 + rng() * 2.4
+		Build.ball(model, CFrame.new(pos + Vector3.new(math.cos(a) * r, 0.52, math.sin(a) * r)), Vector3.new(2 + rng() * 1.8, 1.1, 2 + rng() * 1.8), Color3.fromRGB(128, 122, 108):Lerp(Color3.fromRGB(88, 84, 74), rng()), Enum.Material.Rock)
 	end
-	Build.cyl(model, CFrame.new(0, 0.4, 0), 1.2, 22, Color3.fromRGB(74, 58, 40), Enum.Material.Ground)
 	-- Perch rocks for the guardian.
 	for _ = 1, 3 do
 		local a = rng() * math.pi * 2
-		Build.ball(model, CFrame.new(math.cos(a) * 14, 1.2, math.sin(a) * 14), Vector3.new(5 + rng() * 3, 3 + rng() * 2, 5 + rng() * 3), Color3.fromRGB(104, 100, 92), Enum.Material.Rock)
+		Build.ball(model, CFrame.new(pos + Vector3.new(math.cos(a) * 14, 1.1, math.sin(a) * 14)), Vector3.new(5 + rng() * 3, 2.8 + rng() * 1.8, 5 + rng() * 3), Color3.fromRGB(104, 100, 92), Enum.Material.Rock)
 	end
-	-- Family banner tells you whose clutch this is.
+	-- Family banner and nameplate anchored cleanly beside the nest.
 	Build.banner(model, pos + Vector3.new(-11, 0, -8), Color3.fromHex(family.palette[1]), Color3.fromHex(family.palette[2]), 10)
-	Build.sign(model, CFrame.new(0, 2.6, 12) * CFrame.Angles(0, math.pi, 0), Vector2.new(14, 2.4), family.name .. "  ·  " .. family.guardianName, Color3.fromRGB(52, 46, 40), Color3.fromRGB(240, 226, 196))
+	Build.sign(model, CFrame.new(pos + Vector3.new(0, 2.6, 12)) * CFrame.Angles(0, math.pi, 0), Vector2.new(14, 2.4), family.name .. "  ·  " .. family.guardianName, Color3.fromRGB(52, 46, 40), Color3.fromRGB(240, 226, 196))
 
 	local eggHolder = Instance.new("Folder")
 	eggHolder.Name = "Eggs"
 	eggHolder.Parent = model
 
 	-- Guardian root marker (visuals are built by the client from species data).
+	local guardSurfaceY = groundSurfaceY(pos.X + 10, pos.Z + 10, surfaceY)
+	local guardHome = Vector3.new(pos.X + 10, guardSurfaceY + 2, pos.Z + 10)
 	local guardianRoot = Build.part({
 		name = "GuardianRoot",
 		size = Vector3.new(4, 4, 4),
-		cf = CFrame.new(pos + Vector3.new(10, 4, 10)),
+		cf = CFrame.new(guardHome + Vector3.new(0, 2, 0)),
 		color = Color3.new(1, 1, 1),
 		transparency = 1,
 		material = Enum.Material.SmoothPlastic,
@@ -644,7 +711,7 @@ function World.createNest(regionId: number, slot: number)
 	local guardian: Guardian = {
 		nestId = id,
 		root = guardianRoot,
-		home = pos + Vector3.new(10, 2, 10),
+		home = guardHome,
 		state = "sleep",
 		target = nil,
 		speciesId = guardianSpecies.id,
@@ -668,6 +735,8 @@ function World.createNest(regionId: number, slot: number)
 		guardian = guardian,
 		restockAt = 0,
 		model = model,
+		glowRing = glowRing,
+		prompt = nil,
 	}
 	World.nests[id] = nest
 	World.nestsByRegion[regionId] = World.nestsByRegion[regionId] or {}
@@ -697,29 +766,6 @@ function World.createNest(regionId: number, slot: number)
 	return nest
 end
 
-local function groundSurfaceY(x: number, z: number, fallbackY: number): number
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { Workspace.Terrain }
-	local hit = Workspace:Raycast(Vector3.new(x, fallbackY + 40, z), Vector3.new(0, -100, 0), params)
-	if hit then
-		return hit.Position.Y
-	end
-	return fallbackY
-end
-
-local function eggShell(model: Model): BasePart?
-	local primary = model.PrimaryPart
-	if primary and primary:IsA("BasePart") then
-		return primary
-	end
-	local found = model:FindFirstChild("Shell", true)
-	if found and found:IsA("BasePart") then
-		return found
-	end
-	return model:FindFirstChildWhichIsA("BasePart", true)
-end
-
 function World.restockNest(nest: Nest, immediate: boolean, forcedRng: (() -> number)?)
 	if nest.egg then return end
 	if not immediate and now() < nest.restockAt then return end
@@ -730,11 +776,22 @@ function World.restockNest(nest: Nest, immediate: boolean, forcedRng: (() -> num
 	local holder = nest.model:FindFirstChild("Eggs") :: Folder
 	local visual = buildEggVisual(holder, species.id, mutation)
 	local design = Eggs.design(species.id)
-	local h = math.clamp(design.height, 0.8, 12.0)
+	local tier = Rarities.get(species.rarity).tier
+	local mutInfo = Eggs.mutationInfo(mutation)
+	local baseH = math.clamp(design.height, 0.8, 12.0)
+	local h = baseH * WILD_EGG_SCALE
 	local surfaceY = groundSurfaceY(nest.position.X, nest.position.Z, nest.position.Y)
-	local targetY = surfaceY + 0.35
-	visual:PivotTo(CFrame.new(nest.position.X, targetY + h * 0.5, nest.position.Z))
-	Models.snapToGround(visual, targetY)
+	local nestTopY = surfaceY + 0.88
+	local targetY = nestTopY - 0.18
+	local eggYaw = math.rad(18)
+	visual:PivotTo(CFrame.new(nest.position.X, targetY + h * 0.5, nest.position.Z) * CFrame.Angles(0, eggYaw, 0))
+	Models.snapToGround(visual, targetY, eggYaw)
+	if nest.glowRing then
+		nest.glowRing.Color = mutInfo and Color3.fromHex(mutInfo.outlineHex) or design.accentColor
+		nest.glowRing.Transparency = math.clamp(0.72 - tier * 0.045 - (mutation and 0.12 or 0), 0.25, 0.72)
+		nest.glowRing:SetAttribute("RarityTier", tier)
+		nest.glowRing:SetAttribute("Mutated", mutation ~= nil)
+	end
 	if nest.regionId == 1 then
 		local bboxCF, bboxSize = visual:GetBoundingBox()
 		local minY = bboxCF.Position.Y - bboxSize.Y * 0.5
@@ -1031,6 +1088,7 @@ function World.steal(player: Player, nestId: string): boolean
 	table.insert(stack, egg)
 	local shell = eggShell(egg.model)
 	if shell then shell.Anchored = true; shell.CanCollide = false end
+	if nest.glowRing then nest.glowRing.Transparency = 1 end
 	local guardian = nest.guardian
 	guardian.target = player.UserId
 	guardian.wakeAt = now() + Config.GUARDIAN_WAKE_DELAY
