@@ -434,7 +434,6 @@ function Render.buildRig(root: BasePart, speciesId: string, scale: number, pursu
 	model.Parent = root
 	local s = scale
 	local c = sp.colors
-	local dark = c.deep
 	local phase = (sp.globalIndex % 17) / 17 * math.pi * 2
 	local baseEnergy = 0
 	if root.Name == "HatchRevealRoot" then
@@ -478,106 +477,119 @@ function Render.buildRig(root: BasePart, speciesId: string, scale: number, pursu
 		usedMesh = buildMeshRig(rig, model, sp, tier, s, celColor)
 	end
 	if not usedMesh then
-	local M = Enum.Material.SmoothPlastic
-	-- torso
-	local torso = part(model, "torso", Vector3.new(3.2, 2.6, 5.2) * s * plan.torso, c.primary, M)
+	local function soften(col: Color3, maxSat: number, floorVal: number, ceilVal: number): Color3
+		local h, sat, val = col:ToHSV()
+		return Color3.fromHSV(h, math.min(sat, maxSat), math.clamp(val, floorVal, ceilVal))
+	end
+	local scaleCol = soften(c.primary, 0.56, 0.24, 0.80)
+	local bellyCol = soften(c.secondary, 0.34, 0.58, 0.88)
+	local hornCol = soften(c.deep, 0.36, 0.16, 0.42)
+	local wingMemCol = soften(c.secondary, 0.48, 0.34, 0.72)
+	local trimCol = soften(c.accent, 0.65, 0.48, 0.88)
+	local eyeCol = c.accent
+	local M_SCALE = Enum.Material.Pebble
+	local M_SOFT = Enum.Material.SmoothPlastic
+	local M_HORN = Enum.Material.Slate
+	local M_TRIM = Enum.Material.Metal
+	-- torso & belly
+	local torso = part(model, "torso", Vector3.new(3.2, 2.6, 5.2) * s * plan.torso, scaleCol, M_SCALE)
 	rig.parts.torso = torso
-	local belly = part(model, "belly", Vector3.new(2.4, 1.4, 4.4) * s * plan.torso, c.secondary, M)
+	local belly = part(model, "belly", Vector3.new(2.4, 1.4, 4.4) * s * plan.torso, bellyCol, M_SOFT)
 	rig.parts.belly = belly
 	-- neck + head
 	local neckLen = 2.6 * s * plan.neck
-	local neck = part(model, "neck", Vector3.new(1.5, 1.5, neckLen) * s * 0.9, c.primary, M)
+	local neck = part(model, "neck", Vector3.new(1.5, 1.5, neckLen) * s * 0.9, scaleCol, M_SCALE)
 	rig.parts.neck = neck
 	local headCount = hasExtra(plan, "multihead") and 3 or 1
 	for i = 1, headCount do
-		local head = part(model, "head" .. i, Vector3.new(1.9, 1.7, 2.2) * s * plan.head, c.primary, M)
-		local snout = part(model, "snout" .. i, Vector3.new(1.2, 0.8, 1.4) * s * plan.head, c.secondary, M)
-		local eyeL = part(model, "eyeL" .. i, Vector3.new(0.28, 0.28, 0.28) * s, c.accent, Enum.Material.Neon)
-		local eyeR = part(model, "eyeR" .. i, Vector3.new(0.28, 0.28, 0.28) * s, c.accent, Enum.Material.Neon)
+		local head = part(model, "head" .. i, Vector3.new(1.9, 1.7, 2.2) * s * plan.head, scaleCol, M_SCALE)
+		local snout = part(model, "snout" .. i, Vector3.new(1.2, 0.8, 1.4) * s * plan.head, bellyCol, M_SOFT)
+		local eyeL = part(model, "eyeL" .. i, Vector3.new(0.28, 0.28, 0.28) * s, eyeCol, Enum.Material.Neon)
+		local eyeR = part(model, "eyeR" .. i, Vector3.new(0.28, 0.28, 0.28) * s, eyeCol, Enum.Material.Neon)
 		rig.parts["head" .. i] = head
 		rig.parts["snout" .. i] = snout
 		rig.parts["eyeL" .. i] = eyeL
 		rig.parts["eyeR" .. i] = eyeR
 		table.insert(rig.heads, head)
 		-- horns
-		local horn = part(model, "horn" .. i, Vector3.new(0.4, 1.6, 0.4) * s * plan.head, c.accent, M)
+		local horn = part(model, "horn" .. i, Vector3.new(0.4, 1.6, 0.4) * s * plan.head, hornCol, M_HORN)
 		rig.parts["horn" .. i] = horn
 		if hasExtra(plan, "antlers") then
-			local a1 = part(model, "antler" .. i, Vector3.new(0.3, 2.2, 0.3) * s, c.accent)
-			local a2 = part(model, "antlerB" .. i, Vector3.new(0.3, 1.6, 0.3) * s, c.accent)
+			local a1 = part(model, "antler" .. i, Vector3.new(0.3, 2.2, 0.3) * s, hornCol, M_HORN)
+			local a2 = part(model, "antlerB" .. i, Vector3.new(0.3, 1.6, 0.3) * s, hornCol, M_HORN)
 			rig.parts["antler" .. i] = a1
 			rig.parts["antlerB" .. i] = a2
 		end
 		if hasExtra(plan, "beak") then
-			local beak = part(model, "beak" .. i, Vector3.new(0.7, 0.7, 1.2) * s, c.accent, M)
+			local beak = part(model, "beak" .. i, Vector3.new(0.7, 0.7, 1.2) * s, hornCol, M_HORN)
 			rig.parts["beak" .. i] = beak
 		end
 	end
 	-- wings: inner sail + outer sail + two trailing feather tips per side,
-	-- plus a neon membrane stripe on the outer face of the outer sail.
+	-- plus a metallic rib trim on the outer face of the outer sail.
 	local tipScale = math.max(0.5, plan.wing)
 	for side = -1, 1, 2 do
-		local w1 = part(model, "wing1_" .. side, Vector3.new(0.26, 2.4, 3.4) * s * plan.wing, c.secondary, M)
-		local w2 = part(model, "wing2_" .. side, Vector3.new(0.2, 1.6, 3.0) * s * plan.wing, c.deep, M)
+		local w1 = part(model, "wing1_" .. side, Vector3.new(0.26, 2.4, 3.4) * s * plan.wing, wingMemCol, M_SOFT)
+		local w2 = part(model, "wing2_" .. side, Vector3.new(0.2, 1.6, 3.0) * s * plan.wing, hornCol, M_HORN)
 		table.insert(rig.wings, w1)
 		table.insert(rig.wings, w2)
 		rig.parts["wing1_" .. side] = w1
 		rig.parts["wing2_" .. side] = w2
-		rig.parts["wingtip1_" .. side] = part(model, "wingtip1_" .. side, Vector3.new(0.16, 0.5, 2.2) * s * tipScale, c.accent, M)
-		rig.parts["wingtip2_" .. side] = part(model, "wingtip2_" .. side, Vector3.new(0.14, 0.4, 1.7) * s * tipScale, c.secondary, M)
-		-- membrane glow stripe
-		local stripe = part(model, "wingstripe_" .. side, Vector3.new(0.12, 0.42, 2.6) * s * plan.wing, c.accent, Enum.Material.Neon)
+		rig.parts["wingtip1_" .. side] = part(model, "wingtip1_" .. side, Vector3.new(0.16, 0.5, 2.2) * s * tipScale, trimCol, M_TRIM)
+		rig.parts["wingtip2_" .. side] = part(model, "wingtip2_" .. side, Vector3.new(0.14, 0.4, 1.7) * s * tipScale, wingMemCol, M_SOFT)
+		-- metallic wing rib accent (replaces neon plastic bar)
+		local stripe = part(model, "wingstripe_" .. side, Vector3.new(0.12, 0.42, 2.6) * s * plan.wing, trimCol, M_TRIM)
 		rig.parts["wingstripe_" .. side] = stripe
 	end
 	-- tail: three hinged segments + glowing tip
 	local tailScale = math.max(0.6, plan.tail)
 	for i = 1, 3 do
-		local t = part(model, "tail" .. i, Vector3.new(1.1 - i * 0.2, 1.0 - i * 0.2, 1.8) * s * plan.tail, c.primary, M)
+		local t = part(model, "tail" .. i, Vector3.new(1.1 - i * 0.2, 1.0 - i * 0.2, 1.8) * s * plan.tail, scaleCol, M_SCALE)
 		table.insert(rig.tail, t)
 		rig.parts["tail" .. i] = t
 	end
-	rig.parts.tailtip = part(model, "tailtip", Vector3.new(0.55, 0.34, 1.15) * s * tailScale, c.accent, Enum.Material.Neon)
+	rig.parts.tailtip = part(model, "tailtip", Vector3.new(0.55, 0.34, 1.15) * s * tailScale, eyeCol, Enum.Material.Neon)
 	if hasExtra(plan, "tailblade") then
-		rig.parts.tailblade = part(model, "tailblade", Vector3.new(0.3, 1.2, 1.6) * s, c.accent, Enum.Material.Neon)
+		rig.parts.tailblade = part(model, "tailblade", Vector3.new(0.3, 1.2, 1.6) * s, trimCol, M_TRIM)
 	end
 	-- legs
 	local legCount = math.max(2, plan.legs)
 	for i = 1, legCount do
-		local leg = part(model, "leg" .. i, Vector3.new(0.7, 2.2, 0.7) * s, dark, M)
+		local leg = part(model, "leg" .. i, Vector3.new(0.7, 2.2, 0.7) * s, hornCol, M_HORN)
 		table.insert(rig.legs, leg)
 		rig.parts["leg" .. i] = leg
 	end
 	-- back spikes
 	for i = 1, 3 do
-		rig.parts["spike" .. i] = part(model, "spike" .. i, Vector3.new(0.3, 0.9 - i * 0.15, 0.6) * s, c.accent, M)
+		rig.parts["spike" .. i] = part(model, "spike" .. i, Vector3.new(0.3, 0.9 - i * 0.15, 0.6) * s, hornCol, M_HORN)
 	end
 	if hasExtra(plan, "shell") then
-		rig.parts.shell = part(model, "shell", Vector3.new(3.6, 1.6, 4.4) * s, c.deep, Enum.Material.Rock, Enum.PartType.Ball)
+		rig.parts.shell = part(model, "shell", Vector3.new(3.6, 1.6, 4.4) * s, hornCol, Enum.Material.Rock, Enum.PartType.Ball)
 	end
 	if hasExtra(plan, "carapace") then
-		rig.parts.carapace = part(model, "carapace", Vector3.new(3.4, 1.2, 4.6) * s, c.deep, Enum.Material.Glass, Enum.PartType.Ball)
+		rig.parts.carapace = part(model, "carapace", Vector3.new(3.4, 1.2, 4.6) * s, hornCol, Enum.Material.Slate, Enum.PartType.Ball)
 	end
 	if hasExtra(plan, "halo") then
 		-- Cylinder axis is local X; sizing height 0.22 and diameter 1.8 lets the
 		-- 90-degree Z pose lay it flat as a horizontal glowing halo disc.
-		rig.parts.halo = part(model, "halo", Vector3.new(0.22, 1.8, 1.8) * s, c.accent, Enum.Material.Neon, Enum.PartType.Cylinder)
+		rig.parts.halo = part(model, "halo", Vector3.new(0.22, 1.8, 1.8) * s, eyeCol, Enum.Material.Neon, Enum.PartType.Cylinder)
 	end
 	if hasExtra(plan, "hood") then
-		rig.parts.hood = part(model, "hood", Vector3.new(2.6, 1.6, 1.6) * s, c.secondary, M)
+		rig.parts.hood = part(model, "hood", Vector3.new(2.6, 1.6, 1.6) * s, bellyCol, M_SOFT)
 	end
 	if hasExtra(plan, "fins") then
 		for i = 1, 2 do
-			rig.parts["fin" .. i] = part(model, "fin" .. i, Vector3.new(0.2, 1.0, 2.2) * s, c.accent, Enum.Material.Neon)
+			rig.parts["fin" .. i] = part(model, "fin" .. i, Vector3.new(0.2, 1.0, 2.2) * s, trimCol, M_SOFT)
 		end
 	end
 	if hasExtra(plan, "mane") then
 		for i = 1, 3 do
-			rig.parts["mane" .. i] = part(model, "mane" .. i, Vector3.new(0.4, 1.2 - i * 0.2, 0.8) * s, c.secondary, M)
+			rig.parts["mane" .. i] = part(model, "mane" .. i, Vector3.new(0.4, 1.2 - i * 0.2, 0.8) * s, bellyCol, M_SOFT)
 		end
 	end
 	if hasExtra(plan, "floating") then
 		for i = 1, 2 do
-			rig.parts["stone" .. i] = part(model, "stone" .. i, Vector3.new(1.1, 1.1, 1.1) * s, c.deep, Enum.Material.Rock)
+			rig.parts["stone" .. i] = part(model, "stone" .. i, Vector3.new(1.1, 1.1, 1.1) * s, hornCol, Enum.Material.Rock)
 		end
 	end
 	-- Celestial trim: star sparkles on chest, paw and wing tips, a warm gold

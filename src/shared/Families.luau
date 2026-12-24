@@ -56,18 +56,18 @@ local function f(regionId: number, id: string, name: string, title: string, elem
 end
 
 Families.List = {
-	-- Region 1: Beginner Wildlands (12)
+	-- Region 1: Beginner Wildlands (12) — curated multi-tone fantasy palettes
 	f(1, "mossmaw", "Mossmaw", "Mossback Drake", "Verdant", "drake",
-		{ "#3D9E52", "#9EC95B", "#1E4D28", "#74C968" }, "Mossy Hollow", 1, 3, "Mossmaw the Grovekeeper", 24, 21,
+		{ "#2B6E42", "#C4D97A", "#1E3524", "#98E06A" }, "Mossy Hollow", 1, 3, "Mossmaw the Grovekeeper", 24, 21,
 		{ "Mossmaw Whelp", "Fernhorn Grazer", "Verdant Bulwark" }, "Moss-covered antlers"),
 	f(1, "emberwing", "Emberwing", "Cinder Finch Drake", "Ember", "wyvern",
-		{ "#FF7138", "#FFC24D", "#7C1F16", "#FFD98A" }, "Sunbaked Burrow", 2, 2, "Emberwing the First Spark", 18, 23,
+		{ "#C94A2A", "#E8B86A", "#3B1E1A", "#FFB84D" }, "Sunbaked Burrow", 2, 2, "Emberwing the First Spark", 18, 23,
 		{ "Emberwing Hatchling", "Coalcrest Scrapper", "Sunspark Glider" }, "Coal-tipped wing claws"),
 	f(1, "dewtail", "Dewtail", "Brook Newt", "Tide", "serpent",
-		{ "#37B7E8", "#78F0E1", "#0D3C6E", "#B6F4FF" }, "Dewdrop Pool", 3, 1, "Dewtail the Quiet Pool", 12, 20,
+		{ "#287E9C", "#A8E2D8", "#142E47", "#6EE6F0" }, "Dewdrop Pool", 3, 1, "Dewtail the Quiet Pool", 12, 20,
 		{ "Dewtail Sprite", "Brookscale Paddler", "Mistfin Coil" }, "Glass-clear fin frills"),
 	f(1, "pebblepaw", "Pebblepaw", "Cliff Cub", "Stone", "tortoise",
-		{ "#D9A25C", "#8C6743", "#4E3A2A", "#F2D7A6" }, "Pebble Terrace", 4, 4, "Pebblepaw the Old Wall", 28, 19,
+		{ "#B88652", "#D6C29C", "#3D3229", "#E8B454" }, "Pebble Terrace", 4, 4, "Pebblepaw the Old Wall", 28, 19,
 		{ "Pebblepaw Scamp", "Slateback Grazer", "Cragjaw Sentinel" }, "A shell of stacked river stones"),
 
 	-- Region 2: Emerald Valley (14)

@@ -17,19 +17,20 @@ local Hub = {}
 Hub.promptHook = nil :: any
 
 local GROUND = 12.0
--- Candy-toy palette: warm cream stone, golden trim, saturated orange fences and
--- lush leaves, matched to the reference steal-an-egg build instead of the old
--- washed-out beige/grey scheme.
-local STONE = Color3.fromRGB(255, 233, 176)
-local STONE_DARK = Color3.fromRGB(184, 116, 60)
-local STONE_WARM = Color3.fromRGB(250, 196, 96)
-local GOLD = Color3.fromRGB(255, 209, 74)
-local CORAL = Color3.fromRGB(255, 106, 61)
-local TEAL = Color3.fromRGB(46, 232, 214)
-local INK = Color3.fromRGB(44, 30, 26)
-local WOOD = Color3.fromRGB(232, 134, 44)
-local LEAF = Color3.fromRGB(88, 206, 72)
-local LEAF_DARK = Color3.fromRGB(52, 158, 62)
+-- Stylized fantasy sanctuary palette: carved warm limestone, weathered sandstone,
+-- mossy stone curbs, aged cedar timber, and layered botanical greens.
+local STONE = Color3.fromRGB(232, 220, 196)
+local STONE_DARK = Color3.fromRGB(118, 108, 96)
+local STONE_WARM = Color3.fromRGB(206, 186, 148)
+local MOSS_CURB = Color3.fromRGB(98, 118, 86)
+local SLATE_ACCENT = Color3.fromRGB(88, 98, 112)
+local GOLD = Color3.fromRGB(238, 194, 86)
+local CORAL = Color3.fromRGB(236, 108, 72)
+local TEAL = Color3.fromRGB(64, 204, 194)
+local INK = Color3.fromRGB(40, 32, 28)
+local WOOD = Color3.fromRGB(168, 112, 64)
+local LEAF = Color3.fromRGB(92, 176, 82)
+local LEAF_DARK = Color3.fromRGB(58, 128, 66)
 local FLOWER_COLORS = {
 	Color3.fromRGB(255, 122, 170),
 	Color3.fromRGB(255, 214, 74),
@@ -472,24 +473,34 @@ local function buildBoundaryWall(root: Instance)
 		end
 	end
 
-	-- Heraldic banners and pilasters along the inner face of the side walls so
-	-- the massive perimeter reads as a decorated kingdom wall instead of a
-	-- blank slab.
-	local bannerCols = { CORAL, Color3.fromRGB(150, 108, 232), TEAL, GOLD }
+	-- Sculpted pilasters, recessed dark-stone blind arches, and banners along
+	-- the inner perimeter walls + exterior green hillside ridges for horizon depth.
+	local bannerCols = { CORAL, Color3.fromRGB(134, 104, 198), TEAL, GOLD }
 	for _, sx in { -1, 1 } do
 		local faceX = sx * (WALL_X - THICK * 0.5 - 4.2)
 		local k = 0
 		for z = -160, -1280, -112 do
 			k += 1
 			local c = bannerCols[(k % #bannerCols) + 1]
-			-- pilaster column
-			slab(CFrame.new(sx * (WALL_X - THICK * 0.5 - 5), 62, z + 56), Vector3.new(8, 132, 14), STONE, Enum.Material.Limestone)
+			-- pilaster column + sandstone capital
+			slab(CFrame.new(sx * (WALL_X - THICK * 0.5 - 5), 62, z + 56), Vector3.new(8, 132, 14), STONE_WARM, Enum.Material.Sandstone)
 			slab(CFrame.new(sx * (WALL_X - THICK * 0.5 - 6), 131, z + 56), Vector3.new(12, 6, 18), GOLD, Enum.Material.Metal)
-			-- hanging banner with gold rod and glowing sigil
-			slab(CFrame.new(faceX, 84, z), Vector3.new(1.2, 54, 26), c, Enum.Material.Fabric)
-			slab(CFrame.new(faceX, 112, z), Vector3.new(2.2, 3.4, 31), GOLD, Enum.Material.Metal)
-			slab(CFrame.new(faceX - sx * 0.9, 86, z), Vector3.new(0.8, 14, 14), GOLD, Enum.Material.Neon)
-			slab(CFrame.new(faceX, 52, z), Vector3.new(1.6, 7, 29), STONE_DARK, Enum.Material.Limestone)
+			-- recessed dark-stone arch panel breaking up flat wall spans
+			slab(CFrame.new(faceX + sx * 1.6, 46, z), Vector3.new(2.4, 68, 64), SLATE_ACCENT, Enum.Material.Slate)
+			slab(CFrame.new(faceX + sx * 0.8, 82, z), Vector3.new(4.0, 8, 68), STONE_DARK, Enum.Material.Limestone)
+			-- hanging banner with gold rod and crest
+			slab(CFrame.new(faceX, 84, z), Vector3.new(1.2, 50, 24), c, Enum.Material.Fabric)
+			slab(CFrame.new(faceX, 110, z), Vector3.new(2.2, 3.2, 29), GOLD, Enum.Material.Metal)
+			slab(CFrame.new(faceX - sx * 0.9, 86, z), Vector3.new(0.8, 12, 12), GOLD, Enum.Material.Metal)
+			slab(CFrame.new(faceX, 54, z), Vector3.new(1.6, 6, 27), STONE_DARK, Enum.Material.Limestone)
+		end
+		-- Distant sculpted hillside ridge silhouettes rising outside the perimeter wall.
+		for h = 0, 7 do
+			local hz = -1150 + h * 260
+			local ridgeH = 148 + (h % 3) * 32
+			local ridgeW = 190 + (h % 2) * 45
+			local hill = Build.ball(f, CFrame.new(sx * (WALL_X + 110), 42, hz), Vector3.new(ridgeW, ridgeH, 320), (h % 2 == 0) and LEAF_DARK or Color3.fromRGB(72, 134, 78), Enum.Material.Grass)
+			hill.CastShadow = false; hill.CanCollide = false; hill.CanTouch = false; hill.CanQuery = false
 		end
 	end
 
@@ -532,8 +543,12 @@ local function buildGate(root: Instance)
 	g.Name = "WildernessGate"
 	g.Parent = root
 	local z = 2
-	-- Gate platform bridging hub and region one.
-	box(g, CFrame.new(0, GROUND - 0.2, z - 6), Vector3.new(150, 2.4, 26), STONE_WARM, Enum.Material.Cobblestone)
+	-- Warm sandstone gate platform with mossy stone curb borders.
+	box(g, CFrame.new(0, GROUND - 0.2, z - 6), Vector3.new(150, 2.4, 26), STONE_WARM, Enum.Material.Sandstone)
+	for _, sz in { -19.2, 7.2 } do
+		local curb = box(g, CFrame.new(0, GROUND + 0.9, z + sz), Vector3.new(152, 0.7, 1.8), MOSS_CURB, Enum.Material.Slate)
+		curb.CastShadow = false; curb.CanCollide = false; curb.CanTouch = false; curb.CanQuery = false
+	end
 	local __snapped = Models.placeBlender("Sanctuary_Gate", g, Vector3.new(0, GROUND, z), 56, 0, nil)
 	if __snapped then
 		if typeof(__snapped) == "Instance" and __snapped:IsA("Model") then Models.snapToGround(__snapped, GROUND, 0) end
@@ -550,8 +565,6 @@ local function buildGate(root: Instance)
 		box(g, CFrame.new(0, GROUND + 30, z), Vector3.new(134, 7, 22), STONE, Enum.Material.Limestone)
 		box(g, CFrame.new(0, GROUND + 34, z), Vector3.new(140, 2, 24), GOLD, Enum.Material.Metal)
 	end
-	-- Sign sits on the hub-facing (south) face of the lintel and looks back
-	-- toward the spawn plaza.
 	-- Bracketed dual-layer warm lanterns anchored cleanly into Sanctuary_Gate pillars.
 	for _, side in { -1, 1 } do
 		for _, ly in { 18, 32 } do
@@ -563,9 +576,20 @@ local function buildGate(root: Instance)
 	end
 	local gateSignPos = Vector3.new(0, GROUND + 59, z - 16)
 	signBoard(g, CFrame.lookAt(gateSignPos, gateSignPos + Vector3.new(0, 0, -1)), 86, 8, "THE WILDERNESS  ·  15 REGIONS  ·  STEAL AT YOUR OWN RISK", GOLD, INK, Enum.Font.GothamBlack)
-	-- Threshold strip: visually the last safe stones.
+	-- Threshold strip: carved limestone & sandstone safe-line pavers.
 	for i = -4, 4 do
-		box(g, CFrame.new(i * 14, GROUND + 0.9, 8), Vector3.new(12, 0.4, 6), (i % 2 == 0) and GOLD or STONE_WARM, Enum.Material.Cobblestone)
+		local paver = box(g, CFrame.new(i * 14, GROUND + 0.9, 8), Vector3.new(12, 0.4, 6), (i % 2 == 0) and GOLD or STONE, Enum.Material.Limestone)
+		paver.CastShadow = false; paver.CanCollide = false; paver.CanTouch = false; paver.CanQuery = false
+	end
+	-- Inset stepping-stone trail from Plot 1 Quick-Gate straight to Sanctuary_Gate.
+	local p1Start = Vector3.new(-42, GROUND + 0.16, -54)
+	local p1End = Vector3.new(-8, GROUND + 0.16, -12)
+	for step = 0, 7 do
+		local t = step / 7
+		local sp = p1Start:Lerp(p1End, t)
+		local yaw = (step % 2 == 0) and 0.12 or -0.14
+		local stone = box(g, CFrame.new(sp) * CFrame.Angles(0, yaw, 0), Vector3.new(5.6, 0.32, 4.4), (step % 2 == 0) and STONE or STONE_WARM, Enum.Material.Limestone)
+		stone.CastShadow = false; stone.CanCollide = false; stone.CanTouch = false; stone.CanQuery = false
 	end
 end
 
@@ -574,14 +598,21 @@ local function buildPlaza(root: Instance)
 	p.Name = "Plaza"
 	p.Parent = root
 	local c = Vector3.new(0, GROUND, -460)
-	-- Inlaid rings.
-	Build.cyl(p, CFrame.new(c + Vector3.new(0, 0.32, 0)), 0.5, 186, STONE_WARM, Enum.Material.Pavement)
-	Build.cyl(p, CFrame.new(c + Vector3.new(0, 0.5, 0)), 0.25, 172, STONE_DARK, Enum.Material.Pavement)
-	Build.cyl(p, CFrame.new(c + Vector3.new(0, 0.6, 0)), 0.2, 158, Color3.fromRGB(196, 174, 128), Enum.Material.Pavement)
-	Build.cyl(p, CFrame.new(c + Vector3.new(0, 0.72, 0)), 0.2, 96, Color3.fromRGB(168, 148, 112), Enum.Material.Pavement)
-	-- Center dais.
-	solid(Build.cyl(p, CFrame.new(c + Vector3.new(0, 1.2, 0)), 2.4, 54, STONE_WARM, Enum.Material.Marble))
-	Build.cyl(p, CFrame.new(c + Vector3.new(0, 2.6, 0)), 0.5, 62, GOLD, Enum.Material.Metal)
+	-- Sculpted courtyard paving in layered sandstone & limestone with dark slate curb.
+	local outerRing = Build.cyl(p, CFrame.new(c + Vector3.new(0, 0.28, 0)), 0.5, 184, STONE_WARM, Enum.Material.Sandstone)
+	outerRing.CastShadow = false
+	local curbRing = Build.cyl(p, CFrame.new(c + Vector3.new(0, 0.46, 0)), 0.24, 170, SLATE_ACCENT, Enum.Material.Slate)
+	curbRing.CastShadow = false
+	local midCourt = Build.cyl(p, CFrame.new(c + Vector3.new(0, 0.56, 0)), 0.2, 156, STONE, Enum.Material.Limestone)
+	midCourt.CastShadow = false
+	local innerCourt = Build.cyl(p, CFrame.new(c + Vector3.new(0, 0.68, 0)), 0.2, 92, STONE_WARM, Enum.Material.Sandstone)
+	innerCourt.CastShadow = false
+	-- Carved tiered limestone dragon shrine plinth (replaces flat yellow/cyan disc).
+	solid(Build.cyl(p, CFrame.new(c + Vector3.new(0, 0.9, 0)), 1.0, 56, MOSS_CURB, Enum.Material.Slate))
+	solid(Build.cyl(p, CFrame.new(c + Vector3.new(0, 1.65, 0)), 0.9, 46, STONE_WARM, Enum.Material.Limestone))
+	solid(Build.cyl(p, CFrame.new(c + Vector3.new(0, 2.35, 0)), 0.8, 36, STONE, Enum.Material.Marble))
+	local goldInlay = Build.cyl(p, CFrame.new(c + Vector3.new(0, 2.8, 0)), 0.24, 38, GOLD, Enum.Material.Metal)
+	goldInlay.CastShadow = false; goldInlay.CanCollide = false; goldInlay.CanTouch = false; goldInlay.CanQuery = false
 	dragonStatue(p, (c + Vector3.new(0, 2.8, 0)) :: any, 0.15, STONE, TEAL)
 	-- Fountain basins flanking the statue.
 	for _, sx in { -62, 62 } do
@@ -839,21 +870,30 @@ local function buildPlotBase(root: Instance, plot: any, _index: number)
 		local stepH = 0.6 + i * 0.28
 		box(f, CFrame.new(stepX - towardRoad * i * 2.6, GROUND + stepH * 0.5, center.Z), Vector3.new(3.2, stepH, 44), STONE_WARM, Enum.Material.Limestone)
 	end
-	box(f, CFrame.new(center.X + towardRoad * 70, GROUND + 0.35, center.Z), Vector3.new(96, 0.7, 14), STONE_WARM, Enum.Material.Cobblestone)
-	-- Boundary hedges: continuous scalloped clipped hedges (a dark body with
-	-- bright rounded tops and plot-coloured blossoms), so the lawn edges read
-	-- as kept garden. Built from boxes plus uniform-diameter spheres because
-	-- non-uniform Ball parts render as a sphere rather than an ellipsoid.
+	box(f, CFrame.new(center.X + towardRoad * 70, GROUND + 0.35, center.Z), Vector3.new(96, 0.7, 14), STONE_WARM, Enum.Material.Sandstone)
+	for _, cz in { -7.6, 7.6 } do
+		local pCurb = box(f, CFrame.new(center.X + towardRoad * 70, GROUND + 0.55, center.Z + cz), Vector3.new(96, 0.45, 1.2), MOSS_CURB, Enum.Material.Slate)
+		pCurb.CastShadow = false; pCurb.CanCollide = false; pCurb.CanTouch = false; pCurb.CanQuery = false
+	end
+	-- Organic mossy stone curb planters topped by layered foliage mounds and warm
+	-- dual-layer mini-lantern posts (replaces brick hedges with neon spheres).
 	for _, dz in { -124, 124 } do
+		local hz = center.Z + dz
+		solid(box(f, CFrame.new(center.X, GROUND + 1.0, hz), Vector3.new(198, 2.0, 6.8), MOSS_CURB, Enum.Material.Slate))
+		local cap = box(f, CFrame.new(center.X, GROUND + 2.15, hz), Vector3.new(200, 0.45, 7.6), STONE_WARM, Enum.Material.Limestone)
+		cap.CastShadow = false; cap.CanCollide = false; cap.CanTouch = false; cap.CanQuery = false
 		for i = -4, 4 do
 			local x = center.X + i * 22
-			local hz = center.Z + dz
-			solid(box(f, CFrame.new(x, GROUND + 2.1, hz), Vector3.new(22, 4.2, 8.4), LEAF_DARK, Enum.Material.LeafyGrass))
-			Build.ball(f, CFrame.new(x, GROUND + 4.1, hz), Vector3.new(7.8, 7.8, 7.8), LEAF, Enum.Material.LeafyGrass)
-			local bloom = ((i % 2 == 0) and plot.a or plot.b)
-			local inward = dz < 0 and 3.4 or -3.4
-			for k = -1, 1 do
-				Build.ball(f, CFrame.new(x + k * 5.2, GROUND + 6.5 + (k == 0 and 0.8 or 0), hz + inward), Vector3.new(1.5, 1.5, 1.5), bloom, Enum.Material.Neon)
+			local m1 = Build.ball(f, CFrame.new(x, GROUND + 3.4, hz), Vector3.new(7.4, 4.8, 6.8), LEAF_DARK, Enum.Material.LeafyGrass)
+			local m2 = Build.ball(f, CFrame.new(x - 4.8, GROUND + 3.0, hz + (i % 2 == 0 and 0.9 or -0.9)), Vector3.new(5.6, 3.8, 5.4), LEAF, Enum.Material.LeafyGrass)
+			local m3 = Build.ball(f, CFrame.new(x + 5.2, GROUND + 3.2, hz + (i % 2 == 0 and -0.8 or 0.8)), Vector3.new(5.2, 4.0, 5.2), LEAF, Enum.Material.LeafyGrass)
+			m1.CastShadow = false; m1.CanCollide = false; m1.CanTouch = false; m1.CanQuery = false
+			m2.CastShadow = false; m2.CanCollide = false; m2.CanTouch = false; m2.CanQuery = false
+			m3.CastShadow = false; m3.CanCollide = false; m3.CanTouch = false; m3.CanQuery = false
+			if i == -3 or i == 0 or i == 3 then
+				local post = box(f, CFrame.new(x, GROUND + 4.0, hz), Vector3.new(0.85, 3.8, 0.85), STONE_DARK, Enum.Material.WoodPlanks)
+				post.CastShadow = false; post.CanCollide = false; post.CanTouch = false; post.CanQuery = false
+				dualLanternHead(f, Vector3.new(x, GROUND + 6.4, hz), Vector3.new(0.85, 1.0, 0.85), Vector3.new(1.3, 1.5, 1.3), Color3.fromRGB(255, 214, 134), false)
 			end
 		end
 	end
@@ -874,11 +914,15 @@ local function buildPlotBase(root: Instance, plot: any, _index: number)
 		Build.glow(f, CFrame.new(pos + Vector3.new(0, 14, 0)), Vector3.new(1.4, 1.4, 1.4), plot.b)
 	end
 	Banner(f, CFrame.new(center.X + towardRoad * 106, GROUND, center.Z - 34), plot.a, plot.b, 17)
-	-- Heraldic floor mosaic.
-	local mosaic = CFrame.new(center + Vector3.new(towardRoad * 62, 1.3, 0)) * CFrame.Angles(0, towardRoad > 0 and 0 or math.pi, 0)
-	Build.cyl(f, mosaic, 0.2, 26, plot.a, Enum.Material.Pavement)
-	Build.cyl(f, mosaic * CFrame.new(0, 0.1, 0), 0.2, 20, plot.b, Enum.Material.Pavement)
-	Build.cyl(f, mosaic * CFrame.new(0, 0.2, 0), 0.2, 8, plot.a, Enum.Material.Pavement)
+	-- Carved limestone courtyard medallion with recessed slate rim and subtle gold trim.
+	local mosaic = CFrame.new(center + Vector3.new(towardRoad * 62, 1.25, 0)) * CFrame.Angles(0, towardRoad > 0 and 0 or math.pi, 0)
+	local mBase = Build.cyl(f, mosaic, 0.26, 24, SLATE_ACCENT, Enum.Material.Slate)
+	local mMid = Build.cyl(f, mosaic * CFrame.new(0, 0.14, 0), 0.24, 20, STONE, Enum.Material.Limestone)
+	local mTrim = Build.cyl(f, mosaic * CFrame.new(0, 0.26, 0), 0.14, 12, GOLD, Enum.Material.Metal)
+	local mCore = Build.cyl(f, mosaic * CFrame.new(0, 0.34, 0), 0.12, 8, STONE_WARM, Enum.Material.Marble)
+	for _, mp in { mBase, mMid, mTrim, mCore } do
+		mp.CastShadow = false; mp.CanCollide = false; mp.CanTouch = false; mp.CanQuery = false
+	end
 	-- Name stone by the steps (Front face must look toward the road).
 	local namePos = Vector3.new(center.X + towardRoad * 96, GROUND + 4.4, center.Z + 34)
 	signBoard(f, CFrame.lookAt(namePos, namePos + Vector3.new(towardRoad, 0, 0)), 18, 3.8, "PLOT " .. plot.id .. "  ·  " .. string.upper(plot.name), GOLD, INK, Enum.Font.GothamBlack)
@@ -914,10 +958,11 @@ local function buildPlotBase(root: Instance, plot: any, _index: number)
 		brazier(f, Vector3.new(gateX - towardRoad * 8, GROUND, center.Z + s * 30), plot.a)
 		planter(f, Vector3.new(gateX - towardRoad * 10, GROUND, center.Z + s * 50), plot.b)
 	end
-	-- Path from gate to old court.
+	-- Carved sandstone stepping path from gate to courtyard.
 	for i = 0, 9 do
 		local x = center.X + towardRoad * (92 - i * 15)
-		box(f, CFrame.new(x, GROUND + 1.15, center.Z), Vector3.new(13, 0.3, 12), STONE_WARM, Enum.Material.Cobblestone)
+		local st = box(f, CFrame.new(x, GROUND + 1.15, center.Z), Vector3.new(13, 0.3, 12), (i % 2 == 0) and STONE_WARM or STONE, Enum.Material.Sandstone)
+		st.CastShadow = false; st.CanCollide = false; st.CanTouch = false; st.CanQuery = false
 	end
 	-- Wooden egg pen on the far-from-road, +z side of every plot.
 	buildEggPen(f, center, towardRoad, plot)
@@ -1026,7 +1071,8 @@ local function buildSpawn(root: Instance)
 	f.Name = "Spawn"
 	f.Parent = root
 	local pos = Vector3.new(Config.SPAWN.X, GROUND, Config.SPAWN.Z)
-	Build.cyl(f, CFrame.new(pos + Vector3.new(0, 0.3, 0)), 0.6, 40, STONE_WARM, Enum.Material.Pavement)
+	local padOuter = Build.cyl(f, CFrame.new(pos + Vector3.new(0, 0.28, 0)), 0.56, 40, MOSS_CURB, Enum.Material.Slate)
+	padOuter.CastShadow = false
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "DragonKingdomSpawn"
 	spawn.Size = Vector3.new(34, 1, 34)
@@ -1037,33 +1083,45 @@ local function buildSpawn(root: Instance)
 	spawn.Neutral = true
 	spawn.Duration = 0
 	spawn.Parent = f
-	Build.cyl(f, CFrame.new(pos + Vector3.new(0, 0.7, 0)), 0.3, 32, STONE, Enum.Material.Pavement)
-	Build.cyl(f, CFrame.new(pos + Vector3.new(0, 0.9, 0)), 0.2, 26, GOLD, Enum.Material.Metal)
+	local padMid = Build.cyl(f, CFrame.new(pos + Vector3.new(0, 0.62, 0)), 0.3, 33, STONE_WARM, Enum.Material.Sandstone)
+	local padInlay = Build.cyl(f, CFrame.new(pos + Vector3.new(0, 0.80, 0)), 0.18, 26, STONE, Enum.Material.Limestone)
+	local padRing = Build.cyl(f, CFrame.new(pos + Vector3.new(0, 0.90, 0)), 0.12, 22, GOLD, Enum.Material.Metal)
+	for _, sp in { padMid, padInlay, padRing } do
+		sp.CastShadow = false; sp.CanCollide = false; sp.CanTouch = false; sp.CanQuery = false
+	end
 	for i = 0, 5 do
 		local a = (i / 6) * math.pi * 2
-		Build.ball(f, CFrame.new(pos + Vector3.new(math.cos(a) * 15, 1.2, math.sin(a) * 15)), Vector3.new(2.4, 1.2, 2.4), GOLD, Enum.Material.Neon)
+		local bollard = Build.cyl(f, CFrame.new(pos + Vector3.new(math.cos(a) * 17, 1.0, math.sin(a) * 17)), 1.6, 1.4, STONE_DARK, Enum.Material.Limestone)
+		bollard.CastShadow = false; bollard.CanCollide = false; bollard.CanTouch = false; bollard.CanQuery = false
 	end
-	-- The old overhead welcome board (a black slab on two giant posts 26
-	-- studs ahead of the camera) is gone: it filled the top of the spawn
-	-- vista and clashed with the HUD. The centre line is left open so the
-	-- plaza arch, statue and egg paddocks are visible from the first frame.
-	-- Guide board (right of the player, angled toward the spawn pad) and
-	-- quest board (left), both bright painted wood with dark readable text,
-	-- set forward of the camera so both stay fully on screen.
+	-- Carved stone-and-timber notice pedestals (replaces bare stick signposts).
+	local function noticePedestal(boardCf: CFrame, width: number, height: number, accent: Color3, text: string, paperBg: Color3)
+		local plinthY = GROUND - boardCf.Position.Y
+		local base = solid(box(f, boardCf * CFrame.new(0, plinthY + 0.7, 0.35), Vector3.new(width + 1.8, 1.4, 2.8), STONE_DARK, Enum.Material.Limestone))
+		base.CastShadow = false
+		local curb = box(f, boardCf * CFrame.new(0, plinthY + 1.55, 0.35), Vector3.new(width + 1.2, 0.4, 2.2), STONE, Enum.Material.Sandstone)
+		curb.CastShadow = false; curb.CanCollide = false; curb.CanTouch = false; curb.CanQuery = false
+		local backing = solid(box(f, boardCf * CFrame.new(0, 0, 0.3), Vector3.new(width + 0.8, height + 0.8, 0.6), WOOD, Enum.Material.WoodPlanks))
+		backing.CastShadow = false
+		signBoard(f, boardCf, width, height, text, paperBg, INK, Enum.Font.GothamBold)
+		-- Sloped timber roof eaves + accent ridge cap
+		local eave = box(f, boardCf * CFrame.new(0, height * 0.5 + 0.9, 0.15) * CFrame.Angles(math.rad(10), 0, 0), Vector3.new(width + 2.2, 0.7, 2.4), WOOD, Enum.Material.WoodPlanks)
+		local ridge = box(f, boardCf * CFrame.new(0, height * 0.5 + 1.35, 0.25), Vector3.new(width + 2.4, 0.35, 0.7), accent, Enum.Material.Metal)
+		eave.CastShadow = false; eave.CanCollide = false; eave.CanTouch = false; eave.CanQuery = false
+		ridge.CastShadow = false; ridge.CanCollide = false; ridge.CanTouch = false; ridge.CanQuery = false
+		local legH = math.max(2.0, (boardCf.Position.Y - height * 0.5) - (GROUND + 1.4))
+		local legY = -height * 0.5 - legH * 0.5
+		for _, sx in { -(width * 0.42), width * 0.42 } do
+			local pillar = solid(box(f, boardCf * CFrame.new(sx, legY, 0.3), Vector3.new(1.15, legH + 0.6, 1.15), WOOD, Enum.Material.WoodPlanks))
+			pillar.CastShadow = false
+		end
+	end
 	local guidePos = pos + Vector3.new(12.5, 6.2, -34)
 	local guideCf = CFrame.lookAt(guidePos, Vector3.new(pos.X + 2, guidePos.Y, pos.Z - 10))
-	solid(box(f, guideCf * CFrame.new(0, 0, 0.25), Vector3.new(13.2, 6.8, 0.5), TEAL, Enum.Material.WoodPlanks))
-	signBoard(f, guideCf, 12.5, 6.1, "STEAL  →  CARRY HOME  →  PLACE  →  HATCH\n\nWilderness Gate is straight ahead (north).\nThe Colosseum portal waits across the plaza.", Color3.fromRGB(255, 246, 222), INK, Enum.Font.GothamBold)
-	for _, sx in { -4.9, 4.9 } do
-		solid(box(f, guideCf * CFrame.new(sx, -5.2, 0.2), Vector3.new(1.1, 4.4, 1.1), WOOD, Enum.Material.WoodPlanks))
-	end
-	local questPos = pos + Vector3.new(-12.5, 4.0, -34)
+	noticePedestal(guideCf, 12.5, 6.1, TEAL, "STEAL  →  CARRY HOME  →  PLACE  →  HATCH\n\nWilderness Gate is straight ahead (north).\nThe Colosseum portal waits across the plaza.", Color3.fromRGB(252, 244, 224))
+	local questPos = pos + Vector3.new(-12.5, 5.4, -34)
 	local questCf = CFrame.lookAt(questPos, Vector3.new(pos.X - 2, questPos.Y, pos.Z - 10))
-	solid(box(f, questCf * CFrame.new(0, 0, 0.25), Vector3.new(12.6, 6.8, 0.5), CORAL, Enum.Material.WoodPlanks))
-	signBoard(f, questCf, 11.9, 6.2, "FIRST STEPS\n\n1  Steal an egg in the wilderness\n2  Cross the safe line to bank it\n3  Take it to YOUR compound pen\n4  Place it, hatch it, grow your roost\n\nYour compound has your name on the gate.", Color3.fromRGB(255, 226, 154), INK, Enum.Font.GothamBold)
-	for _, sx in { -4.6, 4.6 } do
-		solid(box(f, questCf * CFrame.new(sx, -1.9, 0.5), Vector3.new(1.1, 5.4, 1.1), WOOD, Enum.Material.WoodPlanks))
-	end
+	noticePedestal(questCf, 11.9, 6.2, CORAL, "FIRST STEPS\n\n1  Steal an egg in the wilderness\n2  Cross the safe line to bank it\n3  Take it to YOUR compound pen\n4  Place it, hatch it, grow your roost\n\nYour compound has your name on the gate.", Color3.fromRGB(252, 238, 198))
 end
 
 local function buildSanctuaryPond(root: Instance)

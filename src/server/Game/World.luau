@@ -668,6 +668,10 @@ function World.createNest(regionId: number, slot: number)
 	model.Parent = folder
 
 	local rng = Util.rng("nest_" .. id)
+	-- Dark earthy contact apron seated flush under NestPad to blend into terrain.
+	local apron = Build.cyl(model, CFrame.new(pos + Vector3.new(0, 0.14, 0)), 0.28, 26.5, Color3.fromRGB(58, 46, 32), Enum.Material.Ground)
+	apron.Name = "NestApron"
+	apron.CastShadow = false; apron.CanCollide = false; apron.CanTouch = false; apron.CanQuery = false
 	-- Strictly horizontal nest bowl seated flush on terrain (zero pitch/roll; yaw only).
 	local pad = Build.cyl(model, CFrame.new(pos + Vector3.new(0, 0.35, 0)), 0.7, 20, Color3.fromRGB(74, 58, 40), Enum.Material.Ground)
 	pad.Name = "NestPad"
@@ -684,17 +688,60 @@ function World.createNest(regionId: number, slot: number)
 	for i = 1, 12 do
 		local a = i / 12 * math.pi * 2
 		local r = 7.4 + rng() * 1.6
-		Build.cyl(model, CFrame.new(pos + Vector3.new(math.cos(a) * r, 0.78, math.sin(a) * r)) * CFrame.Angles(0, -a, math.rad(82 + rng() * 8)), 7.5 + rng() * 3, 0.65, Color3.fromRGB(96, 72, 48), Enum.Material.Wood)
+		local twig = Build.cyl(model, CFrame.new(pos + Vector3.new(math.cos(a) * r, 0.78, math.sin(a) * r)) * CFrame.Angles(0, -a, math.rad(82 + rng() * 8)), 7.5 + rng() * 3, 0.65, Color3.fromRGB(96, 72, 48), Enum.Material.Wood)
+		twig.CastShadow = false; twig.CanCollide = false; twig.CanTouch = false; twig.CanQuery = false
 	end
 	for _ = 1, 9 do
 		local a = rng() * math.pi * 2
 		local r = 9.2 + rng() * 2.4
-		Build.ball(model, CFrame.new(pos + Vector3.new(math.cos(a) * r, 0.52, math.sin(a) * r)), Vector3.new(2 + rng() * 1.8, 1.1, 2 + rng() * 1.8), Color3.fromRGB(128, 122, 108):Lerp(Color3.fromRGB(88, 84, 74), rng()), Enum.Material.Rock)
+		local st = Build.ball(model, CFrame.new(pos + Vector3.new(math.cos(a) * r, 0.52, math.sin(a) * r)), Vector3.new(2 + rng() * 1.8, 1.1, 2 + rng() * 1.8), Color3.fromRGB(128, 122, 108):Lerp(Color3.fromRGB(88, 84, 74), rng()), Enum.Material.Limestone)
+		st.CastShadow = false; st.CanCollide = false; st.CanTouch = false; st.CanQuery = false
 	end
 	-- Perch rocks for the guardian.
 	for _ = 1, 3 do
 		local a = rng() * math.pi * 2
-		Build.ball(model, CFrame.new(pos + Vector3.new(math.cos(a) * 14, 1.1, math.sin(a) * 14)), Vector3.new(5 + rng() * 3, 2.8 + rng() * 1.8, 5 + rng() * 3), Color3.fromRGB(104, 100, 92), Enum.Material.Rock)
+		local perch = Build.ball(model, CFrame.new(pos + Vector3.new(math.cos(a) * 14, 1.1, math.sin(a) * 14)), Vector3.new(5 + rng() * 3, 2.8 + rng() * 1.8, 5 + rng() * 3), Color3.fromRGB(104, 100, 92), Enum.Material.Slate)
+		perch.CastShadow = false; perch.CanTouch = false; perch.CanQuery = false
+	end
+	-- Natural Region 1 nest framing: 4 low mossy river boulders, 2 wildflower
+	-- clusters, and 3 well-spaced Blender trees on the back/flank (+Z) arc so
+	-- the direct -Z / road escape path stays 100% clear.
+	if regionId == 1 then
+		local roadDirX = (pos.X > Regions.pathCenter(regionId, pos.Z)) and 1 or -1
+		local boulderAngles = { 0.35, 1.15, 2.05, 2.85 }
+		for bi, ba in ipairs(boulderAngles) do
+			local bx = pos.X + math.cos(ba) * (14.5 + (bi % 2) * 2.5)
+			local bz = pos.Z + math.sin(ba) * (14.5 + (bi % 2) * 2.5)
+			local by = groundSurfaceY(bx, bz, surfaceY)
+			local bCol = (bi % 2 == 0) and Color3.fromRGB(108, 114, 98) or Color3.fromRGB(124, 118, 104)
+			local boulder = Build.ball(model, CFrame.new(bx, by + 0.85, bz), Vector3.new(4.8 + (bi % 2) * 1.4, 2.4 + (bi % 2) * 0.6, 4.4), bCol, Enum.Material.Limestone)
+			boulder.CastShadow = false; boulder.CanCollide = false; boulder.CanTouch = false; boulder.CanQuery = false
+		end
+		local flowerOffsets = { Vector3.new(roadDirX * 13.5, 0, 5.5), Vector3.new(-roadDirX * 12.5, 0, 8.5) }
+		for _, fOff in ipairs(flowerOffsets) do
+			local fx, fz = pos.X + fOff.X, pos.Z + fOff.Z
+			local fy = groundSurfaceY(fx, fz, surfaceY)
+			Build.flowerPatch(model, Vector3.new(fx, fy, fz), region, rng, 4)
+		end
+		local treeArc = {
+			Vector3.new(roadDirX * 22, 0, 14),
+			Vector3.new(0, 0, 26),
+			Vector3.new(-roadDirX * 20, 0, 18),
+		}
+		for ti, tOff in ipairs(treeArc) do
+			local tx, tz = pos.X + tOff.X, pos.Z + tOff.Z
+			local ty = groundSurfaceY(tx, tz, surfaceY)
+			local tree = Models.place("tree", model, Vector3.new(tx, ty, tz), 13.5 + ti * 1.4, rng() * math.pi * 2, Color3.fromRGB(82, 168, 72), "meadow")
+			if tree then
+				for _, td in tree:GetDescendants() do
+					if td:IsA("BasePart") then
+						td.CastShadow = false
+						td.CanTouch = false
+						td.CanQuery = false
+					end
+				end
+			end
+		end
 	end
 	-- Family banner and nameplate anchored cleanly beside the nest.
 	Build.banner(model, pos + Vector3.new(-11, 0, -8), Color3.fromHex(family.palette[1]), Color3.fromHex(family.palette[2]), 10)

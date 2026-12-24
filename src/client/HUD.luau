@@ -1466,6 +1466,102 @@ local function buttonStrip(r: Frame, rowH: number, totalW: number): Frame
 	return f
 end
 
+local function iconTile(parent: Instance, accent: Color3, glyph: string, iconId: string?, yPos: number): Frame
+	local tile = new("Frame", {
+		Size = UDim2.fromOffset(52, 52),
+		Position = UDim2.fromOffset(10, yPos),
+		BackgroundColor3 = accent,
+	}, parent)
+	corner(12, tile)
+	new("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new(accent:Lerp(Color3.new(1, 1, 1), 0.28), accent:Lerp(INK, 0.42)),
+	}, tile)
+	stroke(accent:Lerp(Color3.new(1, 1, 1), 0.5), 2, 0.12, tile)
+	if iconId and #iconId > 0 then
+		new("ImageLabel", {
+			Size = UDim2.fromOffset(30, 30),
+			Position = UDim2.fromScale(0.5, 0.5),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			BackgroundTransparency = 1,
+			Image = iconId,
+		}, tile)
+	else
+		local lbl = textLabel(tile, {
+			Text = glyph,
+			Size = UDim2.new(1, -8, 1, -8),
+			Position = UDim2.fromOffset(4, 4),
+			Font = Enum.Font.GothamBlack,
+			TextColor3 = Color3.fromRGB(255, 252, 244),
+		})
+		stroke(INK, 1.8, 0.15, lbl)
+	end
+	return tile
+end
+
+local function pillStrip(parent: Instance, xPos: number, yPos: number, widthUDim: UDim): Frame
+	local strip = new("Frame", {
+		Size = UDim2.new(widthUDim.Scale, widthUDim.Offset, 0, 20),
+		Position = UDim2.fromOffset(xPos, yPos),
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+	}, parent)
+	new("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		Padding = UDim.new(0, 5),
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, strip)
+	return strip
+end
+
+local function statPill(parent: Instance, text: string, bgCol: Color3, fgCol: Color3, order: number): Frame
+	local f = new("Frame", {
+		Size = UDim2.fromOffset(0, 19),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundColor3 = bgCol,
+		BackgroundTransparency = 0.1,
+		LayoutOrder = order,
+	}, parent)
+	corner(8, f)
+	stroke(fgCol, 1.2, 0.45, f)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7), PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 2) }, f)
+	textLabel(f, {
+		Text = text,
+		Size = UDim2.fromOffset(0, 15),
+		AutomaticSize = Enum.AutomaticSize.X,
+		TextScaled = false,
+		TextSize = 11,
+		Font = Enum.Font.GothamBlack,
+		TextColor3 = fgCol,
+	})
+	return f
+end
+
+local function glossyButton(parent: Instance, text: string, accent: Color3, affordable: boolean, size: UDim2, pos: UDim2?, anchor: Vector2?): TextButton
+	local baseCol = affordable and accent or Color3.fromRGB(58, 56, 74)
+	local fgCol = affordable and INK or MUTED
+	local props: any = {
+		Size = size,
+		BackgroundColor3 = baseCol,
+		Text = text,
+		Font = Enum.Font.GothamBlack,
+		TextColor3 = fgCol,
+		TextScaled = true,
+	}
+	if pos then props.Position = pos end
+	if anchor then props.AnchorPoint = anchor end
+	local b = new("TextButton", props, parent)
+	corner(11, b)
+	new("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new(baseCol:Lerp(Color3.new(1, 1, 1), affordable and 0.24 or 0.08), baseCol:Lerp(INK, 0.26)),
+	}, b)
+	stroke(affordable and baseCol:Lerp(Color3.new(1, 1, 1), 0.55) or Color3.fromRGB(94, 90, 114), 1.8, affordable and 0.12 or 0.35, b)
+	pad(6, b)
+	return b
+end
+
 local function renderEggs()
 	local eggs = state.inventory.eggs or {}
 	if #eggs == 0 then
@@ -1473,7 +1569,7 @@ local function renderEggs()
 		return
 	end
 	local compact = isCompact()
-	local rowH = compact and 74 or 118
+	local rowH = compact and 78 or 124
 	local tokens = math.max(0, math.floor(tonumber(state.profile.instantHatchTokens) or 0))
 	local instantProdId = productId("instantHatch")
 	local totalW = (tokens > 0 or instantProdId > 0) and 356 or 280
@@ -1483,26 +1579,27 @@ local function renderEggs()
 		local sp = Species.get(egg.speciesId)
 		local design = Eggs.design(egg.speciesId)
 		local rc = rarityColor(egg.rarity)
-		stroke(rc, 1.6, 0.28, r)
+		stroke(rc, 1.8, 0.22, r)
 		new("UIGradient", {
 			Rotation = 0,
-			Color = ColorSequence.new(CARD2:Lerp(rc, 0.14), CARD2),
+			Color = ColorSequence.new(CARD2:Lerp(rc, 0.18), CARD2),
 		}, r)
-		local swatch = new("Frame", { Size = UDim2.fromOffset(44, 54), Position = UDim2.fromOffset(10, compact and 10 or 12), BackgroundColor3 = design.shellColor }, r)
-		corner(22, swatch)
-		stroke(design.accentColor, 2, 0.1, swatch)
-		local tw = compact and UDim2.new(1, -(64 + totalW + 22), 0, 22) or UDim2.new(1, -74, 0, 22)
-		textLabel(r, { Text = (egg.mutation and (egg.mutation .. " ") or "") .. sp.name, Size = tw, Position = UDim2.fromOffset(64, compact and 12 or 10), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
-		textLabel(r, { Text = sp.rarity .. "  ·  " .. egg.sizeClass .. "  ·  " .. egg.rarity, Size = UDim2.new(tw.X.Scale, tw.X.Offset, 0, 18), Position = UDim2.fromOffset(64, compact and 36 or 32), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rarityColor(egg.rarity), Font = Enum.Font.GothamMedium })
+		iconTile(r, design.shellColor, "EGG", Config.ICONS.egg, compact and 13 or 12)
+		local tw = compact and UDim2.new(1, -(72 + totalW + 20), 0, 22) or UDim2.new(1, -82, 0, 22)
+		textLabel(r, { Text = (egg.mutation and (egg.mutation .. " ") or "") .. sp.name, Size = tw, Position = UDim2.fromOffset(72, compact and 12 or 10), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBlack })
+		local strip = pillStrip(r, 72, compact and 40 or 38, UDim.new(tw.X.Scale, tw.X.Offset))
+		statPill(strip, string.upper(sp.rarity), rc:Lerp(INK, 0.65), rc, 1)
+		statPill(strip, string.upper(egg.sizeClass or "NORMAL"), CARD, TEXT, 2)
+		if egg.mutation then
+			statPill(strip, string.upper(egg.mutation), PURPLE:Lerp(INK, 0.65), PURPLE, 3)
+		end
 		local status = egg.incubating and "READY" or (egg.placed and "HATCH" or "PLACE")
 		if egg.incubating and egg.readyAt and egg.readyAt > os.time() then
 			status = Util.formatTime(egg.readyAt - os.time())
 		end
 		local actionColor = egg.incubating and GOLD or (egg.placed and GREEN or TEAL)
 		local btnRow = buttonStrip(r, rowH, totalW)
-		local action = new("TextButton", { Size = UDim2.fromOffset(96, 44), BackgroundColor3 = actionColor, Text = status, Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, btnRow)
-		corner(10, action)
-		pad(6, action)
+		local action = glossyButton(btnRow, status, actionColor, true, UDim2.fromOffset(96, 42))
 		local uid = egg.uid
 		action.MouseButton1Click:Connect(function()
 			if egg.incubating or egg.placed then
@@ -1511,32 +1608,24 @@ local function renderEggs()
 				request(Net.REQ.PLACE_EGG, { uid = uid })
 			end
 		end)
-		local sell = new("TextButton", { Size = UDim2.fromOffset(96, 44), BackgroundColor3 = CARD, Text = "SELL", Font = Enum.Font.GothamBold, TextColor3 = CORAL, TextScaled = true }, btnRow)
-		corner(10, sell)
-		pad(6, sell)
+		local sell = glossyButton(btnRow, "SELL", CORAL, true, UDim2.fromOffset(88, 42))
 		sell.MouseButton1Click:Connect(function()
 			Sfx.play("coin", 0.75)
 			request(Net.REQ.SELL_EGG, { uid = uid })
 		end)
 		if egg.incubating then
-			local speed = new("TextButton", { Size = UDim2.fromOffset(72, 44), BackgroundColor3 = TEAL, Text = "SPEED", Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, btnRow)
-			corner(10, speed)
-			pad(6, speed)
+			local speed = glossyButton(btnRow, "SPEED", TEAL, true, UDim2.fromOffset(72, 42))
 			speed.MouseButton1Click:Connect(function()
 				request(Net.REQ.HATCH_SPEED, { uid = uid })
 			end)
 			if egg.readyAt and egg.readyAt > os.time() then
 				if tokens > 0 then
-					local tokBtn = new("TextButton", { Size = UDim2.fromOffset(74, 44), BackgroundColor3 = GOLD, Text = "TOKEN x" .. tokens, Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, btnRow)
-					corner(10, tokBtn)
-					pad(5, tokBtn)
+					local tokBtn = glossyButton(btnRow, "TOKEN x" .. tokens, GOLD, true, UDim2.fromOffset(74, 42))
 					tokBtn.MouseButton1Click:Connect(function()
 						request(Net.REQ.USE_INSTANT_HATCH_TOKEN, { uid = uid })
 					end)
 				elseif instantProdId > 0 then
-					local instBtn = new("TextButton", { Size = UDim2.fromOffset(74, 44), BackgroundColor3 = PURPLE, Text = "INSTANT", Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, btnRow)
-					corner(10, instBtn)
-					pad(5, instBtn)
+					local instBtn = glossyButton(btnRow, "INSTANT", PURPLE, true, UDim2.fromOffset(74, 42))
 					fetchPrice(instantProdId, Enum.InfoType.Product, instBtn)
 					instBtn.MouseButton1Click:Connect(function()
 						MarketplaceService:PromptProductPurchase(localPlayer, instantProdId)
@@ -1565,7 +1654,7 @@ local function renderDragons()
 		return
 	end
 	local compact = isCompact()
-	local rowH = compact and 74 or 118
+	local rowH = compact and 78 or 124
 	local totalW = 276
 	local team = (state.inventory and state.inventory.team) or state.profile.team or {}
 	local displayed = (state.inventory and state.inventory.displayed) or state.profile.displayed or {}
@@ -1575,31 +1664,33 @@ local function renderDragons()
 		local sp = Species.get(d.speciesId)
 		local mutInfo = Eggs.mutationInfo(d.mutation)
 		local rc = rarityColor(sp.rarity)
-		stroke(rc, 1.6, 0.25, r)
+		stroke(rc, 1.8, 0.2, r)
 		new("UIGradient", {
 			Rotation = 0,
-			Color = ColorSequence.new(CARD2:Lerp(rc, 0.16), CARD2),
+			Color = ColorSequence.new(CARD2:Lerp(rc, 0.18), CARD2),
 		}, r)
-		local swatchStrokeColor = sp.colors.accent
+		local tileColor = sp.colors.primary
 		if mutInfo and mutInfo.colorHex then
 			local okHex, parsed = pcall(Color3.fromHex, mutInfo.colorHex)
-			if okHex and parsed then swatchStrokeColor = parsed end
+			if okHex and parsed then tileColor = parsed end
 		end
-		local swatch = new("Frame", { Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(10, compact and 17 or 12), BackgroundColor3 = sp.colors.primary }, r)
-		corner(20, swatch)
-		stroke(swatchStrokeColor, 2.5, 0.05, swatch)
-		local tw = compact and UDim2.new(1, -(60 + totalW + 24), 0, 22) or UDim2.new(1, -74, 0, 22)
+		iconTile(r, tileColor, string.upper(string.sub(sp.name, 1, 2)), Config.ICONS.dragon, compact and 13 or 12)
+		local tw = compact and UDim2.new(1, -(72 + totalW + 20), 0, 22) or UDim2.new(1, -82, 0, 22)
 		local mutPrefix = d.mutation and (d.mutation .. " ") or ""
 		local mutMult = Eggs.mutationMultiplier(d.mutation)
 		local gps = math.max(1, math.floor((sp.incomePerMinute * mutMult) / 60 + 0.5))
-		local mutTag = d.mutation and ("  ·  " .. d.mutation .. " " .. tostring(mutMult) .. "x") or ""
-		textLabel(r, { Text = mutPrefix .. (d.name or sp.name) .. "  (+" .. Util.formatNumber(gps) .. " G/s)", Size = tw, Position = UDim2.fromOffset(60, compact and 14 or 10), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
-		textLabel(r, { Text = sp.rarity .. "  ·  " .. (d.sizeClass or sp.sizeClass) .. "  ·  " .. sp.element .. mutTag, Size = UDim2.new(tw.X.Scale, tw.X.Offset, 0, 18), Position = UDim2.fromOffset(60, compact and 38 or 32), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rarityColor(sp.rarity), Font = Enum.Font.GothamMedium })
+		textLabel(r, { Text = mutPrefix .. (d.name or sp.name), Size = tw, Position = UDim2.fromOffset(72, compact and 12 or 10), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBlack })
+		local strip = pillStrip(r, 72, compact and 40 or 38, UDim.new(tw.X.Scale, tw.X.Offset))
+		statPill(strip, "+" .. Util.formatNumber(gps) .. " G/s", GOLD:Lerp(INK, 0.65), GOLD, 1)
+		statPill(strip, string.upper(sp.rarity), rc:Lerp(INK, 0.65), rc, 2)
+		statPill(strip, string.upper(sp.element), CARD, TEAL, 3)
+		if d.mutation then
+			statPill(strip, string.upper(d.mutation) .. " " .. tostring(mutMult) .. "x", PURPLE:Lerp(INK, 0.65), PURPLE, 4)
+		end
 		local btnRow = buttonStrip(r, rowH, totalW)
 		local inTeam = table.find(team, d.uid) ~= nil
-		local teamBtn = new("TextButton", { Size = UDim2.fromOffset(92, 44), BackgroundColor3 = inTeam and GOLD or CARD, Text = "TEAM", Font = Enum.Font.GothamBlack, TextColor3 = inTeam and INK or TEXT, TextScaled = true }, btnRow)
-		corner(10, teamBtn)
-		pad(6, teamBtn)
+		local teamBtn = glossyButton(btnRow, inTeam and "EQUIPPED" or "EQUIP", GOLD, inTeam, UDim2.fromOffset(92, 42))
+		if not inTeam then teamBtn.TextColor3 = TEXT end
 		teamBtn.MouseButton1Click:Connect(function()
 			local newTeam = {}
 			for _, uid in team do if uid ~= d.uid then table.insert(newTeam, uid) end end
@@ -1607,15 +1698,12 @@ local function renderDragons()
 			request(Net.REQ.EQUIP_TEAM, { uids = newTeam })
 		end)
 		local inDisplay = table.find(displayed, d.uid) ~= nil
-		local dispBtn = new("TextButton", { Size = UDim2.fromOffset(92, 44), BackgroundColor3 = inDisplay and PURPLE or CARD, Text = "SHOW", Font = Enum.Font.GothamBlack, TextColor3 = inDisplay and INK or TEXT, TextScaled = true }, btnRow)
-		corner(10, dispBtn)
-		pad(6, dispBtn)
+		local dispBtn = glossyButton(btnRow, inDisplay and "SHOWN" or "SHOW", PURPLE, inDisplay, UDim2.fromOffset(92, 42))
+		if not inDisplay then dispBtn.TextColor3 = TEXT end
 		dispBtn.MouseButton1Click:Connect(function()
 			request(Net.REQ.DISPLAY_DRAGON, { uid = d.uid })
 		end)
-		local sellBtn = new("TextButton", { Size = UDim2.fromOffset(76, 44), BackgroundColor3 = CARD, Text = "SELL", Font = Enum.Font.GothamBold, TextColor3 = CORAL, TextScaled = true }, btnRow)
-		corner(10, sellBtn)
-		pad(6, sellBtn)
+		local sellBtn = glossyButton(btnRow, "SELL", CORAL, true, UDim2.fromOffset(76, 42))
 		sellBtn.MouseButton1Click:Connect(function()
 			Sfx.play("coin", 0.75)
 			request(Net.REQ.SELL_DRAGON, { uid = d.uid })
@@ -1626,16 +1714,25 @@ end
 local function renderShop()
 	local compact = isCompact()
 	local rowH = compact and 86 or 112
-	local supHeader = textLabel(panelBody, { Text = "SUPPLIES", Size = UDim2.new(1, 0, 0, 20), TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBlack })
+	local coins = tonumber(state.profile and state.profile.coins) or 0
+	local supHeader = textLabel(panelBody, { Text = "SUPPLIES & GEAR", Size = UDim2.new(1, 0, 0, 20), TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBlack })
 	supHeader.LayoutOrder = 1
+	local shopAccents = { GOLD, TEAL, CORAL, GREEN, PURPLE }
+	local shopIcons = { Config.ICONS.shop, Config.ICONS.speed, Config.ICONS.egg, Config.ICONS.strength, Config.ICONS.sword }
 	for i, item in Upgrades.Shop do
 		local r = row(panelBody, rowH)
 		r.LayoutOrder = 1 + i
-		textLabel(r, { Text = item.name, Size = UDim2.new(1, -140, 0, 20), Position = UDim2.fromOffset(10, 8), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
-		textLabel(r, { Text = item.description, Size = UDim2.new(1, -140, 0, 46), Position = UDim2.fromOffset(10, 30), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = MUTED, Font = Enum.Font.GothamMedium, TextWrapped = true, TextScaled = false, TextSize = 13 })
-		local buy = new("TextButton", { Size = UDim2.fromOffset(110, 44), Position = UDim2.new(1, -10, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = GOLD, Text = Util.formatNumber(item.cost) .. " G", Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, r)
-		corner(10, buy)
-		pad(6, buy)
+		local accent = shopAccents[((i - 1) % #shopAccents) + 1]
+		local canAfford = coins >= (item.cost or 0)
+		stroke(canAfford and accent or Color3.fromRGB(78, 74, 98), 1.6, canAfford and 0.28 or 0.45, r)
+		new("UIGradient", {
+			Rotation = 0,
+			Color = ColorSequence.new(CARD2:Lerp(accent, 0.14), CARD2),
+		}, r)
+		iconTile(r, accent, string.upper(string.sub(item.name, 1, 2)), shopIcons[((i - 1) % #shopIcons) + 1], math.floor((rowH - 52) * 0.5))
+		textLabel(r, { Text = item.name, Size = UDim2.new(1, -206, 0, 22), Position = UDim2.fromOffset(72, 10), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBlack })
+		textLabel(r, { Text = item.description, Size = UDim2.new(1, -206, 0, 44), Position = UDim2.fromOffset(72, 34), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = MUTED, Font = Enum.Font.GothamMedium, TextWrapped = true, TextScaled = false, TextSize = 13 })
+		local buy = glossyButton(r, "BUY · " .. Util.formatNumber(item.cost) .. " G", canAfford and GOLD or CARD, canAfford, UDim2.fromOffset(122, 44), UDim2.new(1, -10, 0.5, 0), Vector2.new(1, 0.5))
 		local id = item.id
 		buy.MouseButton1Click:Connect(function()
 			Sfx.play("coin", 0.85)
@@ -1782,38 +1879,54 @@ local function renderKingdom()
 		emptyNote(panelBody, "Your starter compound is free: walk to a plot beside the central road and use the Claim pedestal - the gate will carry your name. The pen holds 4 eggs at first and grows with every upgrade.")
 		return
 	end
+	local coins = tonumber(profile.coins) or 0
 	local tier = Upgrades.kingdom(k.tier)
 	local next = Upgrades.kingdomNext(k.tier)
-	local r = row(panelBody, 92)
-	textLabel(r, { Text = k.name, Size = UDim2.new(1, -20, 0, 24), Position = UDim2.fromOffset(10, 8), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBlack, TextColor3 = GOLD })
-	textLabel(r, { Text = "Tier " .. k.tier .. "  ·  " .. tier.name, Size = UDim2.new(1, -20, 0, 18), Position = UDim2.fromOffset(10, 34), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = MUTED, Font = Enum.Font.GothamMedium })
-	textLabel(r, { Text = string.format("Income bonus +%d%%   ·   Hatchery %d   ·   Habitats %d   ·   Display %d", math.floor(tier.bonus * 100), tier.hatchery, tier.habitats, tier.display), Size = UDim2.new(1, -20, 0, 32), Position = UDim2.fromOffset(10, 54), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = TEXT, Font = Enum.Font.GothamMedium, TextWrapped = true })
+	local r = row(panelBody, 96)
+	stroke(GOLD, 1.8, 0.25, r)
+	new("UIGradient", {
+		Rotation = 0,
+		Color = ColorSequence.new(CARD2:Lerp(GOLD, 0.16), CARD2),
+	}, r)
+	iconTile(r, GOLD, "K" .. tostring(k.tier), Config.ICONS.castle, 22)
+	textLabel(r, { Text = k.name .. "  ·  Tier " .. k.tier .. " (" .. tier.name .. ")", Size = UDim2.new(1, -84, 0, 24), Position = UDim2.fromOffset(72, 10), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBlack, TextColor3 = GOLD })
+	local kStrip = pillStrip(r, 72, 40, UDim.new(1, -84))
+	statPill(kStrip, "+" .. tostring(math.floor(tier.bonus * 100)) .. "% GOLD", GOLD:Lerp(INK, 0.65), GOLD, 1)
+	statPill(kStrip, "PEN " .. tostring(tier.hatchery), TEAL:Lerp(INK, 0.65), TEAL, 2)
+	statPill(kStrip, "DISPLAY " .. tostring(tier.display), PURPLE:Lerp(INK, 0.65), PURPLE, 3)
+	textLabel(r, { Text = string.format("Habitats: %d  ·  Upgrading expands your castle & passive income multiplier", tier.habitats), Size = UDim2.new(1, -84, 0, 22), Position = UDim2.fromOffset(72, 66), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = MUTED, Font = Enum.Font.GothamMedium, TextScaled = false, TextSize = 12 })
 	if next then
-		local up = new("TextButton", { Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = CORAL, Text = "UPGRADE TO " .. string.upper(next.name) .. "  ·  " .. Util.formatNumber(next.cost) .. " G", Font = Enum.Font.GothamBlack, TextColor3 = INK, TextScaled = true }, panelBody)
-		corner(10, up)
-		pad(8, up)
+		local canUp = coins >= (next.cost or 0)
+		local up = glossyButton(panelBody, "UPGRADE TO " .. string.upper(next.name) .. "  ·  " .. Util.formatNumber(next.cost) .. " G", canUp and GREEN or CORAL, canUp, UDim2.new(1, 0, 0, 48))
 		up.MouseButton1Click:Connect(function() request(Net.REQ.UPGRADE_KINGDOM, {}) end)
 	end
 	local compact = isCompact()
 	local treadmill = Upgrades.treadmill(k.treadmillTier or 1)
 	local nextTread = Upgrades.treadmill((k.treadmillTier or 1) + 1)
-	local r2 = row(panelBody, compact and 78 or 108)
-	local tw = compact and UDim2.new(1, -180, 0, 22) or UDim2.new(1, -20, 0, 22)
-	textLabel(r2, { Text = "TREADMILL  ·  " .. treadmill.name, Size = tw, Position = UDim2.fromOffset(10, 8), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
-	textLabel(r2, { Text = "Training rate " .. string.format("%.1f", treadmill.rate) .. " points/s", Size = UDim2.new(tw.X.Scale, tw.X.Offset, 0, 18), Position = UDim2.fromOffset(10, 32), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = MUTED, Font = Enum.Font.GothamMedium })
+	local r2 = row(panelBody, compact and 82 or 116)
+	stroke(TEAL, 1.6, 0.3, r2)
+	new("UIGradient", {
+		Rotation = 0,
+		Color = ColorSequence.new(CARD2:Lerp(TEAL, 0.14), CARD2),
+	}, r2)
+	iconTile(r2, TEAL, "T" .. tostring(k.treadmillTier or 1), Config.ICONS.speed, compact and 15 or 12)
+	local tw = compact and UDim2.new(1, -252, 0, 22) or UDim2.new(1, -84, 0, 22)
+	textLabel(r2, { Text = "TREADMILL  ·  " .. treadmill.name, Size = tw, Position = UDim2.fromOffset(72, 10), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBlack })
+	local tStrip = pillStrip(r2, 72, 38, UDim.new(tw.X.Scale, tw.X.Offset))
+	statPill(tStrip, string.format("%.1f PTS/S", treadmill.rate), TEAL:Lerp(INK, 0.65), TEAL, 1)
+	statPill(tStrip, "TIER " .. tostring(k.treadmillTier or 1), CARD, TEXT, 2)
 	if nextTread then
-		local buy = new("TextButton", {
-			Size = UDim2.fromOffset(compact and 160 or 150, 44),
-			Position = compact and UDim2.new(1, -10, 0.5, 0) or UDim2.fromOffset(10, 54),
-			AnchorPoint = compact and Vector2.new(1, 0.5) or Vector2.new(0, 0),
-			BackgroundColor3 = TEAL,
-			Text = "UPGRADE  ·  " .. Util.formatNumber(nextTread.cost - treadmill.cost) .. " G",
-			Font = Enum.Font.GothamBlack,
-			TextColor3 = INK,
-			TextScaled = true,
-		}, r2)
-		corner(10, buy)
-		pad(6, buy)
+		local treadCost = math.max(0, nextTread.cost - treadmill.cost)
+		local canTread = coins >= treadCost
+		local buy = glossyButton(
+			r2,
+			"UPGRADE · " .. Util.formatNumber(treadCost) .. " G",
+			TEAL,
+			canTread,
+			UDim2.fromOffset(compact and 164 or 160, 44),
+			compact and UDim2.new(1, -10, 0.5, 0) or UDim2.fromOffset(72, 64),
+			compact and Vector2.new(1, 0.5) or Vector2.new(0, 0)
+		)
 		buy.MouseButton1Click:Connect(function() request(Net.REQ.BUY_TREADMILL, {}) end)
 	end
 	local treadmillProdId = productId("treadmill")
@@ -2296,6 +2409,7 @@ end
 
 local function renderSpeedShop()
 	local k = state.profile.kingdom
+	local coins = tonumber(state.profile and state.profile.coins) or 0
 	local currentTier = (k and k.treadmillTier) or 1
 	local current = Upgrades.treadmill(currentTier)
 	local nextTread = Upgrades.treadmill(currentTier + 1)
@@ -2309,16 +2423,7 @@ local function renderSpeedShop()
 	emptyNote(panelBody, "Step onto your Kingdom treadmill anytime to auto-train Speed & Strength. Upgrade tiers below for faster run pace and +SPD bursts.")
 	local treadmillProdId = productId("treadmill")
 	if nextTread and treadmillProdId > 0 then
-		local robux = new("TextButton", {
-			Size = UDim2.new(1, 0, 0, 44),
-			BackgroundColor3 = GOLD,
-			Text = "INSTANT HIGHEST-SPEED TREADMILL UNLOCK (ROBUX)",
-			Font = Enum.Font.GothamBlack,
-			TextColor3 = INK,
-			TextScaled = true,
-		}, panelBody)
-		corner(10, robux)
-		pad(6, robux)
+		local robux = glossyButton(panelBody, "INSTANT HIGHEST-SPEED TREADMILL UNLOCK (ROBUX)", GOLD, true, UDim2.new(1, 0, 0, 44))
 		robux.MouseButton1Click:Connect(function()
 			MarketplaceService:PromptProductPurchase(localPlayer, treadmillProdId)
 		end)
@@ -2328,49 +2433,55 @@ local function renderSpeedShop()
 		local owned = tierIdx <= currentTier
 		local isNext = tierIdx == currentTier + 1
 		local deltaCost = math.max(0, up.cost - current.cost)
-		local r = row(panelBody, 64)
+		local canAfford = coins >= deltaCost
+		local accent = owned and GREEN or (isNext and TEAL or PURPLE)
+		local r = row(panelBody, 74)
+		stroke(accent, isNext and 2.0 or 1.4, isNext and 0.15 or 0.42, r)
+		new("UIGradient", {
+			Rotation = 0,
+			Color = ColorSequence.new(CARD2:Lerp(accent, isNext and 0.2 or 0.1), CARD2),
+		}, r)
+		iconTile(r, accent, "T" .. tostring(tierIdx), Config.ICONS.speed, 11)
 		textLabel(r, {
-			Text = "T" .. tostring(tierIdx) .. "  ·  " .. up.name,
-			Size = UDim2.new(1, -170, 0, 22),
-			Position = UDim2.fromOffset(10, 8),
+			Text = "Tier " .. tostring(tierIdx) .. "  ·  " .. up.name,
+			Size = UDim2.new(1, -238, 0, 22),
+			Position = UDim2.fromOffset(72, 10),
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextColor3 = owned and GREEN or TEXT,
-			Font = Enum.Font.GothamBold,
+			Font = Enum.Font.GothamBlack,
 		})
-		textLabel(r, {
-			Text = string.format("Rate %.1f pts/s  ·  +%d%% Kingdom Income", up.rate, math.floor((tierIdx - 1) * Config.TREADMILL_INCOME_BONUS * 100)),
-			Size = UDim2.new(1, -170, 0, 18),
-			Position = UDim2.fromOffset(10, 34),
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextColor3 = MUTED,
-			Font = Enum.Font.GothamMedium,
-		})
+		local strip = pillStrip(r, 72, 38, UDim.new(1, -238))
+		statPill(strip, string.format("%.1f SPD/S", up.rate), TEAL:Lerp(INK, 0.65), TEAL, 1)
+		statPill(strip, "+" .. tostring(math.floor((tierIdx - 1) * Config.TREADMILL_INCOME_BONUS * 100)) .. "% GOLD", GOLD:Lerp(INK, 0.65), GOLD, 2)
 		if isNext then
-			local buy = new("TextButton", {
-				Size = UDim2.fromOffset(146, 40),
-				Position = UDim2.new(1, -10, 0.5, 0),
-				AnchorPoint = Vector2.new(1, 0.5),
-				BackgroundColor3 = TEAL,
-				Text = "BUY  ·  " .. Util.formatNumber(deltaCost) .. " G",
-				Font = Enum.Font.GothamBlack,
-				TextColor3 = INK,
-				TextScaled = true,
-			}, r)
-			corner(10, buy)
-			pad(6, buy)
+			local buy = glossyButton(
+				r,
+				"BUY · " .. Util.formatNumber(deltaCost) .. " G",
+				canAfford and GREEN or TEAL,
+				canAfford,
+				UDim2.fromOffset(150, 42),
+				UDim2.new(1, -10, 0.5, 0),
+				Vector2.new(1, 0.5)
+			)
 			buy.MouseButton1Click:Connect(function()
 				Sfx.play("ui_click")
 				request(Net.REQ.BUY_TREADMILL, {})
 			end)
 		else
-			textLabel(r, {
-				Text = owned and "OWNED" or (Util.formatNumber(up.cost) .. " G"),
-				Size = UDim2.fromOffset(120, 26),
+			local badge = new("Frame", {
+				Size = UDim2.fromOffset(118, 30),
 				Position = UDim2.new(1, -12, 0.5, 0),
 				AnchorPoint = Vector2.new(1, 0.5),
-				TextXAlignment = Enum.TextXAlignment.Right,
+				BackgroundColor3 = owned and GREEN:Lerp(INK, 0.65) or CARD,
+			}, r)
+			corner(9, badge)
+			stroke(owned and GREEN or MUTED, 1.4, 0.35, badge)
+			textLabel(badge, {
+				Text = owned and "OWNED" or (Util.formatNumber(up.cost) .. " G"),
+				Size = UDim2.new(1, -10, 1, -6),
+				Position = UDim2.fromOffset(5, 3),
 				TextColor3 = owned and GREEN or MUTED,
-				Font = Enum.Font.GothamBold,
+				Font = Enum.Font.GothamBlack,
 			})
 		end
 	end

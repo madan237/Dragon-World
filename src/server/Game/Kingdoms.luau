@@ -931,13 +931,35 @@ function Kingdoms.init()
 			prompt.Triggered:Connect(function(player)
 				Kingdoms.claim(player, i)
 			end)
+			-- Crafted stone-and-timber Kingdom Upgrades pedestal with floating rune crystal
+			-- and framed crest board (replaces the tiny raw wood box).
+			local upPos = pedPos + Vector3.new(towardRoad * 7.5, 0, -6)
+			local upBase = solid(Build.cyl(plot, CFrame.new(upPos + Vector3.new(0, 0.55, 0)), 1.1, 6.4, Color3.fromRGB(116, 122, 108), Enum.Material.Slate))
+			upBase.CastShadow = false
+			local upTier = solid(Build.cyl(plot, CFrame.new(upPos + Vector3.new(0, 1.35, 0)), 0.9, 4.8, Color3.fromRGB(222, 212, 192), Enum.Material.Limestone))
+			upTier.CastShadow = false
+			local upTrim = Build.cyl(plot, CFrame.new(upPos + Vector3.new(0, 1.88, 0)), 0.24, 5.2, GOLD, Enum.Material.Metal)
+			upTrim.CastShadow = false; upTrim.CanCollide = false; upTrim.CanTouch = false; upTrim.CanQuery = false
+			for _, sx in { -1.9, 1.9 } do
+				local post = Build.box(plot, CFrame.new(upPos + Vector3.new(0, 4.3, sx)), Vector3.new(0.7, 5.0, 0.7), Color3.fromRGB(142, 96, 54), Enum.Material.WoodPlanks)
+				post.CastShadow = false; post.CanCollide = false; post.CanTouch = false; post.CanQuery = false
+			end
+			local lintel = Build.box(plot, CFrame.new(upPos + Vector3.new(0, 6.9, 0)), Vector3.new(1.1, 0.6, 4.8), GOLD, Enum.Material.Metal)
+			lintel.CastShadow = false; lintel.CanCollide = false; lintel.CanTouch = false; lintel.CanQuery = false
+			local crystal = Build.neon(plot, CFrame.new(upPos + Vector3.new(0, 3.85, 0)) * CFrame.Angles(math.rad(45), math.rad(35), math.rad(45)), Vector3.new(1.35, 1.35, 1.35), Color3.fromRGB(255, 206, 92))
+			crystal.CastShadow = false; crystal.CanCollide = false; crystal.CanTouch = false; crystal.CanQuery = false
+			local halo = Build.cyl(plot, CFrame.new(upPos + Vector3.new(0, 2.25, 0)), 0.16, 2.8, GOLD, Enum.Material.Metal)
+			halo.CastShadow = false; halo.CanCollide = false; halo.CanTouch = false; halo.CanQuery = false
+			local crestRot = -towardRoad * math.pi * 0.5
+			local crestSign = Build.sign(plot, CFrame.new(upPos + Vector3.new(towardRoad * 0.65, 6.2, 0)) * CFrame.Angles(0, crestRot, 0), Vector2.new(6.2, 1.5), "KINGDOM UPGRADES", GOLD, INK)
+			crestSign.CastShadow = false; crestSign.CanCollide = false; crestSign.CanTouch = false; crestSign.CanQuery = false
 			local upgradePrompt = Instance.new("ProximityPrompt")
 			upgradePrompt.ActionText = "Upgrade"
 			upgradePrompt.ObjectText = "Kingdom Upgrades"
 			upgradePrompt.HoldDuration = 0.6
 			upgradePrompt.MaxActivationDistance = 16
 			upgradePrompt.RequiresLineOfSight = false
-			upgradePrompt.Parent = solid(Build.box(plot, CFrame.new(pedPos + Vector3.new(towardRoad * 6, 2, -6)), Vector3.new(3, 4, 3), Color3.fromRGB(120, 96, 70), Enum.Material.WoodPlanks))
+			upgradePrompt.Parent = upTier
 			upgradePrompt.Triggered:Connect(function(player)
 				Kingdoms.upgrade(player)
 				Net.request(player, Net.REQ.UPGRADE_KINGDOM, {})

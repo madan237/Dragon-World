@@ -19,14 +19,14 @@ TerrainService.generated = {}
 TerrainService.visited = {}
 
 local BIOME_MATERIALS: { [string]: { top: Enum.Material, sub: Enum.Material, rock: Enum.Material, path: Enum.Material } } = {
-	meadow = { top = Enum.Material.Grass, sub = Enum.Material.Ground, rock = Enum.Material.Rock, path = Enum.Material.Cobblestone },
-	valley = { top = Enum.Material.LeafyGrass, sub = Enum.Material.Ground, rock = Enum.Material.Rock, path = Enum.Material.Cobblestone },
+	meadow = { top = Enum.Material.Grass, sub = Enum.Material.Ground, rock = Enum.Material.Rock, path = Enum.Material.Sandstone },
+	valley = { top = Enum.Material.LeafyGrass, sub = Enum.Material.Ground, rock = Enum.Material.Rock, path = Enum.Material.Sandstone },
 	swamp = { top = Enum.Material.Mud, sub = Enum.Material.Ground, rock = Enum.Material.Slate, path = Enum.Material.Ground },
 	jungle = { top = Enum.Material.LeafyGrass, sub = Enum.Material.Mud, rock = Enum.Material.Rock, path = Enum.Material.Ground },
 	desert = { top = Enum.Material.Sand, sub = Enum.Material.Sandstone, rock = Enum.Material.Rock, path = Enum.Material.Sandstone },
 	snow = { top = Enum.Material.Snow, sub = Enum.Material.Glacier, rock = Enum.Material.Rock, path = Enum.Material.Pavement },
 	volcano = { top = Enum.Material.Basalt, sub = Enum.Material.Rock, rock = Enum.Material.CrackedLava, path = Enum.Material.Basalt },
-	coast = { top = Enum.Material.Sand, sub = Enum.Material.Ground, rock = Enum.Material.Rock, path = Enum.Material.Cobblestone },
+	coast = { top = Enum.Material.Sand, sub = Enum.Material.Ground, rock = Enum.Material.Rock, path = Enum.Material.Sandstone },
 	prehistoric = { top = Enum.Material.Grass, sub = Enum.Material.Mud, rock = Enum.Material.Rock, path = Enum.Material.Ground },
 	titan = { top = Enum.Material.Slate, sub = Enum.Material.Granite, rock = Enum.Material.Rock, path = Enum.Material.Pavement },
 	thunder = { top = Enum.Material.Slate, sub = Enum.Material.Ground, rock = Enum.Material.Rock, path = Enum.Material.Pavement },
@@ -61,19 +61,19 @@ local TERRAIN_PALETTE: { [Enum.Material]: Color3 } = {
 	-- characters pop against the ground instead of washing into it.
 	[Enum.Material.Grass] = Color3.fromRGB(80, 148, 72),
 	[Enum.Material.LeafyGrass] = Color3.fromRGB(64, 124, 64),
-	[Enum.Material.Ground] = Color3.fromRGB(212, 174, 114),
-	[Enum.Material.Cobblestone] = Color3.fromRGB(226, 204, 158),
-	[Enum.Material.Pavement] = Color3.fromRGB(238, 222, 182),
-	[Enum.Material.Sand] = Color3.fromRGB(240, 212, 148),
-	[Enum.Material.Sandstone] = Color3.fromRGB(230, 186, 116),
-	[Enum.Material.Rock] = Color3.fromRGB(156, 146, 134),
-	[Enum.Material.Slate] = Color3.fromRGB(118, 108, 124),
-	[Enum.Material.Mud] = Color3.fromRGB(146, 106, 72),
+	[Enum.Material.Ground] = Color3.fromRGB(186, 156, 112),
+	[Enum.Material.Cobblestone] = Color3.fromRGB(206, 196, 174),
+	[Enum.Material.Pavement] = Color3.fromRGB(220, 210, 188),
+	[Enum.Material.Sand] = Color3.fromRGB(232, 210, 158),
+	[Enum.Material.Sandstone] = Color3.fromRGB(212, 196, 166),
+	[Enum.Material.Rock] = Color3.fromRGB(150, 144, 134),
+	[Enum.Material.Slate] = Color3.fromRGB(118, 112, 124),
+	[Enum.Material.Mud] = Color3.fromRGB(142, 108, 76),
 	[Enum.Material.Snow] = Color3.fromRGB(244, 248, 255),
 	[Enum.Material.Glacier] = Color3.fromRGB(188, 222, 244),
-	[Enum.Material.Basalt] = Color3.fromRGB(88, 76, 90),
-	[Enum.Material.Granite] = Color3.fromRGB(164, 148, 140),
-	[Enum.Material.Limestone] = Color3.fromRGB(236, 220, 178),
+	[Enum.Material.Basalt] = Color3.fromRGB(88, 78, 90),
+	[Enum.Material.Granite] = Color3.fromRGB(160, 148, 138),
+	[Enum.Material.Limestone] = Color3.fromRGB(224, 214, 192),
 	[Enum.Material.Marble] = Color3.fromRGB(248, 242, 230),
 }
 
@@ -128,7 +128,7 @@ function TerrainService.generateHub(): Folder
 	local minX, minZ = -452, -1360
 	local region = Region3.new(Vector3.new(minX, HUB_BOTTOM, minZ), Vector3.new(minX + sx * 4, HUB_TOP, minZ + sz * 4)):ExpandToGrid(4)
 	local mats, occ = makeColumnArrays(sx, 10, sz)
-	local pathMaterial = Enum.Material.Cobblestone
+	local pathMaterial = Enum.Material.Limestone
 	for x = 1, sx do
 		local wx = minX + (x - 0.5) * 4
 		for z = 1, sz do

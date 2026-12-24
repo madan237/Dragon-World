@@ -302,38 +302,54 @@ local function configureVisualParts(inst: Instance, tint: Color3?, isTree: boole
 	end
 end
 
--- Apply rich, direct species colors to untextured Blender dragon MeshParts
--- based on semantic part names, avoiding white-washed tint lerps while
--- preserving dark eyes/mouths and luminous accents.
+local function dampenDragonTone(c: Color3, maxSat: number, minVal: number, maxVal: number): Color3
+	local h, s, v = c:ToHSV()
+	return Color3.fromHSV(h, math.min(s, maxSat), math.clamp(v, minVal, maxVal))
+end
+
+-- Apply rich, multi-tone fantasy colors and tactile PBR materials to untextured
+-- Blender dragon MeshParts based on semantic part names, with deterministic
+-- fallback role assignment for generic-named multi-part meshes.
 function Models.applyDragonColors(
 	inst: Instance,
 	colors: { primary: Color3, secondary: Color3?, accent: Color3?, deep: Color3? }
 )
-	local primary = colors.primary
-	local secondary = colors.secondary or primary:Lerp(Color3.fromRGB(245, 236, 212), 0.35)
+	local primary = dampenDragonTone(colors.primary, 0.72, 0.24, 0.84)
+	local rawSecondary = colors.secondary or primary:Lerp(Color3.fromRGB(242, 228, 196), 0.42)
+	local secondary = dampenDragonTone(rawSecondary, 0.52, 0.48, 0.90)
 	local accent = colors.accent or Color3.fromRGB(255, 209, 74)
-	local deep = colors.deep or primary:Lerp(Color3.fromRGB(26, 22, 34), 0.45)
+	local rawDeep = colors.deep or primary:Lerp(Color3.fromRGB(26, 22, 34), 0.48)
+	local deep = dampenDragonTone(rawDeep, 0.58, 0.14, 0.46)
 	local darkDetail = deep:Lerp(Color3.fromRGB(16, 12, 20), 0.65)
 	local eyeWhite = Color3.fromRGB(244, 246, 250)
-	local trimColor = accent:Lerp(deep, 0.25)
-	local wingColor = primary:Lerp(secondary, 0.32)
+	local trimColor = accent:Lerp(Color3.fromRGB(228, 186, 84), 0.35)
+	local wingColor = primary:Lerp(secondary, 0.38)
 
-	local function paint(p: BasePart)
+	local parts: { BasePart } = {}
+	if inst:IsA("BasePart") then
+		table.insert(parts, inst)
+	end
+	for _, d in inst:GetDescendants() do
+		if d:IsA("BasePart") then
+			table.insert(parts, d)
+		end
+	end
+	local multiGeneric = #parts >= 3
+
+	local function paint(p: BasePart, idx: number)
 		if p:IsA("MeshPart") and p.TextureID ~= "" then
 			return
 		end
 		local lower = string.lower(p.Name)
 		if lower:find("mouth", 1, true) or lower:find("eyedark", 1, true) or lower:find("pupil", 1, true) then
 			p.Color = darkDetail
+			p.Material = Enum.Material.SmoothPlastic
 		elseif lower:find("eyewhite", 1, true) or lower:find("sclera", 1, true) then
 			p.Color = eyeWhite
-		elseif lower:find("eye", 1, true) then
-			p.Color = accent
-			if lower:find("glow", 1, true) then
-				p.Material = Enum.Material.Neon
-			end
+			p.Material = Enum.Material.SmoothPlastic
 		elseif
-			lower:find("glow", 1, true)
+			lower:find("eye", 1, true)
+			or lower:find("glow", 1, true)
 			or lower:find("gem", 1, true)
 			or lower:find("core", 1, true)
 			or lower:find("crack", 1, true)
@@ -343,20 +359,14 @@ function Models.applyDragonColors(
 			or lower:find("blossom", 1, true)
 		then
 			p.Color = accent
-			if
-				lower:find("glow", 1, true)
-				or lower:find("core", 1, true)
-				or lower:find("ember", 1, true)
-				or lower:find("halo", 1, true)
-			then
-				p.Material = Enum.Material.Neon
-			end
+			p.Material = Enum.Material.Neon
 		elseif
 			lower:find("gold", 1, true)
 			or lower:find("crown", 1, true)
 			or lower:find("trim", 1, true)
 		then
 			p.Color = trimColor
+			p.Material = Enum.Material.Metal
 		elseif
 			lower:find("horn", 1, true)
 			or lower:find("spike", 1, true)
@@ -366,15 +376,20 @@ function Models.applyDragonColors(
 			or lower:find("obsidian", 1, true)
 			or lower:find("basalt", 1, true)
 			or lower:find("claw", 1, true)
+			or lower:find("ridge", 1, true)
+			or lower:find("crest", 1, true)
 		then
 			p.Color = deep
+			p.Material = Enum.Material.Slate
 		elseif
 			lower:find("belly", 1, true)
 			or lower:find("chest", 1, true)
 			or lower:find("collar", 1, true)
 			or lower:find("band", 1, true)
+			or lower:find("under", 1, true)
 		then
 			p.Color = secondary
+			p.Material = Enum.Material.SmoothPlastic
 		elseif
 			lower:find("wing", 1, true)
 			or lower:find("membrane", 1, true)
@@ -385,19 +400,40 @@ function Models.applyDragonColors(
 		then
 			p.Color = wingColor
 			p.Material = Enum.Material.SmoothPlastic
+		elseif
+			multiGeneric
+			and not (
+				lower:find("body", 1, true)
+				or lower:find("head", 1, true)
+				or lower:find("tail", 1, true)
+				or lower:find("neck", 1, true)
+				or lower:find("leg", 1, true)
+				or lower:find("torso", 1, true)
+			)
+		then
+			-- Deterministic role assignment for generic-named multi-part meshes
+			local role = idx % 4
+			if role == 2 then
+				p.Color = secondary
+				p.Material = Enum.Material.SmoothPlastic
+			elseif role == 3 then
+				p.Color = deep
+				p.Material = Enum.Material.Slate
+			elseif role == 0 then
+				p.Color = wingColor
+				p.Material = Enum.Material.SmoothPlastic
+			else
+				p.Color = primary
+				p.Material = Enum.Material.Pebble
+			end
 		else
 			p.Color = primary
-			p.Material = Enum.Material.SmoothPlastic
+			p.Material = Enum.Material.Pebble
 		end
 	end
 
-	if inst:IsA("BasePart") then
-		paint(inst)
-	end
-	for _, d in inst:GetDescendants() do
-		if d:IsA("BasePart") then
-			paint(d)
-		end
+	for idx, p in ipairs(parts) do
+		paint(p, idx)
 	end
 end
 
