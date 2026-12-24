@@ -38,7 +38,7 @@ Upgrades.Shop = {
 		id = "trail_rations",
 		name = "Trail Rations",
 		category = "Expedition",
-		description = "Restores full stamina and grants +15% sprint speed for 3 minutes.",
+		description = "Cuts Dash cooldown by 25% and grants +15% WalkSpeed for 3 minutes.",
 		cost = 90,
 		icon = "speed",
 	},

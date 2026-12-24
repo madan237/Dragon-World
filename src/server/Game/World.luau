@@ -1553,7 +1553,6 @@ function World.updateCarriers(_dt: number)
 				if newlySafe then
 					sendCargo(player)
 					Net.broadcast(Net.EV.FX, { kind = "safe_relief", position = root.Position, userId = userId })
-					Net.send(player, Net.EV.TOAST, { text = "Safe zone! Carry the egg home to your Kingdom pen!", kind = "good" })
 				end
 			end
 			local profile = Runtime.profile(userId)

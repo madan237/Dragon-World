@@ -8,14 +8,11 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local Config = require(ReplicatedStorage.Shared.Config)
 local Sfx = require(script.Parent.Sfx)
 
 local localPlayer = Players.LocalPlayer
-local VFX = Config.VFX
 
 local DUST_TEX = "rbxasset://textures/particles/smoke_main.dds"
 local FIRE_TEX = "rbxasset://textures/particles/fire_main.dds"
@@ -25,9 +22,6 @@ local TreadmillVFX = {}
 local speed = 0
 local strideAcc = 0
 local strideCount = 0
-local linesGui: ScreenGui? = nil
-local lines: { Frame } = {}
-local lineConn: RBXScriptConnection? = nil
 local paceConn: RBXScriptConnection? = nil
 local connectPace: () -> ()
 local trails: { Trail } = {}
@@ -63,59 +57,8 @@ local function spawnSpdPopup(char: Model, gainLabel: string)
 	end)
 end
 
--- Speed lines --------------------------------------------------------------
-
-local function stopLines()
-	if lineConn then lineConn:Disconnect(); lineConn = nil end
-	for _, f in lines do f:Destroy() end
-	lines = {}
-	if linesGui then linesGui:Destroy(); linesGui = nil end
-end
-
-local function startLines()
-	if linesGui then return end
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "DK_SpeedLines"
-	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = true
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.Parent = localPlayer:WaitForChild("PlayerGui")
-	linesGui = gui
-
-	local w = gui.AbsoluteSize.X > 0 and gui.AbsoluteSize.X or 1200
-	for _ = 1, VFX.TREADMILL_LINES do
-		local f = Instance.new("Frame")
-		f.AnchorPoint = Vector2.new(0, 0.5)
-		f.Size = UDim2.fromOffset(60 + math.random() * 90, 2)
-		-- Seed the offset X (the driver moves Position.X.Offset); a scale-based
-		-- seed reads back as Offset 0 and collapses every line to the left edge.
-		local yScale = 0.18 + math.random() * 0.64
-		f.Position = UDim2.new(0, math.random() * w, yScale, 0)
-		f.BackgroundColor3 = Color3.fromRGB(210, 245, 255)
-		f.BackgroundTransparency = 0.35 + math.random() * 0.3
-		f.BorderSizePixel = 0
-		f:SetAttribute("yScale", yScale)
-		f.Parent = gui
-		table.insert(lines, f)
-	end
-
-	lineConn = RunService.Heartbeat:Connect(function(dt: number)
-		local guiSize = linesGui and linesGui.AbsoluteSize
-		if not guiSize or guiSize.X <= 0 then return end
-		local pace = VFX.TREADMILL_LINE_SPEED * (speed / 6)
-		for _, f in lines do
-			local x = f.Position.X.Offset + pace * dt * (0.6 + f.Size.X.Offset / 150)
-			local yScale = f:GetAttribute("yScale") or 0.5
-			if x > guiSize.X + 40 then
-				x = -f.Size.X.Offset - math.random() * 80
-				yScale = 0.18 + math.random() * 0.64
-				f:SetAttribute("yScale", yScale)
-				f.BackgroundTransparency = 0.35 + math.random() * 0.3
-			end
-			f.Position = UDim2.new(0, x, yScale, 0)
-		end
-	end)
-end
+-- Speed lines (removed full-screen white bars; subtle motion streaks are
+-- confined tightly over the belt deck ONLY while running).
 
 -- Foot trails --------------------------------------------------------------
 
@@ -269,12 +212,10 @@ end
 local function update()
 	local on = speed > 0
 	if on then
-		startLines()
 		connectPace()
 		local char = localPlayer.Character
 		if char then startRunTrack(char) end
 	else
-		stopLines()
 		stopRunTrack()
 	end
 	for _, t in trails do t.Enabled = on end
@@ -291,6 +232,7 @@ local BELT_CULL_ON_SQ = 240 * 240
 type BeltAnim = {
 	part: BasePart,
 	bars: { BasePart },
+	streaks: { BasePart },
 	emitters: { ParticleEmitter },
 	lights: { PointLight },
 	billboards: { BillboardGui },
@@ -303,6 +245,7 @@ local belts: { [BasePart]: BeltAnim } = {}
 local beltFolder: Folder? = nil
 local beltConn: RBXScriptConnection? = nil
 local BAR_COUNT = 10
+local STREAK_COUNT = 4
 
 local function ensureBeltFolder(): Folder
 	if beltFolder and beltFolder.Parent then return beltFolder end
@@ -319,6 +262,9 @@ local function detachBelt(part: BasePart)
 	belts[part] = nil
 	for _, bar in anim.bars do
 		if bar.Parent then bar:Destroy() end
+	end
+	for _, st in anim.streaks do
+		if st.Parent then st:Destroy() end
 	end
 end
 
@@ -355,6 +301,22 @@ local function attachBelt(inst: Instance)
 		bar.Parent = f
 		table.insert(bars, bar)
 	end
+	local streaks: { BasePart } = {}
+	for _ = 1, STREAK_COUNT do
+		local st = Instance.new("Part")
+		st.Name = "BeltStreak"
+		st.Anchored = true
+		st.CanCollide = false
+		st.CanTouch = false
+		st.CanQuery = false
+		st.CastShadow = false
+		st.Material = Enum.Material.Neon
+		st.Color = Color3.fromRGB(168, 240, 255)
+		st.Transparency = 1
+		st.Size = Vector3.new(2.2, 0.05, 0.14)
+		st.Parent = f
+		table.insert(streaks, st)
+	end
 	local emitters: { ParticleEmitter } = {}
 	local lights: { PointLight } = {}
 	local billboards: { BillboardGui } = {}
@@ -371,6 +333,7 @@ local function attachBelt(inst: Instance)
 	belts[inst] = {
 		part = inst,
 		bars = bars,
+		streaks = streaks,
 		emitters = emitters,
 		lights = lights,
 		billboards = billboards,
@@ -432,6 +395,19 @@ local function startBeltLoop()
 					for i, bar in anim.bars do
 						local x = ((i - 1) * (span / BAR_COUNT) + anim.offset) % span - half
 						bar.CFrame = cf * CFrame.new(x, yOff, 0)
+					end
+					-- Subtle motion streaks confined tightly over the belt deck ONLY while actively running.
+					local activeRun = spd > 2.0
+					local zSpan = math.max(1.2, part.Size.Z * 0.65)
+					for i, st in anim.streaks do
+						if activeRun then
+							st.Transparency = 0.68
+							local sx = ((i - 1) * (span / STREAK_COUNT) + anim.offset * 1.6) % (span * 0.85) - (span * 0.425)
+							local sz = (((i % 2 == 0) and 1 or -1) * (zSpan * 0.32))
+							st.CFrame = cf * CFrame.new(sx, yOff + 0.35 + (i % 2) * 0.25, sz)
+						else
+							st.Transparency = 1
+						end
 					end
 				end
 			end

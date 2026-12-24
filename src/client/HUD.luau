@@ -719,20 +719,27 @@ function HUD.build()
 	}, runButtons)
 	corner(18, dropButton)
 	stroke(INK, 2.5, 0.1, dropButton)
-	-- White trash icon drawn from frames (nothing uploaded).
-	local trash = new("Frame", { Size = UDim2.fromOffset(22, 24), Position = UDim2.new(0, 18, 0.5, -4), AnchorPoint = Vector2.new(0, 0.5), BackgroundTransparency = 1, ZIndex = 6 }, dropButton)
-	new("Frame", { Size = UDim2.fromOffset(18, 3), Position = UDim2.fromOffset(2, 0), BackgroundColor3 = Color3.fromRGB(255, 252, 244), ZIndex = 6 }, trash)
-	new("Frame", { Size = UDim2.fromOffset(8, 3), Position = UDim2.fromOffset(7, -3), BackgroundColor3 = Color3.fromRGB(255, 252, 244), ZIndex = 6 }, trash)
-	local bin = new("Frame", { Size = UDim2.fromOffset(14, 17), Position = UDim2.fromOffset(4, 5), BackgroundColor3 = Color3.fromRGB(255, 252, 244), ZIndex = 6 }, trash)
+	new("UIPadding", {
+		PaddingLeft = UDim.new(0, 12),
+		PaddingRight = UDim.new(0, 12),
+		PaddingTop = UDim.new(0, 8),
+		PaddingBottom = UDim.new(0, 8),
+	}, dropButton)
+	-- White trash icon drawn from frames (cleanly padded away from borders).
+	local trash = new("Frame", { Size = UDim2.fromOffset(20, 22), Position = UDim2.new(0, 4, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundTransparency = 1, ZIndex = 6 }, dropButton)
+	new("Frame", { Size = UDim2.fromOffset(16, 3), Position = UDim2.fromOffset(2, 2), BackgroundColor3 = Color3.fromRGB(255, 252, 244), ZIndex = 6 }, trash)
+	new("Frame", { Size = UDim2.fromOffset(8, 3), Position = UDim2.fromOffset(6, -1), BackgroundColor3 = Color3.fromRGB(255, 252, 244), ZIndex = 6 }, trash)
+	local bin = new("Frame", { Size = UDim2.fromOffset(14, 15), Position = UDim2.fromOffset(3, 6), BackgroundColor3 = Color3.fromRGB(255, 252, 244), ZIndex = 6 }, trash)
 	corner(3, bin)
-	new("Frame", { Size = UDim2.fromOffset(2, 11), Position = UDim2.fromOffset(4, 3), BackgroundColor3 = RED, ZIndex = 7 }, bin)
-	new("Frame", { Size = UDim2.fromOffset(2, 11), Position = UDim2.fromOffset(8, 3), BackgroundColor3 = RED, ZIndex = 7 }, bin)
+	new("Frame", { Size = UDim2.fromOffset(2, 9), Position = UDim2.fromOffset(4, 3), BackgroundColor3 = RED, ZIndex = 7 }, bin)
+	new("Frame", { Size = UDim2.fromOffset(2, 9), Position = UDim2.fromOffset(8, 3), BackgroundColor3 = RED, ZIndex = 7 }, bin)
 	local dropLabel = textLabel(dropButton, {
 		Text = "DROP",
-		Size = UDim2.new(1, -46, 1, 0),
-		Position = UDim2.fromOffset(44, 0),
+		Size = UDim2.new(1, -30, 1, 0),
+		Position = UDim2.fromOffset(28, 0),
 		Font = Enum.Font.GothamBlack,
 		TextColor3 = Color3.fromRGB(255, 252, 244),
+		TextScaled = true,
 		ZIndex = 6,
 	})
 	stroke(INK, 2, 0.15, dropLabel)
@@ -1329,32 +1336,26 @@ function HUD.build()
 			moreDrawer.Position = UDim2.fromOffset(10 + railW + 6, railY)
 		end
 
-		local friendVis = friendBadge and friendBadge.Visible or false
+		-- Zero-overlap top row: Currencies (top-left) | ONLY GoalBar (top-center) | Event/Divine/Luck badge (top-right).
+		local rightBadgeW = (compact or narrow) and 176 or 224
+		local rightStackY = 10
+		if activeBanner then
+			activeBanner.AnchorPoint = Vector2.new(1, 0)
+			activeBanner.Size = UDim2.fromOffset(rightBadgeW, 28)
+			activeBanner.Position = UDim2.new(1, -10, 0, rightStackY)
+			rightStackY += 34
+		end
 		local friendW = (compact or narrow) and 144 or 164
 		if friendBadge then
 			friendBadge.Size = UDim2.fromOffset(friendW, 26)
-			friendBadge.Position = UDim2.new(1, -(friendW + 10), 0, narrow and (topBottom + (bannerH > 0 and 34 or 8)) or 10)
+			friendBadge.Position = UDim2.new(1, -(friendW + 10), 0, rightStackY)
 		end
 
-		-- Fit the single banner cleanly without colliding with topBar, rail, or friendBadge.
 		local leftBound = 10 + railW + 10
-		local rightBound = w - (friendVis and (friendW + 18) or 14)
+		local rightBound = w - (rightBadgeW + 20)
 		local bandW = math.max(160, rightBound - leftBound)
-		local bannerW = math.min(310, narrow and (w - 24) or bandW)
-		local bannerY = topBottom + 4
-		if activeBanner then
-			if narrow then
-				activeBanner.Position = UDim2.new(0.5, 0, 0, bannerY)
-			else
-				local idealX = math.floor(w * 0.5)
-				local cx = math.clamp(idealX, math.floor(leftBound + bannerW * 0.5), math.floor(rightBound - bannerW * 0.5))
-				activeBanner.Position = UDim2.fromOffset(cx, bannerY)
-			end
-			activeBanner.Size = UDim2.fromOffset(bannerW, bannerH)
-		end
-
 		hintLabel.Visible = true
-		hintLabel.Position = UDim2.fromOffset(narrow and 14 or leftBound, bannerY + (bannerH > 0 and (bannerH + 4) or 2))
+		hintLabel.Position = UDim2.fromOffset(narrow and 14 or leftBound, topBottom + 28)
 		hintLabel.Size = UDim2.fromOffset(narrow and (w - 28) or bandW, 20)
 
 		if narrow then
@@ -1363,20 +1364,20 @@ function HUD.build()
 			slowModeButton.Position = UDim2.new(1, -118, 1, -288)
 			stats.Position = UDim2.new(0.5, 0, 1, -66)
 			stats.AnchorPoint = Vector2.new(0.5, 1)
-			toastFrame.Position = UDim2.new(0.5, 0, 1, -264)
+			toastFrame.Position = UDim2.new(0.5, 0, 1, -270)
 			toastFrame.Size = UDim2.new(1, -32, 0, 38)
 			cargoFrame.Size = UDim2.fromOffset(math.clamp(w - 24, 220, 420), 34)
-			cargoFrame.Position = UDim2.new(0.5, 0, 1, -148)
+			cargoFrame.Position = UDim2.new(0.5, 0, 1, -158)
 		elseif compact then
 			sprintButton.Position = UDim2.new(1, -142, 1, -50)
 			actionButton.Position = UDim2.new(1, -142, 1, -106)
 			slowModeButton.Position = UDim2.new(1, -118, 1, -144)
 			stats.Position = UDim2.new(0.5, 0, 1, -8)
 			stats.AnchorPoint = Vector2.new(0.5, 1)
-			toastFrame.Position = UDim2.new(0.5, 0, 1, -112)
+			toastFrame.Position = UDim2.new(0.5, 0, 1, -148)
 			toastFrame.Size = UDim2.new(1, -32, 0, 38)
 			cargoFrame.Size = UDim2.fromOffset(math.clamp(w - 300, 220, 400), 34)
-			cargoFrame.Position = UDim2.new(0.5, 0, 1, -88)
+			cargoFrame.Position = UDim2.new(0.5, 0, 1, -104)
 		else
 			local phoneLand = h < 420
 			sprintButton.Position = UDim2.new(1, -142, 1, phoneLand and -120 or -144)
@@ -1384,19 +1385,19 @@ function HUD.build()
 			slowModeButton.Position = UDim2.new(1, -118, 1, phoneLand and -216 or -240)
 			stats.Position = UDim2.new(0.5, 0, 1, phoneLand and -12 or -16)
 			stats.AnchorPoint = Vector2.new(0.5, 1)
-			toastFrame.Position = UDim2.new(0.5, 0, 1, -124)
+			toastFrame.Position = UDim2.new(0.5, 0, 1, -162)
 			toastFrame.Size = UDim2.new(1, -32, 0, 72)
 			cargoFrame.Size = UDim2.fromOffset(math.clamp(w - 24, 240, 440), 36)
-			cargoFrame.Position = UDim2.new(0.5, 0, 1, phoneLand and -94 or -98)
+			cargoFrame.Position = UDim2.new(0.5, 0, 1, phoneLand and -108 or -116)
 		end
 		panelCard.Size = narrow and UDim2.fromScale(0.94, 0.9) or UDim2.fromScale(0.92, 0.88)
 		if panelScale then
 			panelScale.Scale = (h < 420) and math.clamp(h / 420, 0.74, 1.0) or 1.0
 		end
 		if goalBar then
-			goalBar.Visible = w >= 520
-			goalBar.Size = UDim2.fromOffset(math.clamp(w - 460, 170, 248), 28)
-			goalBar.Position = UDim2.new(0.5, narrow and 0 or 54, 0, 10)
+			goalBar.Visible = w >= 460
+			goalBar.Size = UDim2.fromOffset(math.clamp(w - 640, 190, 260), 30)
+			goalBar.Position = UDim2.new(0.5, 0, 0, 10)
 		end
 		runButtons.Position = stats.Position
 		runButtons.AnchorPoint = stats.AnchorPoint
@@ -1546,8 +1547,19 @@ local function renderEggs()
 	end
 end
 
+local function collectTableEntries(tbl: any): { any }
+	local list = {}
+	if type(tbl) ~= "table" then return list end
+	for _, v in pairs(tbl) do
+		if type(v) == "table" then
+			table.insert(list, v)
+		end
+	end
+	return list
+end
+
 local function renderDragons()
-	local dragons = state.inventory.dragons or {}
+	local dragons = collectTableEntries(state.inventory and state.inventory.dragons)
 	if #dragons == 0 then
 		emptyNote(panelBody, "No dragons yet. Hatch an egg to meet your first companion.")
 		return
@@ -1555,9 +1567,9 @@ local function renderDragons()
 	local compact = isCompact()
 	local rowH = compact and 74 or 118
 	local totalW = 276
-	local team = state.profile.team or {}
-	local displayed = state.profile.displayed or {}
-	for i, d in dragons do
+	local team = (state.inventory and state.inventory.team) or state.profile.team or {}
+	local displayed = (state.inventory and state.inventory.displayed) or state.profile.displayed or {}
+	for i, d in ipairs(dragons) do
 		local r = row(panelBody, rowH)
 		r.LayoutOrder = i
 		local sp = Species.get(d.speciesId)
@@ -1578,9 +1590,11 @@ local function renderDragons()
 		stroke(swatchStrokeColor, 2.5, 0.05, swatch)
 		local tw = compact and UDim2.new(1, -(60 + totalW + 24), 0, 22) or UDim2.new(1, -74, 0, 22)
 		local mutPrefix = d.mutation and (d.mutation .. " ") or ""
-		local mutTag = d.mutation and ("  ·  " .. d.mutation .. " " .. tostring(Eggs.mutationMultiplier(d.mutation)) .. "x") or ""
-		textLabel(r, { Text = mutPrefix .. d.name, Size = tw, Position = UDim2.fromOffset(60, compact and 14 or 10), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
-		textLabel(r, { Text = sp.rarity .. "  ·  " .. d.sizeClass .. "  ·  " .. sp.element .. mutTag, Size = UDim2.new(tw.X.Scale, tw.X.Offset, 0, 18), Position = UDim2.fromOffset(60, compact and 38 or 32), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rarityColor(sp.rarity), Font = Enum.Font.GothamMedium })
+		local mutMult = Eggs.mutationMultiplier(d.mutation)
+		local gps = math.max(1, math.floor((sp.incomePerMinute * mutMult) / 60 + 0.5))
+		local mutTag = d.mutation and ("  ·  " .. d.mutation .. " " .. tostring(mutMult) .. "x") or ""
+		textLabel(r, { Text = mutPrefix .. (d.name or sp.name) .. "  (+" .. Util.formatNumber(gps) .. " G/s)", Size = tw, Position = UDim2.fromOffset(60, compact and 14 or 10), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
+		textLabel(r, { Text = sp.rarity .. "  ·  " .. (d.sizeClass or sp.sizeClass) .. "  ·  " .. sp.element .. mutTag, Size = UDim2.new(tw.X.Scale, tw.X.Offset, 0, 18), Position = UDim2.fromOffset(60, compact and 38 or 32), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rarityColor(sp.rarity), Font = Enum.Font.GothamMedium })
 		local btnRow = buttonStrip(r, rowH, totalW)
 		local inTeam = table.find(team, d.uid) ~= nil
 		local teamBtn = new("TextButton", { Size = UDim2.fromOffset(92, 44), BackgroundColor3 = inTeam and GOLD or CARD, Text = "TEAM", Font = Enum.Font.GothamBlack, TextColor3 = inTeam and INK or TEXT, TextScaled = true }, btnRow)
@@ -2503,47 +2517,65 @@ function HUD.refreshAll()
 	coinLabel.Text = Util.formatNumber(p.coins or 0)
 	eggLabel.Text = tostring(p.eggCount or 0)
 	trophyLabel.Text = tostring(p.trophies or 0)
+	local need = Config.TRAIN_POINTS_PER_LEVEL
+	local sp = math.clamp((p.speedPoints or 0) / need, 0, 1)
+	local st = math.clamp((p.strengthPoints or 0) / need, 0, 1)
 	local boostLeft = math.max(0, state.speedBoostEndsAtLocal - os.clock())
+	local treadSpd = tonumber(localPlayer:GetAttribute("TreadmillSpeed")) or 0
+	local spdText = "SPD " .. tostring(p.speedLevel or 0)
+	if treadSpd > 0 then
+		spdText ..= string.format(" (%d%%)", math.floor(sp * 100))
+	end
 	if boostLeft > 0 then
-		speedLabel.Text = "SPD " .. (p.speedLevel or 0) .. " · 2x"
+		speedLabel.Text = spdText .. " · 2x"
 		speedLabel.TextColor3 = GOLD
 	else
-		speedLabel.Text = "SPD " .. (p.speedLevel or 0)
-		speedLabel.TextColor3 = TEXT
+		speedLabel.Text = spdText
+		speedLabel.TextColor3 = treadSpd > 0 and TEAL or TEXT
 	end
 	strengthLabel.Text = "STR " .. (p.strengthLevel or 0)
-	local need = Config.TRAIN_POINTS_PER_LEVEL
-	local sp = (p.speedPoints or 0) / need
-	local st = (p.strengthPoints or 0) / need
-	speedBar.Size = UDim2.fromScale(math.clamp(sp, 0, 1), 1)
-	strengthBar.Size = UDim2.fromScale(math.clamp(st, 0, 1), 1)
+	speedBar.Size = UDim2.fromScale(sp, 1)
+	strengthBar.Size = UDim2.fromScale(st, 1)
 	if slowModeButton then
 		slowModeButton.Visible = (p.speedLevel or 0) >= 10
 	end
-	-- Update top-center live Goal Progress Bar.
+	-- Update top-center live Goal Progress Bar from authoritative inventory + cargo + stats.
+	local invEggs = collectTableEntries(state.inventory and state.inventory.eggs)
+	local invDragons = collectTableEntries(state.inventory and state.inventory.dragons)
+	eggLabel.Text = tostring(#invEggs)
 	if goalLabel and goalFill then
-		local eggs = p.eggCount or 0
-		local dragons = #(p.dragons or {})
-		local coins = p.coins or 0
+		local carriedCount = (state.cargo and tonumber(state.cargo.count)) or 0
+		local placedEggs = 0
+		for _, e in ipairs(invEggs) do
+			if e.placed == true or e.incubating == true then
+				placedEggs += 1
+			end
+		end
+		local dragonCount = #invDragons
+		local spdLv = tonumber(p.speedLevel) or 0
 		local highest = math.max(1, tonumber(p.highestRegion) or 1)
-		local treadTier = (p.kingdom and p.kingdom.treadmillTier) or 1
 		local title = ""
 		local pct = 0
-		if dragons == 0 and eggs == 0 then
-			title = "GOAL: STEAL YOUR 1ST EGG"
-			pct = 0.12
-		elseif dragons == 0 then
-			title = "GOAL: HATCH YOUR 1ST DRAGON"
-			pct = 0.55
-		elseif treadTier < 2 then
-			local cost = Config.TREADMILL_COSTS[2] or 300
-			title = "GOAL: TREADMILL T2 (" .. Util.formatNumber(coins) .. "/" .. Util.formatNumber(cost) .. " G)"
-			pct = math.clamp(coins / math.max(1, cost), 0.08, 1)
+		if dragonCount == 0 and #invEggs == 0 and carriedCount == 0 then
+			title = "1/5 · STEAL YOUR 1ST EGG"
+			pct = 0.14
+		elseif dragonCount == 0 and carriedCount > 0 then
+			title = "2/5 · RETURN EGG TO KINGDOM PEN"
+			pct = 0.36
+		elseif dragonCount == 0 and (placedEggs > 0 or #invEggs > 0) then
+			title = "3/5 · HATCH YOUR 1ST DRAGON"
+			pct = 0.60
+		elseif spdLv < 1 then
+			title = string.format("4/5 · TRAIN SPD ON TREADMILL (%d%%)", math.floor(sp * 100))
+			pct = 0.65 + sp * 0.25
+		elseif highest < 2 then
+			title = "5/5 · UPGRADE KINGDOM / UNLOCK REGION 2"
+			pct = 0.90
 		elseif highest < Config.REGION_COUNT then
-			title = "GOAL: UNLOCK REGION " .. tostring(highest + 1) .. " (" .. tostring(highest) .. "/" .. tostring(Config.REGION_COUNT) .. ")"
+			title = "UNLOCK REGION " .. tostring(highest + 1) .. " (" .. tostring(highest) .. "/" .. tostring(Config.REGION_COUNT) .. ")"
 			pct = math.clamp(highest / Config.REGION_COUNT, 0.1, 1)
 		else
-			title = "GOAL: CONQUER SOVEREIGN'S NEST"
+			title = "CONQUER SOVEREIGN'S NEST"
 			pct = 1
 		end
 		goalLabel.Text = title
@@ -2894,10 +2926,23 @@ function HUD.onEvent(kind: string, payload: any)
 		end
 		-- "incubating"/"ready" payloads are partial patches (uid only or
 		-- uid+readyAt); the skipped branch above leaves them alone.
+		HUD.refreshAll()
 		if state.panel == "eggs" then renderPanel() end
 	elseif kind == Net.EV.DRAGON then
-		if payload.action == "hatched" then
-			table.insert(state.inventory.dragons, payload.dragon)
+		if type(state.inventory.dragons) ~= "table" then
+			state.inventory.dragons = {}
+		end
+		if payload.action == "hatched" and type(payload.dragon) == "table" then
+			local exists = false
+			for _, d in pairs(state.inventory.dragons) do
+				if type(d) == "table" and d.uid == payload.dragon.uid then
+					exists = true
+					break
+				end
+			end
+			if not exists then
+				table.insert(state.inventory.dragons, payload.dragon)
+			end
 			HUD.toast("Hatched " .. payload.dragon.name .. "!", "good")
 			HUD.reward(0, payload.dragon.name .. " joined your roost")
 			if payload.firstHatch == true and firstHatchPopup and payload.dragon then
@@ -2909,11 +2954,18 @@ function HUD.onEvent(kind: string, payload: any)
 				Sfx.play("reward")
 			end
 		elseif payload.action == "removed" then
-			for i, d in state.inventory.dragons do if d.uid == payload.uid then table.remove(state.inventory.dragons, i) break end end
+			for k, d in pairs(state.inventory.dragons) do
+				if type(d) == "table" and d.uid == payload.uid then
+					if type(k) == "number" then table.remove(state.inventory.dragons, k) else state.inventory.dragons[k] = nil end
+					break
+				end
+			end
 		end
+		HUD.refreshAll()
 		if state.panel == "dragons" then renderPanel() end
 	elseif kind == Net.EV.CARGO then
 		HUD.setCargo(payload)
+		HUD.refreshAll()
 	elseif kind == Net.EV.GUARDIAN then
 		if typeof(payload.position) == "Vector3" then
 			state.guard = { position = payload.position, stun = tonumber(payload.stun) or 0 }

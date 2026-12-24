@@ -49,7 +49,8 @@ function Build.part(opts: PartOpts, parent: Instance?): BasePart
 	p.CanCollide = opts.collide == true
 	p.CanQuery = opts.query == true
 	p.CanTouch = false
-	p.CastShadow = opts.castShadow ~= false
+	-- Default CastShadow = false for <600 mobile shadow budget; opt-in only on major silhouettes.
+	p.CastShadow = opts.castShadow == true
 	p.Parent = parent or opts.parent
 	return p
 end
@@ -83,6 +84,7 @@ function Build.wedge(parent: Instance, cf: CFrame, size: Vector3, color: Color3,
 	w.CanCollide = false
 	w.CanQuery = false
 	w.CanTouch = false
+	w.CastShadow = false
 	w.Parent = parent
 	return w
 end

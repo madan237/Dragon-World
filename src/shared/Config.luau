@@ -253,8 +253,8 @@ Config.REBIRTH_RANKS = {
 
 -- Training -----------------------------------------------------------------
 Config.TRAIN_POINTS_PER_LEVEL = 45
-Config.TRAIN_BASE_RATE = 2.4
-Config.TRAIN_RATE_PER_TIER = 1.5
+Config.TRAIN_BASE_RATE = 9.0
+Config.TRAIN_RATE_PER_TIER = 4.5
 Config.TRAIN_INTERACT_RADIUS = 18
 Config.TREADMILL_TIERS = 8
 Config.TREADMILL_COSTS = { 0, 300, 750, 1800, 4200, 9500, 21000, 46000 }

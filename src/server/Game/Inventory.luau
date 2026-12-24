@@ -365,6 +365,8 @@ local function completeHatch(player: Player, profile: any, egg: any, index: numb
 	if Inventory.onHatch then
 		pcall(Inventory.onHatch, player)
 	end
+	-- Push authoritative snapshot immediately so DRAGONS tab, Goal Bar, team & displayed sync cleanly.
+	Inventory.send(profile)
 	Retention.sync(player)
 	return true
 end

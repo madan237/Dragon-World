@@ -7,6 +7,7 @@
 
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -473,6 +474,81 @@ RunService.Stepped:Connect(function()
 		if ls and ls:IsA("Motor6D") then
 			ls.Transform = CFrame.Angles(0, 0, math.rad(-68))
 		end
+	end
+end)
+
+-- Auto-hide nearby world billboards whenever any ProximityPrompt is shown so
+-- world labels never overlap prompts or top HUD pills, and gate wild/dropped
+-- egg prompts clearly when carrying is at max capacity.
+local hiddenBillboards: { [BillboardGui]: boolean } = {}
+local activePrompts = 0
+
+local function restorePromptBillboards()
+	for bb in pairs(hiddenBillboards) do
+		if bb and bb.Parent then
+			bb.Enabled = true
+		end
+	end
+	table.clear(hiddenBillboards)
+end
+
+ProximityPromptService.PromptShown:Connect(function(prompt: ProximityPrompt)
+	activePrompts += 1
+	if carrying >= Config.STOLEN_EGG_STACK_MAX and (prompt.Name == "StealPrompt" or prompt.Name == "PickupPrompt" or prompt.ActionText == "Steal Egg" or prompt.ActionText == "Grab Egg") then
+		if not prompt:GetAttribute("OrigActionText") then
+			prompt:SetAttribute("OrigActionText", prompt.ActionText)
+		end
+		prompt.ActionText = "BAG FULL"
+	else
+		local orig = prompt:GetAttribute("OrigActionText")
+		if type(orig) == "string" and prompt.ActionText == "BAG FULL" then
+			prompt.ActionText = orig
+		end
+	end
+	local anchor = prompt.Parent
+	local pos: Vector3? = nil
+	if anchor and anchor:IsA("BasePart") then
+		pos = anchor.Position
+	elseif anchor and anchor:IsA("Attachment") then
+		pos = anchor.WorldPosition
+	end
+	if not pos then return end
+	local hrp = rootPart()
+	local checkPos = hrp and hrp.Position or pos
+	local pg = localPlayer:FindFirstChildOfClass("PlayerGui")
+	local roots: { Instance } = { workspace }
+	if pg then table.insert(roots, pg) end
+	for _, container in roots do
+		for _, child in container:GetChildren() do
+			if child:IsA("BillboardGui") and child.Enabled and not hiddenBillboards[child] then
+				local ad = child.Adornee
+				local bPos = (ad and ad:IsA("BasePart") and ad.Position) or nil
+				if not bPos or (bPos - checkPos).Magnitude <= 55 then
+					child.Enabled = false
+					hiddenBillboards[child] = true
+				end
+			end
+		end
+	end
+	local searchModel = anchor and anchor.Parent
+	if searchModel then
+		for _, d in searchModel:GetDescendants() do
+			if d:IsA("BillboardGui") and d.Enabled and not hiddenBillboards[d] then
+				d.Enabled = false
+				hiddenBillboards[d] = true
+			end
+		end
+	end
+end)
+
+ProximityPromptService.PromptHidden:Connect(function(prompt: ProximityPrompt)
+	local orig = prompt:GetAttribute("OrigActionText")
+	if type(orig) == "string" and carrying < Config.STOLEN_EGG_STACK_MAX then
+		prompt.ActionText = orig
+	end
+	activePrompts = math.max(0, activePrompts - 1)
+	if activePrompts == 0 then
+		restorePromptBillboards()
 	end
 end)
 

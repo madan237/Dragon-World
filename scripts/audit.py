@@ -60,6 +60,23 @@ def audit_ui_zindex() -> tuple[list[str], list[str]]:
     if "DK_ModalScale" in hud and "DK_GoalBar" in hud and "DK_BiomeGrid" in hud:
         notes.append("Retention HUD (GoalBar, BiomeGrid, BoostStrip) & mobile UIScale guard present [OK]")
 
+    inv_srv = read_text("src/server/Game/Inventory.luau")
+    if "collectTableEntries(state.inventory and state.inventory.dragons)" in hud and "Inventory.send(profile)" in inv_srv:
+        notes.append("renderDragons() dict/array-safe via collectTableEntries() & Inventory.send() wired on hatch [OK]")
+    else:
+        issues.append("HUD.luau/Inventory.luau: renderDragons dict-safety or Inventory.send on hatch missing")
+
+    if (
+        "collectTableEntries(state.inventory and state.inventory.eggs)" in hud
+        and "kind == Net.EV.DRAGON" in hud
+        and "kind == Net.EV.EGG" in hud
+        and "kind == Net.EV.CARGO" in hud
+        and "HUD.refreshAll()" in hud
+    ):
+        notes.append("Goal Bar reads state.inventory.dragons/eggs and refreshes live on EGG/DRAGON/CARGO [OK]")
+    else:
+        issues.append("HUD.luau: Goal Bar missing live inventory state or EGG/DRAGON/CARGO refresh hooks")
+
     return issues, notes
 
 
@@ -124,6 +141,12 @@ def audit_shadows_lights() -> tuple[list[str], list[str], dict[str, Counter[str]
         issues.append("Lights with Shadows=true: " + ", ".join(light_shadows_true))
     if light_range_over:
         issues.append("Lights with Range>18: " + ", ".join(light_range_over))
+
+    build_txt = read_text("src/server/World/Build.luau")
+    if "p.CastShadow = opts.castShadow == true" in build_txt and "w.CastShadow = false" in build_txt:
+        notes.append("Build.part & Build.wedge default CastShadow = false (opt-in only) [OK]")
+    else:
+        issues.append("Build.luau: Build.part / Build.wedge must default CastShadow = false (opt-in castShadow == true)")
 
     atm = read_text("src/server/World/Atmosphere.luau")
     if 'ensure("DepthOfFieldEffect", "DK_Depth")' in atm:
