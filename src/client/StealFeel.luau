@@ -77,6 +77,7 @@ local function spawnWorldPopup(pos: Vector3, text: string, color: Color3)
 	local lbl = Instance.new("TextLabel")
 	lbl.Size = UDim2.fromScale(1, 1)
 	lbl.BackgroundTransparency = 1
+	lbl.BorderSizePixel = 0
 	lbl.Font = Enum.Font.GothamBlack
 	lbl.TextSize = 16
 	lbl.TextColor3 = color
@@ -158,6 +159,7 @@ local function ensureEscapeRim()
 	local frame = Instance.new("Frame")
 	frame.Size = UDim2.fromScale(1, 1)
 	frame.BackgroundTransparency = 1
+	frame.BorderSizePixel = 0
 	frame.Parent = gui
 
 	local stroke = Instance.new("UIStroke")
@@ -349,6 +351,7 @@ local function updateHeatCue()
 		pill.Size = UDim2.fromScale(1, 1)
 		pill.BackgroundColor3 = Color3.fromRGB(18, 16, 26)
 		pill.BackgroundTransparency = 0.18
+		pill.BorderSizePixel = 0
 		pill.Parent = bb
 		local corner = Instance.new("UICorner")
 		corner.CornerRadius = UDim.new(0, 14)
@@ -356,10 +359,12 @@ local function updateHeatCue()
 		local stroke = Instance.new("UIStroke")
 		stroke.Thickness = 2
 		stroke.Color = Color3.fromRGB(255, 208, 92)
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		stroke.Parent = pill
 		local lbl = Instance.new("TextLabel")
 		lbl.Size = UDim2.fromScale(1, 1)
 		lbl.BackgroundTransparency = 1
+		lbl.BorderSizePixel = 0
 		lbl.Font = Enum.Font.GothamBlack
 		lbl.TextSize = 12
 		lbl.TextColor3 = Color3.fromRGB(255, 238, 178)
@@ -483,6 +488,45 @@ end)
 local hiddenBillboards: { [BillboardGui]: boolean } = {}
 local activePrompts = 0
 
+-- Keep default ProximityPrompt cards right of the left icon rail and above the
+-- bottom carry controls. Only prompts currently shown are tracked.
+local shownPrompts: { [ProximityPrompt]: Vector2 } = {}
+local PROMPT_MIN_X = 186
+local PROMPT_HALF_H = 40
+
+local function promptWorldPos(prompt: ProximityPrompt): Vector3?
+	local anchor = prompt.Parent
+	if not anchor then return nil end
+	if anchor:IsA("BasePart") then
+		return anchor.Position
+	elseif anchor:IsA("Attachment") then
+		return anchor.WorldPosition
+	elseif anchor:IsA("Model") then
+		return anchor:GetPivot().Position
+	end
+	return nil
+end
+
+local function placePrompts()
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+	local bottomReserve = carrying > 0 and 170 or 80
+	local lowestY = cam.ViewportSize.Y - bottomReserve - PROMPT_HALF_H
+	for prompt, base in shownPrompts do
+		local pos = promptWorldPos(prompt)
+		if not pos then continue end
+		local screen = cam:WorldToViewportPoint(pos)
+		if screen.Z <= 0 then continue end
+		-- UIOffset: +X moves the card right, +Y moves it up.
+		local push = math.max(0, PROMPT_MIN_X - (screen.X + base.X))
+		local lift = math.max(0, (screen.Y - base.Y) - lowestY)
+		local wanted = base + Vector2.new(math.round(push), math.round(lift))
+		if prompt.UIOffset ~= wanted then
+			prompt.UIOffset = wanted
+		end
+	end
+end
+
 local function restorePromptBillboards()
 	for bb in pairs(hiddenBillboards) do
 		if bb and bb.Parent then
@@ -494,6 +538,7 @@ end
 
 ProximityPromptService.PromptShown:Connect(function(prompt: ProximityPrompt)
 	activePrompts += 1
+	shownPrompts[prompt] = shownPrompts[prompt] or prompt.UIOffset
 	if carrying >= Config.STOLEN_EGG_STACK_MAX and (prompt.Name == "StealPrompt" or prompt.Name == "PickupPrompt" or prompt.ActionText == "Steal Egg" or prompt.ActionText == "Grab Egg") then
 		if not prompt:GetAttribute("OrigActionText") then
 			prompt:SetAttribute("OrigActionText", prompt.ActionText)
@@ -546,6 +591,11 @@ ProximityPromptService.PromptHidden:Connect(function(prompt: ProximityPrompt)
 	if type(orig) == "string" and carrying < Config.STOLEN_EGG_STACK_MAX then
 		prompt.ActionText = orig
 	end
+	local baseOffset = shownPrompts[prompt]
+	if baseOffset then
+		prompt.UIOffset = baseOffset
+		shownPrompts[prompt] = nil
+	end
 	activePrompts = math.max(0, activePrompts - 1)
 	if activePrompts == 0 then
 		restorePromptBillboards()
@@ -572,6 +622,7 @@ RunService.RenderStepped:Connect(function(dt)
 			st.Transparency = pulse
 		end
 	end
+	placePrompts()
 	if HatchVFX.isActive() then return end
 	local cam = workspace.CurrentCamera
 	local char = character()
@@ -659,6 +710,7 @@ local function guardGui(nestId: string): BillboardGui?
 	lbl.Name = "Label"
 	lbl.Size = UDim2.fromScale(1, 1)
 	lbl.BackgroundTransparency = 1
+	lbl.BorderSizePixel = 0
 	lbl.Font = Enum.Font.GothamBlack
 	lbl.TextScaled = true
 	lbl.TextStrokeTransparency = 0.15

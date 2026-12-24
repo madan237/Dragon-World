@@ -155,6 +155,9 @@ local hintToken = 0
 
 local function new(className: string, props: any, parent: Instance?): any
 	local inst = Instance.new(className)
+	if inst:IsA("GuiObject") then
+		(inst :: GuiObject).BorderSizePixel = 0
+	end
 	for k, v in props do
 		if k ~= "Parent" then
 			(inst :: any)[k] = v
@@ -168,7 +171,8 @@ local function corner(radius: number, parent: Instance)
 	new("UICorner", { CornerRadius = UDim.new(0, radius) }, parent)
 end
 local function stroke(color: Color3, thickness: number, transparency: number, parent: Instance): UIStroke
-	return new("UIStroke", { Color = color, Thickness = thickness, Transparency = transparency, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, parent)
+	local mode = parent:IsA("TextLabel") and Enum.ApplyStrokeMode.Contextual or Enum.ApplyStrokeMode.Border
+	return new("UIStroke", { Color = color, Thickness = thickness, Transparency = transparency, ApplyStrokeMode = mode }, parent)
 end
 local function pad(px: number, parent: Instance)
 	new("UIPadding", { PaddingLeft = UDim.new(0, px), PaddingRight = UDim.new(0, px), PaddingTop = UDim.new(0, px), PaddingBottom = UDim.new(0, px) }, parent)
@@ -664,7 +668,7 @@ function HUD.build()
 	-- RUN!! banner: pulsing bold red while stolen eggs are in your hands.
 	runBanner = new("Frame", {
 		Name = "DK_RunBanner",
-		Size = UDim2.fromOffset(230, 58),
+		Size = UDim2.fromOffset(230, 62),
 		Position = UDim2.fromScale(0.5, 0.24),
 		AnchorPoint = Vector2.new(0.5, 0),
 		BackgroundColor3 = RED,
@@ -673,20 +677,21 @@ function HUD.build()
 		ZIndex = 4,
 	}, root)
 	corner(16, runBanner)
-	stroke(Color3.fromRGB(255, 240, 232), 3, 0, runBanner)
+	stroke(Color3.fromRGB(255, 240, 232), 2.5, 0.08, runBanner)
 	local runLabel = textLabel(runBanner, {
 		Text = "RUN!!",
-		Size = UDim2.new(1, 0, 0, 38),
+		Size = UDim2.new(1, -16, 0.54, 0),
+		Position = UDim2.fromOffset(8, 2),
 		Font = Enum.Font.GothamBlack,
 		TextColor3 = Color3.fromRGB(255, 252, 244),
 		ZIndex = 5,
 	})
-	stroke(INK, 2.5, 0.05, runLabel)
+	stroke(INK, 2.2, 0.12, runLabel)
 	runTimer = textLabel(runBanner, {
 		Name = "DK_RunTimer",
 		Text = "",
-		Size = UDim2.new(1, -14, 0, 16),
-		Position = UDim2.fromOffset(7, 40),
+		Size = UDim2.new(1, -16, 0.34, 0),
+		Position = UDim2.new(0, 8, 0.60, 0),
 		Font = Enum.Font.GothamBold,
 		TextColor3 = Color3.fromRGB(255, 226, 214),
 		ZIndex = 5,
@@ -718,7 +723,7 @@ function HUD.build()
 		ZIndex = 5,
 	}, runButtons)
 	corner(18, dropButton)
-	stroke(INK, 2.5, 0.1, dropButton)
+	stroke(Color3.fromRGB(255, 224, 216), 2, 0.12, dropButton)
 	new("UIPadding", {
 		PaddingLeft = UDim.new(0, 12),
 		PaddingRight = UDim.new(0, 12),
@@ -1395,7 +1400,7 @@ function HUD.build()
 			stats.AnchorPoint = Vector2.new(0.5, 1)
 			toastFrame.Position = UDim2.new(0.5, 0, 1, -162)
 			toastFrame.Size = UDim2.new(1, -32, 0, 72)
-			cargoFrame.Size = UDim2.fromOffset(math.clamp(w - 24, 240, 440), 36)
+			cargoFrame.Size = UDim2.fromOffset(math.clamp(w - (leftBound * 2), 220, 440), 36)
 			cargoFrame.Position = UDim2.new(0.5, 0, 1, phoneLand and -108 or -116)
 		end
 		panelCard.Size = narrow and UDim2.fromScale(0.94, 0.9) or UDim2.fromScale(0.92, 0.88)
@@ -1411,13 +1416,17 @@ function HUD.build()
 				goalBar.Position = UDim2.fromOffset(midX, 10)
 			else
 				local row2MaxW = math.clamp(w - (narrow and 28 or (leftBound * 2)), 180, 320)
+				-- Stay left of the friend badge, which shares this height on short widths.
+				if not narrow and friendBadge and friendBadge.Visible then
+					row2MaxW = math.clamp(w - (friendW * 2) - 36, 180, row2MaxW)
+				end
 				goalBar.Size = UDim2.fromOffset(row2MaxW, 28)
-				goalBar.Position = UDim2.new(0.5, 0, 0, topBottom + 6)
+				goalBar.Position = UDim2.new(0.5, 0, 0, topBottom + 8)
 			end
 		end
 		runButtons.Position = stats.Position
 		runButtons.AnchorPoint = stats.AnchorPoint
-		runBanner.Size = narrow and UDim2.fromOffset(170, 50) or (compact and UDim2.fromOffset(180, 48) or UDim2.fromOffset(220, 54))
+		runBanner.Size = narrow and UDim2.fromOffset(180, 54) or (compact and UDim2.fromOffset(190, 54) or UDim2.fromOffset(230, 62))
 		runBanner.Position = narrow and UDim2.fromScale(0.5, 0.32) or (compact and UDim2.fromScale(0.5, 0.28) or UDim2.fromScale(0.5, 0.22))
 	end
 	HUD.layout = layout
