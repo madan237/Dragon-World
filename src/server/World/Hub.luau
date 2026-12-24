@@ -494,7 +494,7 @@ Banner = function(parent: Instance, cf: CFrame, a: Color3, b: Color3, height: nu
 	local h = height or 12
 	Build.cyl(parent, cf * CFrame.new(0, h * 0.5, 0), h, 0.4, WOOD, Enum.Material.Wood)
 	local cloth = box(parent, cf * CFrame.new(0, h - 2.8, 0.3), Vector3.new(3, 5.4, 0.14), a, Enum.Material.Fabric)
-	cloth.CastShadow = true
+	cloth.CastShadow = false
 	box(parent, cf * CFrame.new(0, h - 5.4, 0.3), Vector3.new(3.2, 0.5, 0.18), b, Enum.Material.Fabric)
 	Build.ball(parent, cf * CFrame.new(0, h - 2.7, 0.42), Vector3.new(0.9, 0.9, 0.2), b, Enum.Material.Neon)
 	Build.ball(parent, cf * CFrame.new(0, h + 0.3, 0), Vector3.new(0.6, 0.6, 0.6), b, Enum.Material.Metal)
@@ -525,6 +525,12 @@ local function buildGate(root: Instance)
 	end
 	-- Sign sits on the hub-facing (south) face of the lintel and looks back
 	-- toward the spawn plaza.
+	-- Warm glowing Neon lantern accents on Sanctuary_Gate (no extra shadow-casting lights).
+	for _, side in { -1, 1 } do
+		for _, ly in { 18, 32 } do
+			Build.neon(g, CFrame.new(side * 34, GROUND + ly, z - 4), Vector3.new(1.6, 2.6, 1.6), Color3.fromRGB(255, 206, 118))
+		end
+	end
 	local gateSignPos = Vector3.new(0, GROUND + 59, z - 16)
 	signBoard(g, CFrame.lookAt(gateSignPos, gateSignPos + Vector3.new(0, 0, -1)), 86, 8, "THE WILDERNESS  ·  15 REGIONS  ·  STEAL AT YOUR OWN RISK", GOLD, INK, Enum.Font.GothamBlack)
 	-- Threshold strip: visually the last safe stones.
@@ -624,7 +630,7 @@ local function stall(root: Instance, pos: Vector3, facing: number, title: string
 	for i = -2, 2 do
 		if title == "EGG MARKET" then
 			local egg = Build.ball(f, cf * CFrame.new(i * 3, 5.8, -2.4), Vector3.new(1.9, 2.6, 1.9), color:Lerp(Color3.new(1, 1, 1), 0.4 + i * 0.06), Enum.Material.Marble)
-			egg.CastShadow = true
+			egg.CastShadow = false
 			Build.ball(f, cf * CFrame.new(i * 3, 5.2, -2.4), Vector3.new(2.1, 0.5, 2.1), GOLD, Enum.Material.Metal)
 		elseif title == "DRAGON EXCHANGE" then
 			Build.ball(f, cf * CFrame.new(i * 3, 5.8, -2.4), Vector3.new(2, 2, 2), (i % 2 == 0) and color or GOLD, Enum.Material.Neon)
@@ -676,7 +682,7 @@ local function buildColosseumPortal(root: Instance)
 			local a = (i / 20) * math.pi * 2
 			local pos = base + Vector3.new(math.cos(a) * 16, 20 + math.sin(a) * 16, 0)
 			local seg = Build.cyl(ring, CFrame.new(pos) * CFrame.Angles(0, 0, a + math.pi / 2), 5.4, 2.6, STONE, Enum.Material.Marble)
-			seg.CastShadow = true
+			seg.CastShadow = false
 		end
 	end
 	local disc = Build.part({

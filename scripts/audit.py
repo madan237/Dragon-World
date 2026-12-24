@@ -4,9 +4,9 @@
 Scans src/ and default.project.json to flag:
   1. UI ZIndex traps (Global vs Sibling ZIndexBehavior, modal container vs child rows)
   2. Shadow / Light / Post-FX bloat (CastShadow=true, PointLight count/Range/Shadows, Highlights, DoF, Technology)
-  3. Loop & Placement safety (workspace:GetDescendants in RenderStepped/Heartbeat, snapToGround guards, xpcall isolation)
+  3. Loop, LOD, Networking & Startup safety (DK_FOLIAGE_OPT removed, Render.luau LOD, sendGuardianUpdate scoping, BiomeGrade local atmosphere & DK_DecorLight culling)
   4. Hub flow distances (Spawn -> Kingdom -> Sanctuary_Gate)
-  5. Top 3 remaining lag / memory / UX weak spots for the next iteration.
+  5. Top-5 part/shadow/light source breakdown by file.
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ import json
 import math
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -48,13 +49,15 @@ def audit_ui_zindex() -> tuple[list[str], list[str]]:
     else:
         issues.append("HUD.luau: panelBody missing AutomaticCanvasSize = Enum.AutomaticSize.Y")
 
+    if "DK_ModalHeader" in hud and "UIGradient" in hud:
+        notes.append("Stylized modal header bar (DK_ModalHeader) & rarity card gradients present [OK]")
+
     return issues, notes
 
 
-def audit_shadows_lights() -> tuple[list[str], list[str], dict[str, int]]:
+def audit_shadows_lights() -> tuple[list[str], list[str], dict[str, Counter[str]]]:
     issues: list[str] = []
     notes: list[str] = []
-    stats: dict[str, int] = {}
 
     proj = json.loads(read_text("default.project.json"))
     tech = proj.get("tree", {}).get("Lighting", {}).get("$properties", {}).get("Technology", "UNKNOWN")
@@ -69,6 +72,10 @@ def audit_shadows_lights() -> tuple[list[str], list[str], dict[str, int]]:
     light_range_over: list[str] = []
     highlight_count = 0
 
+    part_by_file: Counter[str] = Counter()
+    shadow_by_file: Counter[str] = Counter()
+    light_by_file: Counter[str] = Counter()
+
     for f in sorted(SRC.rglob("*.luau")):
         rel = str(f.relative_to(ROOT))
         lines = f.read_text(encoding="utf-8").splitlines()
@@ -76,25 +83,33 @@ def audit_shadows_lights() -> tuple[list[str], list[str], dict[str, int]]:
             stripped = line.strip()
             if stripped.startswith("--"):
                 continue
+            if 'Instance.new("Part")' in line or 'Instance.new("WedgePart")' in line or 'Instance.new("MeshPart")' in line or "Build.part(" in line:
+                part_by_file[rel] += 1
             if "CastShadow = true" in line or "castShadow = true" in line:
                 cast_true_count += 1
-            if 'Instance.new("PointLight")' in line or 'Instance.new("SpotLight")' in line or 'Instance.new("SurfaceLight")' in line:
-                point_light_count += 1
-                block = "\n".join(lines[idx - 1 : min(len(lines), idx + 12)])
-                if ".Shadows = true" in block:
-                    light_shadows_true.append(f"{rel}:{idx}")
-                m = re.search(r"\.Range\s*=\s*(\d+)", block)
-                if m and int(m.group(1)) > 18:
-                    light_range_over.append(f"{rel}:{idx} (Range={m.group(1)})")
+                shadow_by_file[rel] += 1
+            if (
+                'Instance.new("PointLight")' in line
+                or 'Instance.new("SpotLight")' in line
+                or 'Instance.new("SurfaceLight")' in line
+                or "Build.glow(" in line
+                or "Build.lantern(" in line
+            ):
+                if 'Instance.new(' in line:
+                    point_light_count += 1
+                light_by_file[rel] += 1
+                if 'Instance.new(' in line:
+                    block = "\n".join(lines[idx - 1 : min(len(lines), idx + 12)])
+                    if ".Shadows = true" in block:
+                        light_shadows_true.append(f"{rel}:{idx}")
+                    m = re.search(r"\.Range\s*=\s*(\d+)", block)
+                    if m and int(m.group(1)) > 18:
+                        light_range_over.append(f"{rel}:{idx} (Range={m.group(1)})")
             if 'Instance.new("Highlight")' in line:
                 highlight_count += 1
 
-    stats["cast_shadow_true_sites"] = cast_true_count
-    stats["light_sites"] = point_light_count
-    stats["highlight_sites"] = highlight_count
-
     notes.append(f"CastShadow = true assignments across src/: {cast_true_count}")
-    notes.append(f"Dynamic Light creation sites: {point_light_count} (Shadows=true: {len(light_shadows_true)}, Range>18: {len(light_range_over)})")
+    notes.append(f"Dynamic Light Instance.new sites: {point_light_count} (Shadows=true: {len(light_shadows_true)}, Range>18: {len(light_range_over)})")
     notes.append(f"Highlight creation sites: {highlight_count} (Roblox cap ~31) [OK]")
 
     if light_shadows_true:
@@ -108,7 +123,11 @@ def audit_shadows_lights() -> tuple[list[str], list[str], dict[str, int]]:
     else:
         notes.append("DK_Depth (DepthOfFieldEffect) disabled/cleaned up [OK]")
 
-    return issues, notes, stats
+    return issues, notes, {
+        "parts": part_by_file,
+        "shadows": shadow_by_file,
+        "lights": light_by_file,
+    }
 
 
 def audit_loops_and_guards() -> tuple[list[str], list[str], list[str]]:
@@ -127,7 +146,6 @@ def audit_loops_and_guards() -> tuple[list[str], list[str], list[str]]:
                 in_hot = True
                 hot_depth = 1
             elif in_hot:
-                # Track simple block nesting conservatively over next 40 lines
                 if re.search(r"\b(function|if|for|while)\b", line) and not line.strip().startswith("--"):
                     hot_depth += 1
                 if re.search(r"\bend\b", line) and not line.strip().startswith("--"):
@@ -154,18 +172,30 @@ def audit_loops_and_guards() -> tuple[list[str], list[str], list[str]]:
     else:
         issues.append("Main.luau: missing xpcall startup isolation around Divine.build")
 
-    # Detect remaining high-leverage weak spots for Step 2 roadmap
+    # Step 2 checks
     init_client = read_text("src/client/init.client.luau")
-    if "workspace:GetDescendants()" in init_client:
-        advisories.append("Startup full-workspace scan in src/client/init.client.luau (DK_FOLIAGE_OPT iterates workspace:GetDescendants() + DescendantAdded on every part; move to CollectionService tag or server-only setup)")
+    if "DK_FOLIAGE_OPT" in init_client or "workspace:GetDescendants()" in init_client:
+        issues.append("init.client.luau: startup DK_FOLIAGE_OPT / workspace:GetDescendants() scan is still present")
+    else:
+        notes.append("init.client.luau: DK_FOLIAGE_OPT / startup workspace:GetDescendants() removed [OK]")
 
     render_txt = read_text("src/client/Render.luau")
-    if render_txt.count("RenderStepped") > 0 or render_txt.count("Heartbeat") > 0:
-        advisories.append("Client dragon animation loop in src/client/Render.luau animates all visible rigs on Heartbeat; adding squared-distance LOD/rate throttling beyond 200 studs will save CPU in populated servers")
+    if "lodAccum" in render_txt and "lodCulled" in render_txt:
+        notes.append("Render.luau: client dragon rig distance LOD & 15Hz throttling active [OK]")
+    else:
+        issues.append("Render.luau: missing client dragon rig distance LOD (lodAccum/lodCulled)")
 
     world_txt = read_text("src/server/Game/World.luau")
-    if "Net.broadcast(Net.EV.GUARDIAN" in world_txt:
-        advisories.append("Wilderness guardian pursuit broadcasts Net.EV.GUARDIAN every 0.1s tick to all players server-wide; scoping updates to players within 350 studs will cut network bandwidth at 6+ players")
+    if "sendGuardianUpdate" in world_txt and "Net.broadcast(Net.EV.GUARDIAN" not in world_txt:
+        notes.append("World.luau: guardian updates scoped via sendGuardianUpdate() [OK]")
+    else:
+        issues.append("World.luau: guardian updates not scoped (still broadcasting globally or missing sendGuardianUpdate)")
+
+    biome_txt = read_text("src/client/BiomeGrade.luau")
+    if "DK_LocalBiomeAtmosphere" in biome_txt and "DK_DecorLight" in biome_txt:
+        notes.append("BiomeGrade.luau: 1-emitter DK_LocalBiomeAtmosphere & 220-stud DK_DecorLight culling active [OK]")
+    else:
+        issues.append("BiomeGrade.luau: missing DK_LocalBiomeAtmosphere or DK_DecorLight distance culling")
 
     return issues, notes, advisories
 
@@ -186,7 +216,6 @@ def audit_distances() -> tuple[list[str], list[str]]:
     sx, _sy, sz = [float(v.strip()) for v in m_spawn.group(1).split(",")]
     px, _py, pz = [float(v.strip()) for v in m_plot1.group(1).split(",")]
 
-    # Plot 1 north-road quick entrance sits at (center.X + 122, center.Z + 100)
     ent_x = px + 122.0
     ent_z = pz + 100.0
 
@@ -204,9 +233,19 @@ def audit_distances() -> tuple[list[str], list[str]]:
     return issues, notes
 
 
+def print_top5(label: str, counter: Counter[str]) -> None:
+    print(f"  {label}:")
+    items = counter.most_common(5)
+    if not items:
+        print("    (none)")
+        return
+    for rel, cnt in items:
+        print(f"    - {rel}: {cnt}")
+
+
 def main() -> int:
     ui_issues, ui_notes = audit_ui_zindex()
-    sl_issues, sl_notes, _ = audit_shadows_lights()
+    sl_issues, sl_notes, counters = audit_shadows_lights()
     lp_issues, lp_notes, advisories = audit_loops_and_guards()
     dist_issues, dist_notes = audit_distances()
 
@@ -225,7 +264,7 @@ def main() -> int:
     for i in sl_issues:
         print(f"  ! {i}")
 
-    print("\n[3] Loop & Startup Safety")
+    print("\n[3] Loop, LOD, Networking & Startup Safety")
     for n in lp_notes:
         print(f"  - {n}")
     for i in lp_issues:
@@ -237,9 +276,15 @@ def main() -> int:
     for i in dist_issues:
         print(f"  ! {i}")
 
-    print("\n[5] Top Remaining Weak Spots (Step 2 Candidates)")
-    for idx, adv in enumerate(advisories[:3], 1):
-        print(f"  {idx}. {adv}")
+    print("\n[5] Top-5 Part / Shadow / Light Source Breakdown")
+    print_top5("Part Creation Sites", counters["parts"])
+    print_top5("CastShadow = true Sites", counters["shadows"])
+    print_top5("Light / Glow / Lantern Sites", counters["lights"])
+
+    if advisories:
+        print("\n[6] Remaining Advisories")
+        for idx, adv in enumerate(advisories[:3], 1):
+            print(f"  {idx}. {adv}")
 
     print(f"\n[audit] critical_issues={len(all_issues)}")
     return 1 if all_issues else 0

@@ -91,6 +91,8 @@ function Build.neon(parent: Instance, cf: CFrame, size: Vector3, color: Color3):
 	return Build.part({ size = size, cf = cf, color = color, material = Enum.Material.Neon, castShadow = false }, parent)
 end
 
+local CollectionService = game:GetService("CollectionService")
+
 function Build.glow(parent: Instance, cf: CFrame, size: Vector3, color: Color3): BasePart
 	local p = Build.neon(parent, cf, size, color)
 	p.Transparency = 0.15
@@ -100,6 +102,7 @@ function Build.glow(parent: Instance, cf: CFrame, size: Vector3, color: Color3):
 	l.Range = math.min(18, math.max(size.X, size.Y, size.Z) * 2.4)
 	l.Shadows = false
 	l.Parent = p
+	CollectionService:AddTag(l, "DK_DecorLight")
 	return p
 end
 
@@ -177,7 +180,7 @@ function Build.fernTree(parent: Instance, pos: Vector3, region: any, rng: () -> 
 		local c = colors[(i % #colors) + 1]
 		local cf = CFrame.new(crown + v3(math.cos(a) * len * 0.5, rng() * 1.8, math.sin(a) * len * 0.5)) * CFrame.Angles(0, -a, math.rad(18 + rng() * 18))
 		local blade = Build.ball(parent, cf, v3(len, 0.45 * scale, 1.6 * scale), c, Enum.Material.LeafyGrass)
-		blade.CastShadow = true
+		blade.CastShadow = false
 	end
 end
 
@@ -465,7 +468,7 @@ function Build.banner(parent: Instance, pos: Vector3, colorA: Color3, colorB: Co
 	local h = height or 12
 	Build.cyl(parent, CFrame.new(pos + v3(0, h * 0.5, 0)), h, 0.35, Color3.fromRGB(72, 58, 44), Enum.Material.Wood)
 	local cloth = Build.box(parent, CFrame.new(pos + v3(0, h - 2.5, 0.25)), v3(2.8, 5.2, 0.12), colorA, Enum.Material.Fabric)
-	cloth.CastShadow = true
+	cloth.CastShadow = false
 	Build.box(parent, CFrame.new(pos + v3(0, h - 5.2, 0.25)), v3(2.9, 0.4, 0.16), colorB, Enum.Material.Fabric)
 	Build.ball(parent, CFrame.new(pos + v3(0, h - 2.4, 0.36)), v3(0.8, 0.8, 0.2), colorB, Enum.Material.Neon)
 	Build.ball(parent, CFrame.new(pos + v3(0, h + 0.25, 0)), v3(0.6, 0.6, 0.6), colorB, Enum.Material.Metal)

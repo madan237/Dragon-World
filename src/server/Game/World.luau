@@ -272,7 +272,9 @@ local function buildRegionProps(region: any, folder: Folder)
 	local rng = Util.rng("props_" .. region.id)
 	local t = region.terrain
 	local trees = region.props.trees
-	local count = math.floor(Config.REGION_LENGTH / 46)
+	-- Trim redundant distant decorative filler in Regions 7-15 for mobile memory & part diet.
+	local density = region.id >= 7 and 0.55 or 1.0
+	local count = math.max(12, math.floor((Config.REGION_LENGTH / 46) * density))
 	for i = 1, count do
 		local z = region.zStart + 60 + (i - 1) * (Config.REGION_LENGTH - 120) / count + rng() * 30
 		local side = (i % 2 == 0) and 1 or -1
@@ -281,25 +283,25 @@ local function buildRegionProps(region: any, folder: Folder)
 		local kind = trees[(i - 1) % #trees + 1]
 		Build.tree(kind, folder, Vector3.new(x, y, z), region, rng, 0.8 + rng() * 0.7)
 	end
-	for _ = 1, region.props.rocks do
+	for _ = 1, math.max(4, math.floor(region.props.rocks * density)) do
 		local z = region.zStart + rng() * Config.REGION_LENGTH
 		local x = Regions.pathCenter(region.id, z) + (rng() - 0.5) * 2 * (Config.REGION_WIDTH * 0.5 - 60)
 		local y = Regions.heightAt(region.id, x, z)
 		Build.rockCluster(folder, Vector3.new(x, y, z), region, rng, 0.7 + rng() * 1.2)
 	end
-	for _ = 1, region.props.crystals do
+	for _ = 1, math.max(2, math.floor(region.props.crystals * density)) do
 		local z = region.zStart + rng() * Config.REGION_LENGTH
 		local x = Regions.pathCenter(region.id, z) + (rng() - 0.5) * 2 * (Config.REGION_WIDTH * 0.5 - 80)
 		local y = Regions.heightAt(region.id, x, z)
 		Build.crystalCluster(folder, Vector3.new(x, y, z), region, rng, 0.6 + rng() * 1.1)
 	end
-	for _ = 1, math.max(6, math.floor(region.props.flowers / 6)) do
+	for _ = 1, math.max(4, math.floor((region.props.flowers / 6) * density)) do
 		local z = region.zStart + rng() * Config.REGION_LENGTH
 		local x = Regions.pathCenter(region.id, z) + (rng() - 0.5) * t.pathWidth * 1.3
 		local y = Regions.heightAt(region.id, x, z)
-		Build.flowerPatch(folder, Vector3.new(x, y, z), region, rng, 5)
+		Build.flowerPatch(folder, Vector3.new(x, y, z), region, rng, region.id >= 7 and 3 or 5)
 	end
-	for _ = 1, math.max(8, math.floor(region.props.flowers / 5)) do
+	for _ = 1, math.max(5, math.floor((region.props.flowers / 5) * density)) do
 		local z = region.zStart + rng() * Config.REGION_LENGTH
 		local side = (rng() < 0.5) and -1 or 1
 		local x = Regions.pathCenter(region.id, z) + side * (t.pathWidth * 0.5 + 8 + rng() * 70)
@@ -841,18 +843,42 @@ local function guardianTargetPosition(guardian: Guardian): Vector3?
 	return root and root.Position or nil
 end
 
+local GUARDIAN_BROADCAST_RADIUS_SQ = 350 * 350
+
+local function sendGuardianUpdate(guardian: Guardian, payload: any, alwaysTarget: boolean)
+	local pos = payload.position or (guardian.root and guardian.root.Position)
+	if not pos then return end
+	local targetId = alwaysTarget and guardian.target or nil
+	for _, plr in Players:GetPlayers() do
+		local shouldSend = (targetId ~= nil and plr.UserId == targetId)
+		if not shouldSend then
+			local char = plr.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			if hrp and hrp:IsA("BasePart") then
+				local d = hrp.Position - pos
+				if (d.X * d.X + d.Y * d.Y + d.Z * d.Z) <= GUARDIAN_BROADCAST_RADIUS_SQ then
+					shouldSend = true
+				end
+			end
+		end
+		if shouldSend then
+			Net.send(plr, Net.EV.GUARDIAN, payload)
+		end
+	end
+end
+
 local function setGuardianState(guardian: Guardian, state: string)
 	if guardian.state == state then return end
 	guardian.state = state
 	if guardian.root and guardian.root.Parent then
 		guardian.root:SetAttribute("GuardianState", state)
 	end
-	Net.broadcast(Net.EV.GUARDIAN, {
+	sendGuardianUpdate(guardian, {
 		nestId = guardian.nestId,
 		state = state,
 		position = guardian.root.Position,
 		target = guardian.target,
-	})
+	}, true)
 end
 
 -- Carried eggs: one STACK per player ----------------------------------------
@@ -1266,7 +1292,7 @@ local function tickTraps(t: number)
 					trap.snapped = true
 					trap.snappedAt = t
 					Net.broadcast(Net.EV.FX, { kind = "trap_snap", position = trap.position })
-					Net.broadcast(Net.EV.GUARDIAN, { nestId = nest.id, state = g.state, position = g.root.Position, stun = Config.BEAR_TRAP_STUN })
+					sendGuardianUpdate(g, { nestId = nest.id, state = g.state, position = g.root.Position, stun = Config.BEAR_TRAP_STUN }, true)
 					break
 				end
 			end
@@ -1465,7 +1491,7 @@ function World.tick()
 						g.target = nil
 						setGuardianState(g, "return")
 					end
-					Net.broadcast(Net.EV.GUARDIAN, { nestId = g.nestId, state = g.state, position = root.Position, target = g.target, stun = math.max(0, g.stunUntil - t) })
+					sendGuardianUpdate(g, { nestId = g.nestId, state = g.state, position = root.Position, target = g.target, stun = math.max(0, g.stunUntil - t) }, true)
 				end
 			elseif g.state == "return" then
 				local delta = g.home - root.Position
@@ -1475,7 +1501,7 @@ function World.tick()
 				else
 					local step = math.min(g.speed * 0.8 * TICK, dist)
 					root.CFrame = CFrame.lookAt(root.Position + delta.Unit * step, g.home)
-					Net.broadcast(Net.EV.GUARDIAN, { nestId = g.nestId, state = g.state, position = root.CFrame.Position })
+					sendGuardianUpdate(g, { nestId = g.nestId, state = g.state, position = root.CFrame.Position }, false)
 				end
 			end
 		end

@@ -588,7 +588,7 @@ local function castle(parent: Instance, center: Vector3, tier: number, tint: Col
 	solid(Build.cyl(parent, CFrame.new(treasury + Vector3.new(0, 1.5, 0)), 3.0, 9.6, WALL_DARK, Enum.Material.Marble))
 	Build.ball(parent, CFrame.new(treasury + Vector3.new(0, 3.5, 0)), Vector3.new(7.4, 2.6, 7.4), Color3.fromRGB(255, 204, 72), Enum.Material.Metal)
 	local goldenEgg = Build.ball(parent, CFrame.new(treasury + Vector3.new(0, 5.7, 0)), Vector3.new(2.3, 3.0, 2.3), Color3.fromRGB(255, 216, 104), Enum.Material.SmoothPlastic)
-	goldenEgg.CastShadow = true
+	goldenEgg.CastShadow = false
 	for i = 1, math.min(tier * 2, 8) do
 		local a = i / math.max(1, tier * 2) * math.pi * 2
 		Build.cyl(parent, CFrame.new(treasury + Vector3.new(math.cos(a) * 7.2, 2.0, math.sin(a) * 7.2)), 1.6, 1.4, WALL_DARK, Enum.Material.Marble)

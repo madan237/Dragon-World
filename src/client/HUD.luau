@@ -1120,24 +1120,39 @@ function HUD.build()
 		ZIndex = 21,
 	}, overlay)
 	corner(18, panelCard)
-	stroke(GOLD, 1.5, 0.35, panelCard)
+	stroke(GOLD, 2.2, 0.12, panelCard)
 	pad(14, panelCard)
-	panelTitle = textLabel(panelCard, { Text = "", Size = UDim2.new(1, -54, 0, 30), Font = Enum.Font.GothamBlack, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 22 })
+	local headerBar = new("Frame", {
+		Name = "DK_ModalHeader",
+		Size = UDim2.new(1, 0, 0, 40),
+		Position = UDim2.fromOffset(0, 0),
+		BackgroundColor3 = Color3.fromRGB(58, 44, 108),
+		ZIndex = 21,
+	}, panelCard)
+	corner(12, headerBar)
+	new("UIGradient", {
+		Rotation = 0,
+		Color = ColorSequence.new(Color3.fromRGB(98, 66, 168), Color3.fromRGB(40, 92, 138)),
+	}, headerBar)
+	stroke(GOLD, 1.4, 0.38, headerBar)
+	panelTitle = textLabel(headerBar, { Text = "", Size = UDim2.new(1, -60, 0, 28), Position = UDim2.fromOffset(12, 6), Font = Enum.Font.GothamBlack, TextColor3 = Color3.fromRGB(255, 248, 224), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 22 })
 	local close = new("TextButton", {
-		Size = UDim2.fromOffset(46, 46),
-		Position = UDim2.new(1, -46, 0, -4),
+		Size = UDim2.fromOffset(36, 36),
+		Position = UDim2.new(1, -38, 0.5, 0),
+		AnchorPoint = Vector2.new(0, 0.5),
 		BackgroundColor3 = CARD2,
 		Text = "X",
 		Font = Enum.Font.GothamBlack,
 		TextColor3 = TEXT,
 		TextScaled = true,
 		ZIndex = 23,
-	}, panelCard)
-	corner(23, close)
+	}, headerBar)
+	corner(18, close)
+	stroke(GOLD, 1.2, 0.45, close)
 	close.MouseButton1Click:Connect(function() HUD.close() end)
 	panelBody = new("ScrollingFrame", {
-		Size = UDim2.new(1, 0, 1, -44),
-		Position = UDim2.fromOffset(0, 44),
+		Size = UDim2.new(1, 0, 1, -50),
+		Position = UDim2.fromOffset(0, 50),
 		BackgroundTransparency = 1,
 		ScrollBarThickness = 6,
 		ScrollBarImageColor3 = GOLD,
@@ -1353,6 +1368,12 @@ local function renderEggs()
 		r.LayoutOrder = i
 		local sp = Species.get(egg.speciesId)
 		local design = Eggs.design(egg.speciesId)
+		local rc = rarityColor(egg.rarity)
+		stroke(rc, 1.6, 0.28, r)
+		new("UIGradient", {
+			Rotation = 0,
+			Color = ColorSequence.new(CARD2:Lerp(rc, 0.14), CARD2),
+		}, r)
 		local swatch = new("Frame", { Size = UDim2.fromOffset(44, 54), Position = UDim2.fromOffset(10, compact and 10 or 12), BackgroundColor3 = design.shellColor }, r)
 		corner(22, swatch)
 		stroke(design.accentColor, 2, 0.1, swatch)
@@ -1428,6 +1449,12 @@ local function renderDragons()
 		r.LayoutOrder = i
 		local sp = Species.get(d.speciesId)
 		local mutInfo = Eggs.mutationInfo(d.mutation)
+		local rc = rarityColor(sp.rarity)
+		stroke(rc, 1.6, 0.25, r)
+		new("UIGradient", {
+			Rotation = 0,
+			Color = ColorSequence.new(CARD2:Lerp(rc, 0.16), CARD2),
+		}, r)
 		local swatchStrokeColor = sp.colors.accent
 		if mutInfo and mutInfo.colorHex then
 			local okHex, parsed = pcall(Color3.fromHex, mutInfo.colorHex)

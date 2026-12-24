@@ -107,6 +107,8 @@ type Rig = {
 	zzzEmitter: ParticleEmitter?,
 	alertHighlight: Highlight?,
 	alertUntil: number,
+	lodAccum: number?,
+	lodCulled: boolean?,
 }
 
 Render.rigs = {} :: { [BasePart]: Rig }
@@ -123,7 +125,7 @@ local function part(parent: Instance, name: string, size: Vector3, color: Color3
 	p.CanCollide = false
 	p.CanQuery = false
 	p.CanTouch = false
-	p.CastShadow = true
+	p.CastShadow = false
 	p.Parent = parent
 	return p
 end
@@ -298,7 +300,7 @@ local function buildMeshRig(rig: Rig, model: Model, sp: any, tier: number, s: nu
 		p.CanCollide = false
 		p.CanQuery = false
 		p.CanTouch = false
-		p.CastShadow = true
+		p.CastShadow = false
 		p.Parent = model
 	end
 	setup(body, spec.body, "meshBody")
@@ -995,10 +997,42 @@ function Render.start()
 		tryAttachRig(d)
 	end
 	Render.descConn = workspace.DescendantAdded:Connect(tryAttachRig)
+	local LOD_FULL_SQ = 160 * 160
+	local LOD_OFF_SQ = 300 * 300
+	local LOD_ON_SQ = 280 * 280
+	local LOD_MID_STEP = 0.066 -- ~15Hz between 160 and 300 studs
+
 	Render.connection = RunService.RenderStepped:Connect(function(dt)
 		local t = os.clock()
-		for _, rig in Render.rigs do
-			poseRig(rig, t, dt)
+		local cam = workspace.CurrentCamera
+		local camPos = cam and cam.CFrame.Position or Vector3.zero
+		for root, rig in Render.rigs do
+			if not root or not root.Parent then
+				Render.remove(root)
+			else
+				local diff = root.Position - camPos
+				local distSq = diff.X * diff.X + diff.Y * diff.Y + diff.Z * diff.Z
+				if not rig.lodCulled and distSq > LOD_OFF_SQ then
+					rig.lodCulled = true
+					rig.lodAccum = 0
+				elseif rig.lodCulled and distSq <= LOD_ON_SQ then
+					rig.lodCulled = false
+					rig.lodAccum = 0
+					poseRig(rig, t, dt)
+				elseif not rig.lodCulled then
+					if distSq <= LOD_FULL_SQ then
+						poseRig(rig, t, dt)
+					else
+						local acc = (rig.lodAccum or 0) + dt
+						if acc >= LOD_MID_STEP then
+							rig.lodAccum = 0
+							poseRig(rig, t, acc)
+						else
+							rig.lodAccum = acc
+						end
+					end
+				end
+			end
 		end
 	end)
 end

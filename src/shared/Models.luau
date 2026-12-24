@@ -258,8 +258,29 @@ local function configureVisualParts(inst: Instance, tint: Color3?, isTree: boole
 				lower:find("nest", 1, true) ~= nil
 				or lower:find("rock", 1, true) ~= nil
 			))
+			local untextured = p:IsA("MeshPart") and p.TextureID == ""
+			if untextured then
+				-- Upgrade untextured Blender meshes from flat SmoothPlastic to semantic PBR materials.
+				if isTree then
+					local isTrunk = lower:find("trunk", 1, true) ~= nil
+						or lower:find("bark", 1, true) ~= nil
+						or lower:find("root", 1, true) ~= nil
+						or lower:find("wood", 1, true) ~= nil
+					p.Material = isTrunk and Enum.Material.WoodPlanks or Enum.Material.LeafyGrass
+				elseif isCluster or lower:find("rock", 1, true) ~= nil or lower:find("boulder", 1, true) ~= nil or lower:find("stone", 1, true) ~= nil then
+					p.Material = Enum.Material.Limestone
+				elseif lower:find("lantern", 1, true) ~= nil or lower:find("window", 1, true) ~= nil or lower:find("glow", 1, true) ~= nil then
+					p.Material = Enum.Material.Neon
+					p.Color = Color3.fromRGB(255, 206, 118)
+				elseif lower:find("metal", 1, true) ~= nil or lower:find("gold", 1, true) ~= nil or lower:find("trim", 1, true) ~= nil then
+					p.Material = Enum.Material.Metal
+				elseif lower:find("roof", 1, true) ~= nil or lower:find("tile", 1, true) ~= nil or lower:find("slate", 1, true) ~= nil then
+					p.Material = Enum.Material.Slate
+				elseif lower:find("wood", 1, true) ~= nil or lower:find("door", 1, true) ~= nil or lower:find("fence", 1, true) ~= nil then
+					p.Material = Enum.Material.WoodPlanks
+				end
+			end
 			if not skipTint then
-				local untextured = p:IsA("MeshPart") and p.TextureID == ""
 				p.Color = p.Color:Lerp(tint, untextured and 0.65 or 0.35)
 			end
 		end
@@ -793,9 +814,28 @@ function Models.place(key: string, parent: Instance, pos: Vector3, height: numbe
 			blenderName = "Cluster_FrozenGeode"
 		end
 	end
-	local blenderPlaced = Models.placeBlender(blenderName, parent, pos, height, yaw, tint)
+	local useHeight = height
+	local useYaw = yaw
+	local useTint = tint
+	if key == "tree" then
+		-- Subtle organic forest variation: +/-12% uniform scale, slight yaw jitter, +/-6% hue/value shift.
+		local hash = math.sin(pos.X * 12.9898 + pos.Z * 78.233) * 43758.5453
+		local frac = hash - math.floor(hash)
+		local frac2 = (hash * 1.7) - math.floor(hash * 1.7)
+		useHeight = height * (0.88 + frac * 0.24)
+		if useYaw == nil then
+			useYaw = frac2 * math.pi * 2
+		end
+		if useTint then
+			local h, s, v = useTint:ToHSV()
+			h = (h + (frac - 0.5) * 0.06) % 1
+			v = math.clamp(v * (0.94 + frac2 * 0.12), 0.15, 1)
+			useTint = Color3.fromHSV(h, s, v)
+		end
+	end
+	local blenderPlaced = Models.placeBlender(blenderName, parent, pos, useHeight, useYaw, useTint)
 	if not blenderPlaced and blenderName ~= defaultName then
-		blenderPlaced = Models.placeBlender(defaultName, parent, pos, height, yaw, tint)
+		blenderPlaced = Models.placeBlender(defaultName, parent, pos, useHeight, useYaw, useTint)
 	end
 	if blenderPlaced then
 		return blenderPlaced
