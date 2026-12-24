@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
+local Regions = require(Shared.Regions)
 local Net = require(Shared.Net)
 local Species = require(Shared.Species)
 local Families = require(Shared.Families)
@@ -92,8 +93,19 @@ local cargoLabel: TextLabel
 local rewardLabel: TextLabel
 local overlay: Frame
 local panelCard: Frame
+local panelScale: UIScale
 local panelTitle: TextLabel
 local panelBody: ScrollingFrame
+local goalBar: TextButton
+local goalFill: Frame
+local goalLabel: TextLabel
+local boostStrip: Frame
+local boostSpeedPill: Frame
+local boostSpeedText: TextLabel
+local boostLuckPill: Frame
+local boostLuckText: TextLabel
+local boostStreakPill: Frame
+local boostStreakText: TextLabel
 local battleFrame: Frame
 local divineBanner: Frame
 local divineLabel: TextLabel
@@ -359,6 +371,95 @@ function HUD.build()
 	trophyLabel, trophyCap = pillTexts(trophyPill, Color3.fromRGB(255, 170, 130))
 	trophyCap.Text = "TROPHY"
 
+	-- Top-center live Goal Progress Bar (non-overlapping milestone tracker).
+	goalBar = new("TextButton", {
+		Name = "DK_GoalBar",
+		Size = UDim2.fromOffset(236, 30),
+		Position = UDim2.new(0.5, 0, 0, 10),
+		AnchorPoint = Vector2.new(0.5, 0),
+		BackgroundColor3 = CARD,
+		BackgroundTransparency = 0.1,
+		Text = "",
+		AutoButtonColor = true,
+		ZIndex = 6,
+	}, root)
+	corner(15, goalBar)
+	stroke(GOLD, 1.8, 0.2, goalBar)
+	local goalTrack = new("Frame", {
+		Size = UDim2.new(1, -12, 0, 6),
+		Position = UDim2.new(0, 6, 1, -9),
+		BackgroundColor3 = INK,
+		BackgroundTransparency = 0.35,
+		ZIndex = 7,
+	}, goalBar)
+	corner(3, goalTrack)
+	goalFill = new("Frame", {
+		Size = UDim2.fromScale(0.15, 1),
+		BackgroundColor3 = GOLD,
+		ZIndex = 8,
+	}, goalTrack)
+	corner(3, goalFill)
+	goalLabel = textLabel(goalBar, {
+		Text = "NEXT: STEAL YOUR 1ST EGG",
+		Size = UDim2.new(1, -14, 0, 16),
+		Position = UDim2.fromOffset(7, 2),
+		TextColor3 = TEXT,
+		Font = Enum.Font.GothamBlack,
+		TextScaled = true,
+		ZIndex = 8,
+	})
+	goalBar.MouseButton1Click:Connect(function()
+		Sfx.play("ui_click")
+		local p = state.profile
+		if p and (p.eggCount or 0) > 0 and #(p.dragons or {}) == 0 then
+			HUD.open("eggs")
+		elseif p and #(p.dragons or {}) > 0 then
+			HUD.open("biomes")
+		else
+			HUD.hint("Run north through Sanctuary Gate and grab a nest egg!")
+		end
+	end)
+
+	-- Compact Active Boost Timer Badges below currency bar.
+	boostStrip = new("Frame", {
+		Name = "DK_BoostStrip",
+		Size = UDim2.fromOffset(320, 22),
+		Position = UDim2.fromOffset(82, 54),
+		BackgroundTransparency = 1,
+		ZIndex = 6,
+	}, root)
+	new("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		Padding = UDim.new(0, 6),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, boostStrip)
+	local function makeBoostBadge(name: string, col: Color3, order: number): (Frame, TextLabel)
+		local f = new("Frame", {
+			Name = name,
+			Size = UDim2.fromOffset(96, 20),
+			BackgroundColor3 = CARD,
+			BackgroundTransparency = 0.08,
+			Visible = false,
+			LayoutOrder = order,
+			ZIndex = 7,
+		}, boostStrip)
+		corner(10, f)
+		stroke(col, 1.5, 0.12, f)
+		local l = textLabel(f, {
+			Text = "",
+			Size = UDim2.new(1, -8, 1, 0),
+			Position = UDim2.fromOffset(4, 0),
+			TextColor3 = col,
+			Font = Enum.Font.GothamBlack,
+			TextScaled = true,
+			ZIndex = 8,
+		})
+		return f, l
+	end
+	boostSpeedPill, boostSpeedText = makeBoostBadge("SpeedBoostBadge", GOLD, 1)
+	boostLuckPill, boostLuckText = makeBoostBadge("LuckBoostBadge", TEAL, 2)
+	boostStreakPill, boostStreakText = makeBoostBadge("StreakBoostBadge", CORAL, 3)
+
 	-- Contextual hint (dark backing keeps it readable over bright grass; it
 	-- stays fully transparent until HUD.hint writes a message).
 	hintLabel = textLabel(root, {
@@ -447,10 +548,10 @@ function HUD.build()
 		table.insert(railButtonsList, btn)
 	end
 
-	-- Compact 2x3 MORE drawer for secondary panels (EGGS, INDEX, REWARDS, REBIRTH, POWERS, TROPHY).
+	-- Compact 2x4 MORE drawer for secondary panels (BIOMES, EGGS, INDEX, REWARDS, REBIRTH, POWERS, TROPHY).
 	moreDrawer = new("Frame", {
 		Name = "DK_MoreDrawer",
-		Size = UDim2.fromOffset(134, 166),
+		Size = UDim2.fromOffset(134, 218),
 		Position = UDim2.fromOffset(80, 60),
 		BackgroundColor3 = CARD,
 		BackgroundTransparency = 0.06,
@@ -468,6 +569,7 @@ function HUD.build()
 		FillDirectionMaxCells = 2,
 	}, moreDrawer)
 	local secondaryButtons = {
+		{ "BIOMES", TEAL, function() HUD.open("biomes") end, Config.ICONS.castle },
 		{ "EGGS", TEAL, function() HUD.open("eggs") end, Config.ICONS.egg },
 		{ "INDEX", TEAL, function() HUD.open("index") end, Config.ICONS.dragon },
 		{ "REWARDS", GREEN, function() HUD.open("rewards") end, Config.ICONS.coin },
@@ -935,16 +1037,7 @@ function HUD.build()
 	pad(8, sprintLabel)
 	local dashEndAt = 0
 	local dashReadyAt = 0
-	local baseCamFov = 70
-	local dashFovBoosted = false
-	local function restoreDashFov()
-		if not dashFovBoosted then return end
-		dashFovBoosted = false
-		local cam = workspace.CurrentCamera
-		if cam then
-			TweenService:Create(cam, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { FieldOfView = baseCamFov }):Play()
-		end
-	end
+	-- Camera FOV is owned solely by StealFeel.luau via DashActive attribute.
 	local function triggerDash()
 		local treadSpd = tonumber(localPlayer:GetAttribute("TreadmillSpeed")) or 0
 		if treadSpd > 0 then return end
@@ -956,12 +1049,6 @@ function HUD.build()
 		dashReadyAt = nowT + cd
 		Sfx.play("ui_click")
 		request(Net.REQ.SPRINT, { dash = true })
-		local cam = workspace.CurrentCamera
-		if cam then
-			baseCamFov = math.clamp(cam.FieldOfView, 65, 75)
-			dashFovBoosted = true
-			TweenService:Create(cam, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { FieldOfView = baseCamFov + 8 }):Play()
-		end
 	end
 	sprintButton.MouseButton1Click:Connect(triggerDash)
 	if not UserInputService.TouchEnabled then
@@ -971,9 +1058,7 @@ function HUD.build()
 				triggerDash()
 			end
 		end)
-		UserInputService.WindowFocusReleased:Connect(restoreDashFov)
 	end
-	localPlayer.CharacterRemoving:Connect(restoreDashFov)
 	task.spawn(function()
 		while gui and gui.Parent do
 			task.wait(0.1)
@@ -985,7 +1070,6 @@ function HUD.build()
 				sprintLabel.Text = "ON BELT"
 				sprintLabel.TextColor3 = MUTED
 				dashStroke.Color = MUTED
-				restoreDashFov()
 			elseif nowT < dashEndAt then
 				sprintButton.BackgroundColor3 = GOLD
 				sprintButton.BackgroundTransparency = 0
@@ -993,7 +1077,6 @@ function HUD.build()
 				sprintLabel.TextColor3 = INK
 				dashStroke.Color = GOLD
 			elseif nowT < dashReadyAt then
-				restoreDashFov()
 				local rem = dashReadyAt - nowT
 				sprintButton.BackgroundColor3 = CARD2
 				sprintButton.BackgroundTransparency = 0.25
@@ -1001,12 +1084,33 @@ function HUD.build()
 				sprintLabel.TextColor3 = MUTED
 				dashStroke.Color = MUTED
 			else
-				restoreDashFov()
 				sprintButton.BackgroundColor3 = CARD
 				sprintButton.BackgroundTransparency = 0
 				sprintLabel.Text = "DASH"
 				sprintLabel.TextColor3 = TEAL
 				dashStroke.Color = TEAL
+			end
+			-- Live boost timer countdown badges.
+			if boostSpeedPill then
+				local spdLeft = math.max(0, state.speedBoostEndsAtLocal - nowT)
+				boostSpeedPill.Visible = spdLeft > 0
+				if spdLeft > 0 then
+					boostSpeedText.Text = "2x SPD " .. Util.formatTime(math.ceil(spdLeft))
+				end
+			end
+			if boostLuckPill then
+				local luckLeft = state.serverLuck.active and math.max(0, (state.serverLuck.endsAt or 0) - os.time()) or 0
+				boostLuckPill.Visible = luckLeft > 0
+				if luckLeft > 0 then
+					boostLuckText.Text = string.format("%gx LUCK %s", state.serverLuck.multiplier or 2, Util.formatTime(math.ceil(luckLeft)))
+				end
+			end
+			if boostStreakPill then
+				local streak = (state.cargo and tonumber(state.cargo.streak)) or 0
+				boostStreakPill.Visible = streak >= 2
+				if streak >= 2 then
+					boostStreakText.Text = "STREAK x" .. tostring(streak)
+				end
 			end
 		end
 	end)
@@ -1122,6 +1226,7 @@ function HUD.build()
 	corner(18, panelCard)
 	stroke(GOLD, 2.2, 0.12, panelCard)
 	pad(14, panelCard)
+	panelScale = new("UIScale", { Name = "DK_ModalScale", Scale = 1 }, panelCard)
 	local headerBar = new("Frame", {
 		Name = "DK_ModalHeader",
 		Size = UDim2.new(1, 0, 0, 40),
@@ -1285,6 +1390,14 @@ function HUD.build()
 			cargoFrame.Position = UDim2.new(0.5, 0, 1, phoneLand and -94 or -98)
 		end
 		panelCard.Size = narrow and UDim2.fromScale(0.94, 0.9) or UDim2.fromScale(0.92, 0.88)
+		if panelScale then
+			panelScale.Scale = (h < 420) and math.clamp(h / 420, 0.74, 1.0) or 1.0
+		end
+		if goalBar then
+			goalBar.Visible = w >= 520
+			goalBar.Size = UDim2.fromOffset(math.clamp(w - 460, 170, 248), 28)
+			goalBar.Position = UDim2.new(0.5, narrow and 0 or 54, 0, 10)
+		end
 		runButtons.Position = stats.Position
 		runButtons.AnchorPoint = stats.AnchorPoint
 		runBanner.Size = narrow and UDim2.fromOffset(170, 50) or (compact and UDim2.fromOffset(180, 48) or UDim2.fromOffset(220, 54))
@@ -2249,6 +2362,84 @@ local function renderSpeedShop()
 	end
 end
 
+local function renderBiomes()
+	local p = state.profile
+	local highest = math.max(1, (p and tonumber(p.highestRegion)) or 1)
+	local intro = textLabel(panelBody, {
+		Text = "Unlocked Biomes (" .. tostring(highest) .. " / " .. tostring(Config.REGION_COUNT) .. ") · Tap any unlocked biome to fast-travel",
+		Size = UDim2.new(1, 0, 0, 22),
+		TextColor3 = MUTED,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Font = Enum.Font.GothamBold,
+		TextScaled = true,
+	})
+	intro.LayoutOrder = 1
+	local gridHolder = new("Frame", {
+		Name = "DK_BiomeGrid",
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		LayoutOrder = 2,
+		ZIndex = panelBody.ZIndex + 1,
+	}, panelBody)
+	new("UIGridLayout", {
+		CellSize = UDim2.new(0.32, -4, 0, 74),
+		CellPadding = UDim2.fromOffset(6, 6),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		FillDirection = Enum.FillDirection.Horizontal,
+		FillDirectionMaxCells = 3,
+	}, gridHolder)
+	for i = 1, Config.REGION_COUNT do
+		local reg = Regions.get(i)
+		if not reg then continue end
+		local unlocked = i <= highest
+		local swatch = Color3.fromHex(reg.palette.accent)
+		local card = new("TextButton", {
+			Name = "Biome_" .. tostring(i),
+			BackgroundColor3 = unlocked and CARD2 or INK,
+			BackgroundTransparency = unlocked and 0.04 or 0.32,
+			Text = "",
+			AutoButtonColor = unlocked,
+			LayoutOrder = i,
+			ZIndex = panelBody.ZIndex + 2,
+		}, gridHolder)
+		corner(12, card)
+		stroke(unlocked and swatch or MUTED, unlocked and 2 or 1.2, unlocked and 0.1 or 0.45, card)
+		new("Frame", {
+			Size = UDim2.new(1, 0, 0, 6),
+			BackgroundColor3 = unlocked and swatch or MUTED,
+			ZIndex = panelBody.ZIndex + 3,
+		}, card)
+		textLabel(card, {
+			Text = "R" .. tostring(i) .. " · " .. reg.name,
+			Size = UDim2.new(1, -10, 0, 26),
+			Position = UDim2.fromOffset(5, 12),
+			TextColor3 = unlocked and TEXT or MUTED,
+			Font = Enum.Font.GothamBlack,
+			TextScaled = true,
+			ZIndex = panelBody.ZIndex + 3,
+		})
+		textLabel(card, {
+			Text = unlocked and "TAP TO TELEPORT" or "LOCKED",
+			Size = UDim2.new(1, -10, 0, 18),
+			Position = UDim2.new(0, 5, 1, -24),
+			TextColor3 = unlocked and swatch or MUTED,
+			Font = Enum.Font.GothamBold,
+			TextScaled = true,
+			ZIndex = panelBody.ZIndex + 3,
+		})
+		card.MouseButton1Click:Connect(function()
+			Sfx.play("ui_click")
+			if not unlocked then
+				HUD.toast("Reach Region " .. tostring(i) .. " on foot first to unlock!", "bad")
+				return
+			end
+			request(Net.REQ.TELEPORT_REGION, { regionId = i })
+			HUD.close()
+		end)
+	end
+end
+
 renderPanel = function()
 	playtimeButtons = {}
 	clearChildren(panelBody)
@@ -2258,6 +2449,7 @@ renderPanel = function()
 	elseif kind == "shop" then renderShop()
 	elseif kind == "kingdom" then renderKingdom()
 	elseif kind == "speedshop" then renderSpeedShop()
+	elseif kind == "biomes" then renderBiomes()
 	elseif kind == "powers" then renderPowers()
 	elseif kind == "trophies" then renderTrophies()
 	elseif kind == "divine" then renderDivine()
@@ -2283,7 +2475,7 @@ function HUD.open(kind: string)
 	if moreDrawer then moreDrawer.Visible = false end
 	state.panel = kind
 	overlay.Visible = true
-	panelTitle.Text = (kind == "speedshop") and "SPEED SHOP" or string.upper(kind)
+	panelTitle.Text = (kind == "speedshop") and "SPEED SHOP" or ((kind == "biomes") and "BIOME TELEPORTS" or string.upper(kind))
 	panelBody.CanvasPosition = Vector2.zero
 	if starterPopup then starterPopup.Visible = false end
 	if kind == "shop" then
@@ -2327,6 +2519,35 @@ function HUD.refreshAll()
 	strengthBar.Size = UDim2.fromScale(math.clamp(st, 0, 1), 1)
 	if slowModeButton then
 		slowModeButton.Visible = (p.speedLevel or 0) >= 10
+	end
+	-- Update top-center live Goal Progress Bar.
+	if goalLabel and goalFill then
+		local eggs = p.eggCount or 0
+		local dragons = #(p.dragons or {})
+		local coins = p.coins or 0
+		local highest = math.max(1, tonumber(p.highestRegion) or 1)
+		local treadTier = (p.kingdom and p.kingdom.treadmillTier) or 1
+		local title = ""
+		local pct = 0
+		if dragons == 0 and eggs == 0 then
+			title = "GOAL: STEAL YOUR 1ST EGG"
+			pct = 0.12
+		elseif dragons == 0 then
+			title = "GOAL: HATCH YOUR 1ST DRAGON"
+			pct = 0.55
+		elseif treadTier < 2 then
+			local cost = Config.TREADMILL_COSTS[2] or 300
+			title = "GOAL: TREADMILL T2 (" .. Util.formatNumber(coins) .. "/" .. Util.formatNumber(cost) .. " G)"
+			pct = math.clamp(coins / math.max(1, cost), 0.08, 1)
+		elseif highest < Config.REGION_COUNT then
+			title = "GOAL: UNLOCK REGION " .. tostring(highest + 1) .. " (" .. tostring(highest) .. "/" .. tostring(Config.REGION_COUNT) .. ")"
+			pct = math.clamp(highest / Config.REGION_COUNT, 0.1, 1)
+		else
+			title = "GOAL: CONQUER SOVEREIGN'S NEST"
+			pct = 1
+		end
+		goalLabel.Text = title
+		goalFill.Size = UDim2.fromScale(pct, 1)
 	end
 	-- Panels are NOT rebuilt here: coins/stat events arrive every second while
 	-- training, and a rebuild would reset scroll, drop an in-progress tap and

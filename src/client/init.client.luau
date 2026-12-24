@@ -99,4 +99,8 @@ task.delay(8, function()
 	HUD.hint("The Wilderness Gate is north of the plaza. Train at your kingdom treadmill to run faster.")
 end)
 
-print("[DragonKingdom] client ready (touch=" .. tostring(UserInputService.TouchEnabled) .. ") with " .. tostring(#Render.rigs) .. " rigs")
+local rigCount = 0
+for _ in pairs(Render.rigs) do
+	rigCount += 1
+end
+print("[DragonKingdom] client ready (touch=" .. tostring(UserInputService.TouchEnabled) .. ") with " .. tostring(rigCount) .. " rigs")

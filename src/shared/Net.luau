@@ -49,6 +49,7 @@ Net.REQ = {
 	REBIRTH = "rebirth",
 	SYNC_RETENTION = "syncRetention",
 	SLOW_MODE = "slowMode",
+	TELEPORT_REGION = "teleportRegion",
 }
 
 -- Server -> client event kinds

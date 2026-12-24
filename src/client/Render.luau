@@ -12,6 +12,7 @@
 --     hinged tail segments + tail tip, with phase lag so motion travels down
 --     the limb instead of swinging as one rigid piece.
 
+local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
@@ -380,7 +381,9 @@ local function poseMeshRig(rig: Rig, cf: CFrame, pitch: number, bank: number, t:
 		local breathe = math.sin(t * (isSleep and 0.9 or 1.35) + rig.phase)
 		local sway = math.sin(t * (isSleep and 0.6 or (1.8 + e * 2.4)) + rig.phase) * (isSleep and 0.02 or (0.05 + 0.05 * e))
 		local flapPitch = isSleep and 0 or (math.sin(fp) * (0.03 + 0.05 * e))
-		bModel:PivotTo(meshBase * CFrame.new(0, (m :: any).bottomOffset or 0, 0) * CFrame.Angles(flapPitch, sway, breathe * (isSleep and 0.03 or 0.025)))
+		if bModel and bModel.Parent then
+			bModel:PivotTo(meshBase * CFrame.new(0, (m :: any).bottomOffset or 0, 0) * CFrame.Angles(flapPitch, sway, breathe * (isSleep and 0.03 or 0.025)))
+		end
 		local bh = (m :: any).height or (6.5 * s)
 		put(rig, "core", meshBase * CFrame.new(0, bh * 0.45, -bh * 0.22))
 		return
@@ -989,14 +992,15 @@ local function tryAttachRig(d: Instance)
 	end
 end
 
+local DRAGON_RIG_TAG = "DK_DragonRig"
+
 function Render.start()
 	if Render.connection then return end
-	-- One-time initial discovery + event-driven attachment (eliminates
-	-- periodic workspace:GetDescendants() scans inside RenderStepped).
-	for _, d in workspace:GetDescendants() do
+	-- Tag-driven discovery via CollectionService (zero full-workspace scans on join).
+	for _, d in CollectionService:GetTagged(DRAGON_RIG_TAG) do
 		tryAttachRig(d)
 	end
-	Render.descConn = workspace.DescendantAdded:Connect(tryAttachRig)
+	Render.descConn = CollectionService:GetInstanceAddedSignal(DRAGON_RIG_TAG):Connect(tryAttachRig)
 	local LOD_FULL_SQ = 160 * 160
 	local LOD_OFF_SQ = 300 * 300
 	local LOD_ON_SQ = 280 * 280
@@ -1010,14 +1014,24 @@ function Render.start()
 			if not root or not root.Parent then
 				Render.remove(root)
 			else
+				local gState = root:GetAttribute("GuardianState")
+				local isActiveChase = (gState == "wake" or gState == "pursue")
 				local diff = root.Position - camPos
 				local distSq = diff.X * diff.X + diff.Y * diff.Y + diff.Z * diff.Z
-				if not rig.lodCulled and distSq > LOD_OFF_SQ then
+				if isActiveChase then
+					if rig.lodCulled then
+						rig.lodCulled = false
+						rig.lodAccum = 0
+						rig.lastPos = root.Position
+					end
+					poseRig(rig, t, dt)
+				elseif not rig.lodCulled and distSq > LOD_OFF_SQ then
 					rig.lodCulled = true
 					rig.lodAccum = 0
 				elseif rig.lodCulled and distSq <= LOD_ON_SQ then
 					rig.lodCulled = false
 					rig.lodAccum = 0
+					rig.lastPos = root.Position
 					poseRig(rig, t, dt)
 				elseif not rig.lodCulled then
 					if distSq <= LOD_FULL_SQ then

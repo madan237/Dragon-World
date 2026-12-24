@@ -3,6 +3,7 @@
 -- the client only sends ability requests; damage, cooldowns, rewards and
 -- conquest settlements are computed here. Kingdom assets are never traded.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -135,6 +136,7 @@ function Arena.spawnStage(battle: Battle)
 		root:SetAttribute("SpeciesId", speciesId)
 		root.CFrame = CFrame.lookAt(pos, Vector3.new(enemy.X, pos.Y, enemy.Z))
 		root.Parent = folder
+		CollectionService:AddTag(root, "DK_DragonRig")
 		roots[i] = root
 		homes[i] = root.CFrame
 	end

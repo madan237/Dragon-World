@@ -477,6 +477,38 @@ function Divine.climbModifiers(_player: Player, profile: any): (number, number)
 	return speedDelta, jumpPower
 end
 
+function Divine.onCharacterRemoving(player: Player)
+	local userId = player.UserId
+	local wasInside = Divine.inside[userId] == true
+	local carriedEgg = Divine.carried[userId]
+	if carriedEgg then
+		Divine.carried[userId] = nil
+		carriedEgg.taken = false
+		carriedEgg.carrier = nil
+		if carriedEgg.model and carriedEgg.model.Parent then
+			carriedEgg.model:PivotTo(CFrame.new(carriedEgg.spot + Vector3.new(0, 5, 0)))
+			for _, d in carriedEgg.model:GetDescendants() do
+				if d:IsA("ProximityPrompt") then
+					d.Enabled = true
+				end
+			end
+		end
+	end
+	if Divine.guardian and Divine.guardian.target == userId then
+		Divine.guardian.target = nil
+		Divine.guardian.state = "sleep"
+		if Divine.guardian.root and Divine.guardian.root.Parent then
+			Divine.guardian.root.CFrame = CFrame.new(Divine.guardian.home)
+		end
+	end
+	Divine.inside[userId] = nil
+	gazeState.shocked[userId] = nil
+	if wasInside or gazeState.notified[userId] then
+		gazeState.notified[userId] = nil
+		Net.send(player, Net.EV.DIVINE, { gazePhase = "clear" })
+	end
+end
+
 function Divine.releasePlayer(userId: number)
 	Divine.inside[userId] = nil
 	Divine.carried[userId] = nil

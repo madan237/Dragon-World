@@ -557,6 +557,7 @@ local function buildEggVisual(parent: Instance, speciesId: string, mutation: str
 		light.Range = math.min(18, 10 + tier)
 		light.Shadows = false
 		light.Parent = body
+		CollectionService:AddTag(light, "DK_DecorLight")
 	end
 	if mutInfo then
 		local mutColor = Color3.fromHex(mutInfo.colorHex)
@@ -607,6 +608,7 @@ local function buildEggVisual(parent: Instance, speciesId: string, mutation: str
 		mLight.Range = 16
 		mLight.Shadows = false
 		mLight.Parent = body
+		CollectionService:AddTag(mLight, "DK_DecorLight")
 		local bb = Instance.new("BillboardGui")
 		bb.Name = "MutationBadge"
 		bb.Size = UDim2.fromOffset(118, 26)
@@ -720,6 +722,7 @@ function World.createNest(regionId: number, slot: number)
 	guardianRoot:SetAttribute("SpeciesId", guardianSpecies.id)
 	guardianRoot:SetAttribute("NestId", id)
 	guardianRoot:SetAttribute("GuardianState", "sleep")
+	CollectionService:AddTag(guardianRoot, "DK_DragonRig")
 	local guardian: Guardian = {
 		nestId = id,
 		root = guardianRoot,
@@ -1488,10 +1491,13 @@ function World.tick()
 						end
 					end
 					if dist > Config.GUARDIAN_MAX_CHASE then
-						g.target = nil
+						-- Broadcast "return" BEFORE clearing g.target so the chased player
+						-- always receives it even when >350 studs away.
 						setGuardianState(g, "return")
+						g.target = nil
+					else
+						sendGuardianUpdate(g, { nestId = g.nestId, state = g.state, position = root.Position, target = g.target, stun = math.max(0, g.stunUntil - t) }, true)
 					end
-					sendGuardianUpdate(g, { nestId = g.nestId, state = g.state, position = root.Position, target = g.target, stun = math.max(0, g.stunUntil - t) }, true)
 				end
 			elseif g.state == "return" then
 				local delta = g.home - root.Position
@@ -1540,8 +1546,8 @@ function World.updateCarriers(_dt: number)
 					end
 					local nest = World.nests[egg.nestId]
 					if nest and nest.guardian.target == userId then
-						nest.guardian.target = nil
 						setGuardianState(nest.guardian, "return")
+						nest.guardian.target = nil
 					end
 				end
 				if newlySafe then

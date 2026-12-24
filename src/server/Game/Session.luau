@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
+local Regions = require(Shared.Regions)
 local Net = require(Shared.Net)
 local Util = require(Shared.Util)
 local Powers = require(Shared.Powers)
@@ -393,6 +394,35 @@ local function route(player: Player, kind: string, data: any)
 		Retention.performRebirth(player)
 	elseif kind == Net.REQ.SYNC_RETENTION then
 		Retention.sync(player)
+	elseif kind == Net.REQ.TELEPORT_REGION then
+		local regionId = math.floor(tonumber(data and data.regionId) or 0)
+		if regionId < 1 or regionId > Config.REGION_COUNT then return end
+		if not profile then return end
+		local highest = math.max(1, tonumber(profile.highestRegion) or 1)
+		if regionId > highest then
+			Runtime.toast(player, "Reach Region " .. tostring(regionId) .. " on foot first to unlock fast-travel!", "bad")
+			return
+		end
+		if World.carriedCount(player.UserId) > 0 then
+			Runtime.toast(player, "Bank or drop carried eggs before teleporting!", "bad")
+			return
+		end
+		if Divine.isInRealm(player) then
+			Divine.onCharacterRemoving(player)
+		end
+		local reg = Regions.get(regionId)
+		if not reg then return end
+		World.ensureRegion(regionId)
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			local safeZ = reg.safeZ
+			local safeX = Regions.pathCenter(regionId, safeZ)
+			local safeY = Regions.heightAt(regionId, safeX, safeZ) + 5
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.CFrame = CFrame.new(safeX, safeY, safeZ)
+			Runtime.toast(player, "Teleported to Region " .. tostring(regionId) .. " · " .. reg.name, "good")
+		end
 	end
 end
 
@@ -573,7 +603,10 @@ function Session.start()
 			task.defer(setCharacter, player, player.Character)
 		end
 		player.CharacterAdded:Connect(function(char) setCharacter(player, char) end)
-		player.CharacterRemoving:Connect(function() World.dropEgg(player, "respawn") end)
+		player.CharacterRemoving:Connect(function()
+			World.dropEgg(player, "respawn")
+			Divine.onCharacterRemoving(player)
+		end)
 		onPlayerReady(player, profile)
 		Runtime.toast(player, "Your Kingdom is ready! Run north to steal your first dragon egg.", "info")
 	end)
@@ -583,7 +616,10 @@ function Session.start()
 			local profile = Profiles.load(player)
 			if player.Parent == nil then continue end
 			player.CharacterAdded:Connect(function(char) setCharacter(player, char) end)
-			player.CharacterRemoving:Connect(function() World.dropEgg(player, "respawn") end)
+			player.CharacterRemoving:Connect(function()
+				World.dropEgg(player, "respawn")
+				Divine.onCharacterRemoving(player)
+			end)
 			Kingdoms.restore(player)
 			Kingdoms.autoClaim(player)
 			if player.Character then setCharacter(player, player.Character) end

@@ -124,14 +124,41 @@ local function planter(parent: Instance, pos: Vector3, color: Color3)
 	end
 end
 
-local function lampPost(parent: Instance, pos: Vector3, color: Color3)
-	solid(box(parent, CFrame.new(pos + Vector3.new(0, 0.5, 0)), Vector3.new(2.0, 1.0, 2.0), STONE_DARK, Enum.Material.WoodPlanks))
-	solid(Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 4.8, 0)), 8.8, 0.75, STONE_DARK, Enum.Material.Wood))
-	box(parent, CFrame.new(pos + Vector3.new(0, 9.4, 0)), Vector3.new(2.6, 2.6, 2.6), GOLD, Enum.Material.Metal)
-	Build.glow(parent, CFrame.new(pos + Vector3.new(0, 9.4, 0)), Vector3.new(2.1, 2.1, 2.1), color)
-	for i = 1, 3 do
-		box(parent, CFrame.new(pos + Vector3.new(0, 5.6 + i * 0.6, 0)), Vector3.new(3.0, 0.2, 0.2), color, Enum.Material.Neon)
+local function dualLanternHead(parent: Instance, center: Vector3, coreSize: Vector3, shellSize: Vector3, coreColor: Color3?, withLight: boolean?)
+	local warm = coreColor or Color3.fromRGB(255, 214, 128)
+	local capH = 0.28
+	local capW = shellSize.X + 0.45
+	local capD = shellSize.Z + 0.45
+	local topCap = box(parent, CFrame.new(center + Vector3.new(0, shellSize.Y * 0.5 + capH * 0.5, 0)), Vector3.new(capW, capH, capD), STONE_DARK, Enum.Material.Metal)
+	local botCap = box(parent, CFrame.new(center - Vector3.new(0, shellSize.Y * 0.5 + capH * 0.5, 0)), Vector3.new(capW * 0.9, capH, capD * 0.9), STONE_DARK, Enum.Material.Metal)
+	topCap.CastShadow = false; topCap.CanTouch = false; topCap.CanQuery = false
+	botCap.CastShadow = false; botCap.CanTouch = false; botCap.CanQuery = false
+	local shell = Build.part({
+		name = "LanternGlass",
+		size = shellSize,
+		cf = CFrame.new(center),
+		color = Color3.fromRGB(255, 244, 218),
+		material = Enum.Material.Glass,
+		transparency = 0.45,
+		castShadow = false,
+	}, parent)
+	shell.Reflectance = 0.12
+	shell.CanCollide = false; shell.CanTouch = false; shell.CanQuery = false
+	if withLight then
+		local core = Build.glow(parent, CFrame.new(center), coreSize, warm)
+		core.CastShadow = false; core.CanTouch = false; core.CanQuery = false
+	else
+		local core = Build.neon(parent, CFrame.new(center), coreSize, warm)
+		core.CastShadow = false; core.CanTouch = false; core.CanQuery = false
 	end
+end
+
+local function lampPost(parent: Instance, pos: Vector3, _color: Color3)
+	local plinth = solid(box(parent, CFrame.new(pos + Vector3.new(0, 0.5, 0)), Vector3.new(2.2, 1.0, 2.2), STONE_DARK, Enum.Material.Limestone))
+	plinth.CastShadow = false
+	local post = solid(Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 4.6, 0)), 8.2, 0.72, STONE_DARK, Enum.Material.WoodPlanks))
+	post.CastShadow = false
+	dualLanternHead(parent, pos + Vector3.new(0, 9.7, 0), Vector3.new(1.3, 1.3, 1.3), Vector3.new(2.0, 2.0, 2.0), Color3.fromRGB(255, 214, 128), true)
 end
 
 local function bench(parent: Instance, pos: Vector3, facing: number)
@@ -438,10 +465,10 @@ local function buildBoundaryWall(root: Instance)
 			slab(CFrame.new(xc, 52, cz), Vector3.new(THICK + 12, 7, segLen), (i % 2 == 0) and CORAL or Color3.fromRGB(150, 108, 232), Enum.Material.Fabric)
 			slab(CFrame.new(xc, TOP + 3, cz), Vector3.new(THICK + 16, 6, segLen), GOLD, Enum.Material.Metal)
 		end
-		-- Crenellation teeth on the stretch closest to the hub.
-		for k = 0, 64 do
-			local z = z0 + 6 + k * 19
-			slab(CFrame.new(xc, TOP + 14, z), Vector3.new(THICK + 12, 16, 10), STONE, Enum.Material.Limestone)
+		-- Merged wide stone battlement segments (replaces 65 small teeth for part diet).
+		for k = 0, 14 do
+			local z = z0 + 24 + k * 82
+			slab(CFrame.new(xc, TOP + 14, z), Vector3.new(THICK + 12, 16, 46), STONE, Enum.Material.Limestone)
 		end
 	end
 
@@ -525,10 +552,13 @@ local function buildGate(root: Instance)
 	end
 	-- Sign sits on the hub-facing (south) face of the lintel and looks back
 	-- toward the spawn plaza.
-	-- Warm glowing Neon lantern accents on Sanctuary_Gate (no extra shadow-casting lights).
+	-- Bracketed dual-layer warm lanterns anchored cleanly into Sanctuary_Gate pillars.
 	for _, side in { -1, 1 } do
 		for _, ly in { 18, 32 } do
-			Build.neon(g, CFrame.new(side * 34, GROUND + ly, z - 4), Vector3.new(1.6, 2.6, 1.6), Color3.fromRGB(255, 206, 118))
+			local lx = side * 34
+			local bracket = box(g, CFrame.new(lx, GROUND + ly, z - 2.0), Vector3.new(0.8, 0.7, 4.4), STONE_DARK, Enum.Material.Metal)
+			bracket.CastShadow = false; bracket.CanTouch = false; bracket.CanQuery = false
+			dualLanternHead(g, Vector3.new(lx, GROUND + ly - 0.6, z - 4.2), Vector3.new(1.3, 2.0, 1.3), Vector3.new(1.9, 2.6, 1.9), Color3.fromRGB(255, 214, 128), false)
 		end
 	end
 	local gateSignPos = Vector3.new(0, GROUND + 59, z - 16)
@@ -1036,6 +1066,45 @@ local function buildSpawn(root: Instance)
 	end
 end
 
+local function buildSanctuaryPond(root: Instance)
+	local pond = Instance.new("Folder")
+	pond.Name = "SanctuaryPond"
+	pond.Parent = root
+	local center = Vector3.new(46, GROUND, -22)
+	-- Sunken sandy-slate basin & low stone bank (clear of Spawn -> Plot 1 -> Gate lane).
+	local basin = Build.cyl(pond, CFrame.new(center + Vector3.new(0, 0.15, 0)), 0.3, 21.5, Color3.fromRGB(162, 152, 126), Enum.Material.Sand)
+	basin.CastShadow = false; basin.CanCollide = false; basin.CanTouch = false; basin.CanQuery = false
+	local rim = Build.cyl(pond, CFrame.new(center + Vector3.new(0, 0.35, 0)), 0.4, 23.2, Color3.fromRGB(122, 128, 134), Enum.Material.Slate)
+	rim.CastShadow = false; rim.CanCollide = false; rim.CanTouch = false; rim.CanQuery = false
+	-- Translucent turquoise water sheet.
+	local water = Build.cyl(pond, CFrame.new(center + Vector3.new(0, 0.58, 0)), 0.16, 20.6, Color3.fromRGB(82, 206, 214), Enum.Material.Glass)
+	water.Transparency = 0.35
+	water.Reflectance = 0.25
+	water.CastShadow = false; water.CanCollide = false; water.CanTouch = false; water.CanQuery = false
+	-- 11 smooth riverbed pebbles (zero collision/shadow overhead).
+	local rng = Util.rng("sanctuary_pond_pebbles")
+	local pebbleCols = { Color3.fromRGB(142, 146, 150), Color3.fromRGB(178, 168, 144), Color3.fromRGB(112, 126, 132) }
+	for i = 1, 11 do
+		local a = (i / 11) * math.pi * 2 + rng() * 0.35
+		local r = 3.2 + rng() * 6.8
+		local s = 0.9 + rng() * 1.1
+		local peb = Build.ball(pond, CFrame.new(center + Vector3.new(math.cos(a) * r, 0.42, math.sin(a) * r)), Vector3.new(s * 1.3, s * 0.55, s), pebbleCols[(i % #pebbleCols) + 1], Enum.Material.Pebble)
+		peb.CastShadow = false; peb.CanCollide = false; peb.CanTouch = false; peb.CanQuery = false
+	end
+	-- Single low-rate mist emitter hovering gently over the water.
+	local mist = Instance.new("ParticleEmitter")
+	mist.Name = "PondMist"
+	mist.Color = ColorSequence.new(Color3.fromRGB(220, 250, 255))
+	mist.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2.2), NumberSequenceKeypoint.new(1, 5.4) })
+	mist.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.35, 0.84), NumberSequenceKeypoint.new(1, 1) })
+	mist.Lifetime = NumberRange.new(4, 6)
+	mist.Rate = 3
+	mist.Speed = NumberRange.new(0.4, 1.0)
+	mist.SpreadAngle = Vector2.new(35, 35)
+	mist.LightInfluence = 0.5
+	mist.Parent = water
+end
+
 function Hub.build(): Folder
 	local existing = workspace:FindFirstChild("DK_Hub_Structures")
 	if existing then existing:Destroy() end
@@ -1057,6 +1126,7 @@ function Hub.build(): Folder
 	step("ColosseumPortal", function() buildColosseumPortal(decor) end)
 	step("RoadFurniture", function() buildLampsAlongRoad(decor) end)
 	step("Spawn", function() buildSpawn(decor) end)
+	step("SanctuaryPond", function() buildSanctuaryPond(decor) end)
 	step("TownDecor", function() decorate(decor) end)
 
 	local plots = Instance.new("Folder")

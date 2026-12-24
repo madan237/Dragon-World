@@ -52,6 +52,14 @@ def audit_ui_zindex() -> tuple[list[str], list[str]]:
     if "DK_ModalHeader" in hud and "UIGradient" in hud:
         notes.append("Stylized modal header bar (DK_ModalHeader) & rarity card gradients present [OK]")
 
+    if "FieldOfView" in hud:
+        issues.append("HUD.luau: writes to Camera.FieldOfView (must stay single-owner in StealFeel.luau)")
+    else:
+        notes.append("Single camera FOV owner verified (zero FieldOfView writes in HUD.luau) [OK]")
+
+    if "DK_ModalScale" in hud and "DK_GoalBar" in hud and "DK_BiomeGrid" in hud:
+        notes.append("Retention HUD (GoalBar, BiomeGrid, BoostStrip) & mobile UIScale guard present [OK]")
+
     return issues, notes
 
 
@@ -180,10 +188,21 @@ def audit_loops_and_guards() -> tuple[list[str], list[str], list[str]]:
         notes.append("init.client.luau: DK_FOLIAGE_OPT / startup workspace:GetDescendants() removed [OK]")
 
     render_txt = read_text("src/client/Render.luau")
+    if "workspace:GetDescendants()" in render_txt or "Workspace:GetDescendants()" in render_txt:
+        issues.append("Render.luau: still contains workspace:GetDescendants() startup scan")
+    else:
+        notes.append("Render.luau: zero workspace:GetDescendants() scans (uses DK_DragonRig tag) [OK]")
+
     if "lodAccum" in render_txt and "lodCulled" in render_txt:
-        notes.append("Render.luau: client dragon rig distance LOD & 15Hz throttling active [OK]")
+        notes.append("Render.luau: client dragon rig distance LOD & chase-priority 60Hz active [OK]")
     else:
         issues.append("Render.luau: missing client dragon rig distance LOD (lodAccum/lodCulled)")
+
+    session_txt = read_text("src/server/Game/Session.luau")
+    if "Divine.onCharacterRemoving" in session_txt:
+        notes.append("Session.luau: Divine.onCharacterRemoving wired on respawn [OK]")
+    else:
+        issues.append("Session.luau: missing Divine.onCharacterRemoving respawn cleanup")
 
     world_txt = read_text("src/server/Game/World.luau")
     if "sendGuardianUpdate" in world_txt and "Net.broadcast(Net.EV.GUARDIAN" not in world_txt:
@@ -192,10 +211,10 @@ def audit_loops_and_guards() -> tuple[list[str], list[str], list[str]]:
         issues.append("World.luau: guardian updates not scoped (still broadcasting globally or missing sendGuardianUpdate)")
 
     biome_txt = read_text("src/client/BiomeGrade.luau")
-    if "DK_LocalBiomeAtmosphere" in biome_txt and "DK_DecorLight" in biome_txt:
-        notes.append("BiomeGrade.luau: 1-emitter DK_LocalBiomeAtmosphere & 220-stud DK_DecorLight culling active [OK]")
+    if "DK_LocalBiomeAtmosphere" in biome_txt and "DK_DecorLight" in biome_txt and "table.sort(candidates" in biome_txt:
+        notes.append("BiomeGrade.luau: 1-emitter DK_LocalBiomeAtmosphere & nearest-first DK_DecorLight culling active [OK]")
     else:
-        issues.append("BiomeGrade.luau: missing DK_LocalBiomeAtmosphere or DK_DecorLight distance culling")
+        issues.append("BiomeGrade.luau: missing DK_LocalBiomeAtmosphere, DK_DecorLight culling, or nearest-first sorting")
 
     return issues, notes, advisories
 

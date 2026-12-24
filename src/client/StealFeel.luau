@@ -501,18 +501,22 @@ RunService.RenderStepped:Connect(function(dt)
 	local char = character()
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local target = 70
+	local dashActive = localPlayer:GetAttribute("DashActive") == true
 	if hum and hum.MoveDirection.Magnitude > 0.05 then
 		local fast = math.clamp((hum.WalkSpeed - Config.WALK_SPEED) / math.max(1, Config.SPRINT_SPEED - Config.WALK_SPEED), 0, 1)
 		local carryBonus = carrying > 0 and math.clamp(carrying * 0.8, 0, 2) or 0
 		target = math.clamp(70 + fast * 8 + carryBonus, 70, 80)
 	end
-	fov += (target - fov) * (1 - math.exp(-dt * 8))
+	if dashActive then
+		target = math.max(target, 78) + 2
+	end
+	fov += (target - fov) * (1 - math.exp(-dt * (dashActive and 12 or 8)))
 	if fovPunch > 0.02 then
 		fovPunch *= math.exp(-dt * 11)
 	else
 		fovPunch = 0
 	end
-	if cam then cam.FieldOfView = math.clamp(fov + fovPunch, 70, 86) end
+	if cam then cam.FieldOfView = math.clamp(fov + fovPunch, 70, 88) end
 end)
 
 -- Chase audio: alarm stinger on pursuit, heartbeat accelerating with proximity.

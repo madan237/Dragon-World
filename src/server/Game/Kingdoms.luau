@@ -661,6 +661,7 @@ function Kingdoms.rebuild(plotId: number)
 		solid(Build.cyl(folder, CFrame.new(p + Vector3.new(0, 3.3, 0)), 0.4, 7.8, STONE, Enum.Material.Marble))
 		local marker = Build.part({ name = "DisplayMarker", size = Vector3.new(2, 2, 2), cf = CFrame.new(p + Vector3.new(0, 5, 0)), color = Color3.new(1, 1, 1), transparency = 1 }, folder)
 		marker:SetAttribute("Slot", i)
+		CollectionService:AddTag(marker, "DK_DragonRig")
 		plot.displayMarkers[i] = marker
 		local uid = display[i]
 		if uid and profile then

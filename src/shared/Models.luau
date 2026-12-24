@@ -234,52 +234,59 @@ local function configureVisualParts(inst: Instance, tint: Color3?, isTree: boole
 				(p :: any).RenderFidelity = Enum.RenderFidelity.Automatic
 			end)
 		end
-		if isEgg or isCluster then
-			p.CastShadow = false
-		elseif isTree then
-			local lower = string.lower(p.Name)
-			local isTrunk = lower:find("trunk", 1, true) ~= nil
-				or lower:find("bark", 1, true) ~= nil
-				or lower:find("wood", 1, true) ~= nil
-				or lower:find("root", 1, true) ~= nil
+		local lower = string.lower(p.Name)
+		local rootLower = string.lower(inst.Name)
+		local isTrunk = lower:find("trunk", 1, true) ~= nil
+			or lower:find("bark", 1, true) ~= nil
+			or lower:find("wood", 1, true) ~= nil
+			or lower:find("root", 1, true) ~= nil
+		local isMajorStructure = rootLower:find("castle", 1, true) ~= nil
+			or rootLower:find("gate", 1, true) ~= nil
+			or rootLower:find("portal", 1, true) ~= nil
+			or rootLower:find("gazebo", 1, true) ~= nil
+			or rootLower:find("spire", 1, true) ~= nil
+		local isSmallDetail = lower:find("trim", 1, true) ~= nil
+			or lower:find("rail", 1, true) ~= nil
+			or lower:find("banner", 1, true) ~= nil
+			or lower:find("lantern", 1, true) ~= nil
+			or lower:find("glow", 1, true) ~= nil
+			or lower:find("leaf", 1, true) ~= nil
+			or lower:find("foliage", 1, true) ~= nil
+			or lower:find("flower", 1, true) ~= nil
+			or lower:find("crystal", 1, true) ~= nil
+		if isTree and not isEgg and not isCluster then
 			p.CastShadow = isTrunk
+		elseif isMajorStructure and not isEgg and not isCluster and not isSmallDetail then
+			local sz = p.Size
+			p.CastShadow = (math.max(sz.X, sz.Y, sz.Z) >= 4.0)
 		else
-			p.CastShadow = true
+			p.CastShadow = false
+		end
+		local untextured = p:IsA("MeshPart") and p.TextureID == ""
+		if untextured then
+			-- Upgrade ALL untextured Blender meshes (including tint=nil landmarks/gates) to semantic PBR materials.
+			if isTree then
+				p.Material = isTrunk and Enum.Material.WoodPlanks or Enum.Material.LeafyGrass
+			elseif isCluster or lower:find("rock", 1, true) ~= nil or lower:find("boulder", 1, true) ~= nil or lower:find("stone", 1, true) ~= nil or lower:find("pillar", 1, true) ~= nil or lower:find("wall", 1, true) ~= nil or lower:find("arch", 1, true) ~= nil or lower:find("gate", 1, true) ~= nil then
+				p.Material = Enum.Material.Limestone
+			elseif lower:find("lantern", 1, true) ~= nil or lower:find("window", 1, true) ~= nil or lower:find("glow", 1, true) ~= nil or lower:find("rune", 1, true) ~= nil then
+				p.Material = Enum.Material.Neon
+				p.Color = Color3.fromRGB(255, 206, 118)
+			elseif lower:find("metal", 1, true) ~= nil or lower:find("gold", 1, true) ~= nil or lower:find("trim", 1, true) ~= nil or lower:find("iron", 1, true) ~= nil then
+				p.Material = Enum.Material.Metal
+			elseif lower:find("roof", 1, true) ~= nil or lower:find("tile", 1, true) ~= nil or lower:find("slate", 1, true) ~= nil then
+				p.Material = Enum.Material.Slate
+			elseif lower:find("wood", 1, true) ~= nil or lower:find("door", 1, true) ~= nil or lower:find("fence", 1, true) ~= nil or lower:find("beam", 1, true) ~= nil then
+				p.Material = Enum.Material.WoodPlanks
+			end
 		end
 		if tint then
-			local lower = string.lower(p.Name)
 			local skipTint = (isTree and (
-				lower:find("trunk", 1, true) ~= nil
-				or lower:find("bark", 1, true) ~= nil
-				or lower:find("root", 1, true) ~= nil
-				or lower:find("wood", 1, true) ~= nil
-				or lower:find("snow", 1, true) ~= nil
+				isTrunk or lower:find("snow", 1, true) ~= nil
 			)) or (isEgg and (
 				lower:find("nest", 1, true) ~= nil
 				or lower:find("rock", 1, true) ~= nil
 			))
-			local untextured = p:IsA("MeshPart") and p.TextureID == ""
-			if untextured then
-				-- Upgrade untextured Blender meshes from flat SmoothPlastic to semantic PBR materials.
-				if isTree then
-					local isTrunk = lower:find("trunk", 1, true) ~= nil
-						or lower:find("bark", 1, true) ~= nil
-						or lower:find("root", 1, true) ~= nil
-						or lower:find("wood", 1, true) ~= nil
-					p.Material = isTrunk and Enum.Material.WoodPlanks or Enum.Material.LeafyGrass
-				elseif isCluster or lower:find("rock", 1, true) ~= nil or lower:find("boulder", 1, true) ~= nil or lower:find("stone", 1, true) ~= nil then
-					p.Material = Enum.Material.Limestone
-				elseif lower:find("lantern", 1, true) ~= nil or lower:find("window", 1, true) ~= nil or lower:find("glow", 1, true) ~= nil then
-					p.Material = Enum.Material.Neon
-					p.Color = Color3.fromRGB(255, 206, 118)
-				elseif lower:find("metal", 1, true) ~= nil or lower:find("gold", 1, true) ~= nil or lower:find("trim", 1, true) ~= nil then
-					p.Material = Enum.Material.Metal
-				elseif lower:find("roof", 1, true) ~= nil or lower:find("tile", 1, true) ~= nil or lower:find("slate", 1, true) ~= nil then
-					p.Material = Enum.Material.Slate
-				elseif lower:find("wood", 1, true) ~= nil or lower:find("door", 1, true) ~= nil or lower:find("fence", 1, true) ~= nil then
-					p.Material = Enum.Material.WoodPlanks
-				end
-			end
 			if not skipTint then
 				p.Color = p.Color:Lerp(tint, untextured and 0.65 or 0.35)
 			end
@@ -682,7 +689,7 @@ local function buildTemplate(key: string): MeshPart?
 	meshPart.CanCollide = false
 	meshPart.CanQuery = false
 	meshPart.CanTouch = false
-	meshPart.CastShadow = true
+	meshPart.CastShadow = false
 	meshPart.Size = def.size
 	meshPart.Parent = nil
 	return meshPart

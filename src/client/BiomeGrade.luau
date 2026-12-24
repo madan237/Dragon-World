@@ -10,6 +10,8 @@ local Lighting = game:GetService("Lighting")
 local TweenService = game:GetService("TweenService")
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -176,7 +178,9 @@ local TWEEN_INFO = TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirectio
 local DIVINE_RADIUS_SQ = 280 * 280
 local DECOR_LIGHT_TAG = "DK_DecorLight"
 local DECOR_LIGHT_CULL_DIST_SQ = 220 * 220
-local MAX_ACTIVE_DECOR_LIGHTS = 42
+local MAX_ACTIVE_DECOR_LIGHTS = UserInputService.TouchEnabled and 28 or 42
+local POND_CENTER = Vector3.new(46, 2.2, -22)
+local POND_LIFE_CULL_SQ = 160 * 160
 
 local started = false
 local activeZone: string? = nil
@@ -280,7 +284,7 @@ end
 
 local function cullDecorLights(origin: Vector3)
 	local tagged = CollectionService:GetTagged(DECOR_LIGHT_TAG)
-	local activeCount = 0
+	local candidates: { { light: Light, dSq: number } } = {}
 	for _, inst in tagged do
 		if not inst:IsA("Light") then continue end
 		local parent = inst.Parent
@@ -290,24 +294,94 @@ local function cullDecorLights(origin: Vector3)
 		elseif parent and parent:IsA("Attachment") then
 			pos = parent.WorldPosition
 		end
-		if not pos then continue end
+		if not pos then
+			if inst.Enabled then inst.Enabled = false end
+			continue
+		end
 		local dx = pos.X - origin.X
 		local dy = pos.Y - origin.Y
 		local dz = pos.Z - origin.Z
 		local dSq = dx * dx + dy * dy + dz * dz
-		if dSq <= DECOR_LIGHT_CULL_DIST_SQ and activeCount < MAX_ACTIVE_DECOR_LIGHTS then
-			if not inst.Enabled then inst.Enabled = true end
-			activeCount += 1
+		if dSq <= DECOR_LIGHT_CULL_DIST_SQ then
+			table.insert(candidates, { light = inst, dSq = dSq })
 		else
 			if inst.Enabled then inst.Enabled = false end
 		end
 	end
+	table.sort(candidates, function(a, b)
+		return a.dSq < b.dSq
+	end)
+	for i, entry in candidates do
+		local shouldEnable = i <= MAX_ACTIVE_DECOR_LIGHTS
+		if entry.light.Enabled ~= shouldEnable then
+			entry.light.Enabled = shouldEnable
+		end
+	end
+end
+
+-- Lightweight client-only Sanctuary Pond ambient life (3 koi + 2 golden fireflies,
+-- single-part CFrame orbits, zero physics/lights, culled >160 studs).
+local function startPondAmbientLife()
+	local existing = workspace:FindFirstChild("DK_PondAmbientLife")
+	if existing then existing:Destroy() end
+	local folder = Instance.new("Folder")
+	folder.Name = "DK_PondAmbientLife"
+	folder.Parent = workspace
+
+	type PondCritter = { part: Part, radius: number, speed: number, phase: number, yBase: number, bobAmp: number, isKoi: boolean }
+	local critters: { PondCritter } = {}
+	local specs = {
+		{ isKoi = true, radius = 4.6, speed = 0.55, phase = 0.0, yBase = POND_CENTER.Y - 0.55, bobAmp = 0.08, color = Color3.fromRGB(255, 134, 62), size = Vector3.new(0.45, 0.35, 1.35) },
+		{ isKoi = true, radius = 6.8, speed = -0.42, phase = 2.1, yBase = POND_CENTER.Y - 0.65, bobAmp = 0.06, color = Color3.fromRGB(255, 232, 168), size = Vector3.new(0.4, 0.32, 1.2) },
+		{ isKoi = true, radius = 3.2, speed = 0.72, phase = 4.2, yBase = POND_CENTER.Y - 0.50, bobAmp = 0.07, color = Color3.fromRGB(244, 88, 72), size = Vector3.new(0.38, 0.3, 1.1) },
+		{ isKoi = false, radius = 7.4, speed = 0.62, phase = 1.1, yBase = POND_CENTER.Y + 2.4, bobAmp = 0.75, color = Color3.fromRGB(255, 224, 124), size = Vector3.new(0.34, 0.34, 0.34) },
+		{ isKoi = false, radius = 5.4, speed = -0.78, phase = 3.6, yBase = POND_CENTER.Y + 3.1, bobAmp = 0.85, color = Color3.fromRGB(178, 255, 212), size = Vector3.new(0.3, 0.3, 0.3) },
+	}
+	for idx, s in specs do
+		local p = Instance.new("Part")
+		p.Name = (s.isKoi and "PondKoi_" or "PondFirefly_") .. tostring(idx)
+		p.Shape = s.isKoi and Enum.PartType.Block or Enum.PartType.Ball
+		p.Size = s.size
+		p.Color = s.color
+		p.Material = s.isKoi and Enum.Material.SmoothPlastic or Enum.Material.Neon
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanTouch = false
+		p.CanQuery = false
+		p.CastShadow = false
+		p.CFrame = CFrame.new(POND_CENTER.X + s.radius, s.yBase, POND_CENTER.Z)
+		p.Parent = folder
+		table.insert(critters, { part = p, radius = s.radius, speed = s.speed, phase = s.phase, yBase = s.yBase, bobAmp = s.bobAmp, isKoi = s.isKoi })
+	end
+
+	RunService.Heartbeat:Connect(function()
+		local cam = workspace.CurrentCamera
+		if not cam then return end
+		local d = cam.CFrame.Position - POND_CENTER
+		if (d.X * d.X + d.Y * d.Y + d.Z * d.Z) > POND_LIFE_CULL_SQ then return end
+		local t = os.clock()
+		for _, c in critters do
+			local a = t * c.speed + c.phase
+			local nx = POND_CENTER.X + math.cos(a) * c.radius
+			local nz = POND_CENTER.Z + math.sin(a) * c.radius
+			local ny = c.yBase + math.sin(t * (c.isKoi and 2.4 or 1.8) + c.phase) * c.bobAmp
+			if c.isKoi then
+				local dir = c.speed >= 0 and 1 or -1
+				local tx = nx - math.sin(a) * dir
+				local tz = nz + math.cos(a) * dir
+				c.part.CFrame = CFrame.lookAt(Vector3.new(nx, ny, nz), Vector3.new(tx, ny, tz))
+			else
+				c.part.CFrame = CFrame.new(nx, ny, nz)
+			end
+		end
+	end)
 end
 
 function BiomeGrade.start()
 	if started then return end
 	started = true
 
+	startPondAmbientLife()
 	local localPlayer = Players.LocalPlayer
 	localPlayer.CharacterRemoving:Connect(function()
 		if atmospherePart then
