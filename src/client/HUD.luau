@@ -1330,13 +1330,13 @@ function HUD.build()
 		local railW = btnW + 4
 		local railH = btnH * 4 + 12
 		rail.Size = UDim2.fromOffset(railW, railH)
-		local railY = topBottom + (narrow and (bannerH > 0 and 34 or 8) or 8)
+		local railY = topBottom + (narrow and (bannerH > 0 and 40 or 38) or 8)
 		rail.Position = UDim2.fromOffset(10, railY)
 		if moreDrawer then
 			moreDrawer.Position = UDim2.fromOffset(10 + railW + 6, railY)
 		end
 
-		-- Zero-overlap top row: Currencies (top-left) | ONLY GoalBar (top-center) | Event/Divine/Luck badge (top-right).
+		-- Zero-overlap top row: Currencies (top-left) | ONLY GoalBar (top-center when >=1200px, else row 2) | Event/Divine/Luck badge (top-right).
 		local rightBadgeW = (compact or narrow) and 176 or 224
 		local rightStackY = 10
 		if activeBanner then
@@ -1351,11 +1351,19 @@ function HUD.build()
 			friendBadge.Position = UDim2.new(1, -(friendW + 10), 0, rightStackY)
 		end
 
+		local topBarRight = 10 + (pillW * 3 + 16)
+		local bannerLeft = activeBanner and (w - rightBadgeW - 10) or (w - 10)
+		local availMid = bannerLeft - topBarRight - 24
+		local goalOnRow1 = (w >= 1200) and (availMid >= 180)
+
 		local leftBound = 10 + railW + 10
 		local rightBound = w - (rightBadgeW + 20)
 		local bandW = math.max(160, rightBound - leftBound)
+		if boostStrip then
+			boostStrip.Position = UDim2.fromOffset(narrow and 14 or leftBound, goalOnRow1 and (topBottom + 2) or (topBottom + 38))
+		end
 		hintLabel.Visible = true
-		hintLabel.Position = UDim2.fromOffset(narrow and 14 or leftBound, topBottom + 28)
+		hintLabel.Position = UDim2.fromOffset(narrow and 14 or leftBound, goalOnRow1 and (topBottom + 28) or (topBottom + 64))
 		hintLabel.Size = UDim2.fromOffset(narrow and (w - 28) or bandW, 20)
 
 		if narrow then
@@ -1395,9 +1403,17 @@ function HUD.build()
 			panelScale.Scale = (h < 420) and math.clamp(h / 420, 0.74, 1.0) or 1.0
 		end
 		if goalBar then
-			goalBar.Visible = w >= 460
-			goalBar.Size = UDim2.fromOffset(math.clamp(w - 640, 190, 260), 30)
-			goalBar.Position = UDim2.new(0.5, 0, 0, 10)
+			goalBar.Visible = w >= 420
+			if goalOnRow1 then
+				local goalW = math.clamp(availMid, 180, 280)
+				local midX = math.floor((topBarRight + bannerLeft) * 0.5)
+				goalBar.Size = UDim2.fromOffset(goalW, 30)
+				goalBar.Position = UDim2.fromOffset(midX, 10)
+			else
+				local row2MaxW = math.clamp(w - (narrow and 28 or (leftBound * 2)), 180, 320)
+				goalBar.Size = UDim2.fromOffset(row2MaxW, 28)
+				goalBar.Position = UDim2.new(0.5, 0, 0, topBottom + 6)
+			end
 		end
 		runButtons.Position = stats.Position
 		runButtons.AnchorPoint = stats.AnchorPoint

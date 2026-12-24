@@ -451,65 +451,81 @@ local function buildBoundaryWall(root: Instance)
 		end
 	end
 
+	local WALL_PLINTH = Color3.fromRGB(118, 102, 86)
+	local WALL_SAND = Color3.fromRGB(168, 144, 112)
+	local WALL_PILASTER = Color3.fromRGB(148, 126, 98)
+	local WALL_ARCH = Color3.fromRGB(98, 92, 88)
+	local WALL_CORNICE = Color3.fromRGB(204, 166, 76)
+	local HILL_GREENS = {
+		Color3.fromRGB(62, 120, 62),
+		Color3.fromRGB(76, 136, 70),
+		Color3.fromRGB(52, 104, 58),
+	}
+
 	-- Side walls running the length of the route, split into <= 1900-stud
-	-- slabs (Roblox parts cap at 2048 studs).
+	-- slabs (Roblox parts cap at 2048 studs). Solid warm sandstone avoids
+	-- chalk-white sky washout and dark-dash artifacts from altitude.
 	local chunks = math.ceil(span / 1900)
 	local segLen = span / chunks
 	for _, sx in { -1, 1 } do
 		local xc = sx * WALL_X
 		for i = 1, chunks do
 			local cz = z0 + (i - 0.5) * segLen
-			slab(CFrame.new(xc, (TOP + BOTTOM) * 0.5, cz), Vector3.new(THICK, TOP - BOTTOM, segLen), STONE_DARK, Enum.Material.Limestone, true)
-			-- Bright cream upper facade proud of the core on both faces.
-			slab(CFrame.new(xc, (TOP + 40) * 0.5, cz), Vector3.new(THICK + 8, TOP - 40, segLen), STONE, Enum.Material.Limestone)
-			-- Saturated heraldic stripe and golden cap.
-			slab(CFrame.new(xc, 52, cz), Vector3.new(THICK + 12, 7, segLen), (i % 2 == 0) and CORAL or Color3.fromRGB(150, 108, 232), Enum.Material.Fabric)
-			slab(CFrame.new(xc, TOP + 3, cz), Vector3.new(THICK + 16, 6, segLen), GOLD, Enum.Material.Metal)
-		end
-		-- Merged wide stone battlement segments (replaces 65 small teeth for part diet).
-		for k = 0, 14 do
-			local z = z0 + 24 + k * 82
-			slab(CFrame.new(xc, TOP + 14, z), Vector3.new(THICK + 12, 16, 46), STONE, Enum.Material.Limestone)
+			-- Full-height collision core in warm sandstone.
+			slab(CFrame.new(xc, (TOP + BOTTOM) * 0.5, cz), Vector3.new(THICK, TOP - BOTTOM, segLen), WALL_SAND, Enum.Material.Sandstone, true)
+			-- Grounded darker stone base plinth rising cleanly above Hub terrain.
+			slab(CFrame.new(xc, (38 + BOTTOM) * 0.5, cz), Vector3.new(THICK + 10, 38 - BOTTOM, segLen), WALL_PLINTH, Enum.Material.Limestone)
+			-- Solid continuous warm sandstone curtain facade.
+			slab(CFrame.new(xc, (TOP + 38) * 0.5, cz), Vector3.new(THICK + 6, TOP - 38, segLen), WALL_SAND, Enum.Material.Sandstone)
+			-- Warm bronze-gold cornice and continuous sandstone parapet.
+			slab(CFrame.new(xc, TOP + 3, cz), Vector3.new(THICK + 14, 6, segLen), WALL_CORNICE, Enum.Material.Metal)
+			slab(CFrame.new(xc, TOP + 11, cz), Vector3.new(THICK + 10, 12, segLen), WALL_SAND, Enum.Material.Sandstone)
 		end
 	end
 
-	-- Sculpted pilasters, recessed dark-stone blind arches, and banners along
-	-- the inner perimeter walls + exterior green hillside ridges for horizon depth.
+	-- Continuous pilasters, recessed warm-umber blind arches, and banners along
+	-- the full Hub perimeter + layered green hillside mounds outside the wall.
 	local bannerCols = { CORAL, Color3.fromRGB(134, 104, 198), TEAL, GOLD }
 	for _, sx in { -1, 1 } do
-		local faceX = sx * (WALL_X - THICK * 0.5 - 4.2)
+		local faceX = sx * (WALL_X - THICK * 0.5 - 3.6)
 		local k = 0
-		for z = -160, -1280, -112 do
+		for z = 20, -1300, -112 do
 			k += 1
 			local c = bannerCols[(k % #bannerCols) + 1]
 			-- pilaster column + sandstone capital
-			slab(CFrame.new(sx * (WALL_X - THICK * 0.5 - 5), 62, z + 56), Vector3.new(8, 132, 14), STONE_WARM, Enum.Material.Sandstone)
-			slab(CFrame.new(sx * (WALL_X - THICK * 0.5 - 6), 131, z + 56), Vector3.new(12, 6, 18), GOLD, Enum.Material.Metal)
-			-- recessed dark-stone arch panel breaking up flat wall spans
-			slab(CFrame.new(faceX + sx * 1.6, 46, z), Vector3.new(2.4, 68, 64), SLATE_ACCENT, Enum.Material.Slate)
-			slab(CFrame.new(faceX + sx * 0.8, 82, z), Vector3.new(4.0, 8, 68), STONE_DARK, Enum.Material.Limestone)
-			-- hanging banner with gold rod and crest
-			slab(CFrame.new(faceX, 84, z), Vector3.new(1.2, 50, 24), c, Enum.Material.Fabric)
-			slab(CFrame.new(faceX, 110, z), Vector3.new(2.2, 3.2, 29), GOLD, Enum.Material.Metal)
-			slab(CFrame.new(faceX - sx * 0.9, 86, z), Vector3.new(0.8, 12, 12), GOLD, Enum.Material.Metal)
-			slab(CFrame.new(faceX, 54, z), Vector3.new(1.6, 6, 27), STONE_DARK, Enum.Material.Limestone)
+			slab(CFrame.new(sx * (WALL_X - THICK * 0.5 - 4.8), 64, z + 56), Vector3.new(8, 134, 14), WALL_PILASTER, Enum.Material.Sandstone)
+			slab(CFrame.new(sx * (WALL_X - THICK * 0.5 - 5.6), 133, z + 56), Vector3.new(12, 6, 18), WALL_CORNICE, Enum.Material.Metal)
+			-- recessed warm-umber blind arch panel breaking up wall spans
+			slab(CFrame.new(faceX + sx * 1.4, 52, z), Vector3.new(2.4, 62, 62), WALL_ARCH, Enum.Material.Slate)
+			slab(CFrame.new(faceX + sx * 0.6, 85, z), Vector3.new(4.2, 8, 66), WALL_PLINTH, Enum.Material.Limestone)
+			-- hanging banner with bronze-gold rod and crest
+			slab(CFrame.new(faceX, 84, z), Vector3.new(1.2, 48, 22), c, Enum.Material.Fabric)
+			slab(CFrame.new(faceX, 109, z), Vector3.new(2.2, 3.2, 27), WALL_CORNICE, Enum.Material.Metal)
+			slab(CFrame.new(faceX - sx * 0.9, 86, z), Vector3.new(0.8, 11, 11), WALL_CORNICE, Enum.Material.Metal)
+			slab(CFrame.new(faceX, 55, z), Vector3.new(1.6, 6, 25), WALL_PLINTH, Enum.Material.Limestone)
 		end
-		-- Distant sculpted hillside ridge silhouettes rising outside the perimeter wall.
-		for h = 0, 7 do
-			local hz = -1150 + h * 260
-			local ridgeH = 148 + (h % 3) * 32
-			local ridgeW = 190 + (h % 2) * 45
-			local hill = Build.ball(f, CFrame.new(sx * (WALL_X + 110), 42, hz), Vector3.new(ridgeW, ridgeH, 320), (h % 2 == 0) and LEAF_DARK or Color3.fromRGB(72, 134, 78), Enum.Material.Grass)
-			hill.CastShadow = false; hill.CanCollide = false; hill.CanTouch = false; hill.CanQuery = false
+		-- Layered uniform-diameter green hillside mounds seated smoothly into
+		-- terrain outside the perimeter wall (uniform spheres avoid Ball collapse).
+		for h = 0, 8 do
+			local hz = -1240 + h * 185
+			local dMain = 148 + (h % 3) * 26
+			local dSub = 104 + (h % 2) * 22
+			local mainCol = HILL_GREENS[(h % #HILL_GREENS) + 1]
+			local subCol = HILL_GREENS[((h + 1) % #HILL_GREENS) + 1]
+			local m1 = Build.ball(f, CFrame.new(sx * (WALL_X + 76), GROUND - dMain * 0.28, hz), Vector3.new(dMain, dMain, dMain), mainCol, Enum.Material.Grass)
+			m1.CastShadow = false; m1.CanCollide = false; m1.CanTouch = false; m1.CanQuery = false
+			local m2 = Build.ball(f, CFrame.new(sx * (WALL_X + 48), GROUND - dSub * 0.30, hz + 64), Vector3.new(dSub, dSub, dSub), subCol, Enum.Material.Grass)
+			m2.CastShadow = false; m2.CanCollide = false; m2.CanTouch = false; m2.CanQuery = false
 		end
 	end
 
 	-- Cross walls sealing the back of the hub and the far end of region 15.
 	for _, cz in { BACK_Z, FRONT_Z } do
-		slab(CFrame.new(0, (TOP + BOTTOM) * 0.5, cz), Vector3.new(HALF_W * 2, TOP - BOTTOM, THICK), STONE_DARK, Enum.Material.Limestone, true)
-		slab(CFrame.new(0, (TOP + 40) * 0.5, cz), Vector3.new(HALF_W * 2, TOP - 40, THICK + 8), STONE, Enum.Material.Limestone)
-		slab(CFrame.new(0, 52, cz), Vector3.new(HALF_W * 2, 7, THICK + 12), CORAL, Enum.Material.Fabric)
-		slab(CFrame.new(0, TOP + 3, cz), Vector3.new(HALF_W * 2, 6, THICK + 16), GOLD, Enum.Material.Metal)
+		slab(CFrame.new(0, (TOP + BOTTOM) * 0.5, cz), Vector3.new(HALF_W * 2, TOP - BOTTOM, THICK), WALL_SAND, Enum.Material.Sandstone, true)
+		slab(CFrame.new(0, (38 + BOTTOM) * 0.5, cz), Vector3.new(HALF_W * 2, 38 - BOTTOM, THICK + 10), WALL_PLINTH, Enum.Material.Limestone)
+		slab(CFrame.new(0, (TOP + 38) * 0.5, cz), Vector3.new(HALF_W * 2, TOP - 38, THICK + 6), WALL_SAND, Enum.Material.Sandstone)
+		slab(CFrame.new(0, TOP + 3, cz), Vector3.new(HALF_W * 2, 6, THICK + 14), WALL_CORNICE, Enum.Material.Metal)
+		slab(CFrame.new(0, TOP + 11, cz), Vector3.new(HALF_W * 2, 12, THICK + 10), WALL_SAND, Enum.Material.Sandstone)
 	end
 
 	-- Perimeter towers along both sides plus four big corner towers.
@@ -598,15 +614,26 @@ local function buildPlaza(root: Instance)
 	p.Name = "Plaza"
 	p.Parent = root
 	local c = Vector3.new(0, GROUND, -460)
-	-- Sculpted courtyard paving in layered sandstone & limestone with dark slate curb.
-	local outerRing = Build.cyl(p, CFrame.new(c + Vector3.new(0, 0.28, 0)), 0.5, 184, STONE_WARM, Enum.Material.Sandstone)
-	outerRing.CastShadow = false
-	local curbRing = Build.cyl(p, CFrame.new(c + Vector3.new(0, 0.46, 0)), 0.24, 170, SLATE_ACCENT, Enum.Material.Slate)
-	curbRing.CastShadow = false
-	local midCourt = Build.cyl(p, CFrame.new(c + Vector3.new(0, 0.56, 0)), 0.2, 156, STONE, Enum.Material.Limestone)
-	midCourt.CastShadow = false
-	local innerCourt = Build.cyl(p, CFrame.new(c + Vector3.new(0, 0.68, 0)), 0.2, 92, STONE_WARM, Enum.Material.Sandstone)
-	innerCourt.CastShadow = false
+	-- Warm royal-stone courtyard paving (darker values prevent Bloom/chalk-white blowout)
+	-- with crisp concentric slate and bronze-gold border trim rings.
+	local COURT_OUTER = Color3.fromRGB(152, 134, 108)
+	local COURT_MID = Color3.fromRGB(172, 154, 124)
+	local COURT_INNER = Color3.fromRGB(156, 138, 110)
+	local COURT_TRIM_SLATE = Color3.fromRGB(76, 84, 96)
+	local COURT_TRIM_GOLD = Color3.fromRGB(198, 160, 74)
+	local outerRing = Build.cyl(p, CFrame.new(c + Vector3.new(0, 0.28, 0)), 0.5, 184, COURT_OUTER, Enum.Material.Sandstone)
+	local curbRing = Build.cyl(p, CFrame.new(c + Vector3.new(0, 0.44, 0)), 0.24, 172, COURT_TRIM_SLATE, Enum.Material.Slate)
+	local midCourt = Build.cyl(p, CFrame.new(c + Vector3.new(0, 0.54, 0)), 0.2, 158, COURT_MID, Enum.Material.Sandstone)
+	local midTrimSlate = Build.cyl(p, CFrame.new(c + Vector3.new(0, 0.62, 0)), 0.16, 128, COURT_TRIM_SLATE, Enum.Material.Slate)
+	local midTrimGold = Build.cyl(p, CFrame.new(c + Vector3.new(0, 0.66, 0)), 0.14, 122, COURT_TRIM_GOLD, Enum.Material.Metal)
+	local innerCourt = Build.cyl(p, CFrame.new(c + Vector3.new(0, 0.72, 0)), 0.18, 114, COURT_INNER, Enum.Material.Sandstone)
+	local innerTrimSlate = Build.cyl(p, CFrame.new(c + Vector3.new(0, 0.78, 0)), 0.14, 72, COURT_TRIM_SLATE, Enum.Material.Slate)
+	for _, disc in { outerRing, curbRing, midCourt, midTrimSlate, midTrimGold, innerCourt, innerTrimSlate } do
+		disc.CastShadow = false
+		disc.CanCollide = false
+		disc.CanTouch = false
+		disc.CanQuery = false
+	end
 	-- Carved tiered limestone dragon shrine plinth (replaces flat yellow/cyan disc).
 	solid(Build.cyl(p, CFrame.new(c + Vector3.new(0, 0.9, 0)), 1.0, 56, MOSS_CURB, Enum.Material.Slate))
 	solid(Build.cyl(p, CFrame.new(c + Vector3.new(0, 1.65, 0)), 0.9, 46, STONE_WARM, Enum.Material.Limestone))

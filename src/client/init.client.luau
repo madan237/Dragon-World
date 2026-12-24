@@ -2,6 +2,7 @@
 -- Dragon Kingdom client entry: HUD, procedural dragon rendering, effects and
 -- the network listener.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -99,10 +100,17 @@ task.delay(8, function()
 	HUD.hint("The Wilderness Gate is north of the plaza. Train at your kingdom treadmill to run faster.")
 end)
 
-task.delay(1.5, function()
+task.spawn(function()
+	local deadline = os.clock() + 6.0
+	local taggedCount = #CollectionService:GetTagged("DK_DragonRig")
+	while taggedCount == 0 and os.clock() < deadline do
+		task.wait(0.25)
+		taggedCount = #CollectionService:GetTagged("DK_DragonRig")
+	end
 	local rigCount = 0
 	for _ in pairs(Render.rigs) do
 		rigCount += 1
 	end
-	print("[DragonKingdom] client ready (touch=" .. tostring(UserInputService.TouchEnabled) .. ") with " .. tostring(rigCount) .. " rigs")
+	local reported = math.max(taggedCount, rigCount)
+	print("[DragonKingdom] client ready (touch=" .. tostring(UserInputService.TouchEnabled) .. ") with " .. tostring(reported) .. " rigs")
 end)
