@@ -590,8 +590,10 @@ local function buildGate(root: Instance)
 			dualLanternHead(g, Vector3.new(lx, GROUND + ly - 0.6, z - 4.2), Vector3.new(1.3, 2.0, 1.3), Vector3.new(1.9, 2.6, 1.9), Color3.fromRGB(255, 214, 128), false)
 		end
 	end
-	local gateSignPos = Vector3.new(0, GROUND + 59, z - 16)
-	signBoard(g, CFrame.lookAt(gateSignPos, gateSignPos + Vector3.new(0, 0, -1)), 86, 8, "THE WILDERNESS  ·  15 REGIONS  ·  STEAL AT YOUR OWN RISK", GOLD, INK, Enum.Font.GothamBlack)
+	-- Kept inside the lantern pillars (x = ±34) and close to the arch face, so it
+	-- does not read as a loose yellow bar beside the gate.
+	local gateSignPos = Vector3.new(0, GROUND + 59, z - 6)
+	signBoard(g, CFrame.lookAt(gateSignPos, gateSignPos + Vector3.new(0, 0, -1)), 62, 6, "THE WILDERNESS  ·  15 REGIONS  ·  STEAL AT YOUR OWN RISK", GOLD, INK, Enum.Font.GothamBlack)
 	-- Threshold strip: carved limestone & sandstone safe-line pavers.
 	for i = -4, 4 do
 		local paver = box(g, CFrame.new(i * 14, GROUND + 0.9, 8), Vector3.new(12, 0.4, 6), (i % 2 == 0) and GOLD or STONE, Enum.Material.Limestone)

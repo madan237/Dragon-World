@@ -1279,6 +1279,8 @@ function HUD.build()
 	}, panelCard)
 	new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, panelBody)
 
+	local lastGeometry = ""
+
 	-- Responsive, de-cluttered layout: compact top pills, slim 4-button left
 	-- column + MORE drawer, single non-stacking top banner, and slim bottom
 	-- micro-bar for SPD/STR.
@@ -1323,6 +1325,10 @@ function HUD.build()
 		if not activeBanner and hasCountdown and eventBanner then
 			activeBanner = eventBanner
 		end
+		-- Under 656px the right-hand badge would cover the currency pills: drop it.
+		if w < 656 then
+			activeBanner = nil
+		end
 		if activeBanner then activeBanner.Visible = true end
 		local bannerH = activeBanner and 26 or 0
 
@@ -1351,6 +1357,9 @@ function HUD.build()
 			rightStackY += 34
 		end
 		local friendW = (compact or narrow) and 144 or 164
+		if w < 656 then
+			rightStackY = topBottom + 44 -- below the row 2 goal bar
+		end
 		if friendBadge then
 			friendBadge.Size = UDim2.fromOffset(friendW, 26)
 			friendBadge.Position = UDim2.new(1, -(friendW + 10), 0, rightStackY)
@@ -1371,37 +1380,37 @@ function HUD.build()
 		hintLabel.Position = UDim2.fromOffset(narrow and 14 or leftBound, goalOnRow1 and (topBottom + 28) or (topBottom + 64))
 		hintLabel.Size = UDim2.fromOffset(narrow and (w - 28) or bandW, 20)
 
+		-- Every bottom control hangs from Y = 1 by its bottom edge. Touch devices
+		-- lift the right-hand stack above the Roblox jump button.
+		local dashY = -14
+		if UserInputService.TouchEnabled then
+			dashY = (math.min(w, h) <= 500) and -100 or -220
+		end
 		if narrow then
-			sprintButton.Position = UDim2.new(1, -142, 1, -190)
-			actionButton.Position = UDim2.new(1, -142, 1, -248)
-			slowModeButton.Position = UDim2.new(1, -118, 1, -288)
-			stats.Position = UDim2.new(0.5, 0, 1, -66)
-			stats.AnchorPoint = Vector2.new(0.5, 1)
+			dashY = math.min(dashY, -98) -- clear the centred stats bar
+		end
+		sprintButton.AnchorPoint = Vector2.new(0, 1)
+		sprintButton.Position = UDim2.new(1, -142, 1, dashY)
+		actionButton.AnchorPoint = Vector2.new(0, 1)
+		actionButton.Position = UDim2.new(1, -142, 1, dashY - 52)
+		slowModeButton.AnchorPoint = Vector2.new(0, 1)
+		slowModeButton.Position = UDim2.new(1, -118, 1, dashY - 112)
+		stats.AnchorPoint = Vector2.new(0.5, 1)
+		stats.Position = UDim2.new(0.5, 0, 1, -14)
+		cargoFrame.AnchorPoint = Vector2.new(0.5, 1)
+		cargoFrame.Position = UDim2.new(0.5, 0, 1, -98) -- 8px above DROP / TRAP
+		if narrow then
 			toastFrame.Position = UDim2.new(0.5, 0, 1, -270)
 			toastFrame.Size = UDim2.new(1, -32, 0, 38)
 			cargoFrame.Size = UDim2.fromOffset(math.clamp(w - 24, 220, 420), 34)
-			cargoFrame.Position = UDim2.new(0.5, 0, 1, -158)
 		elseif compact then
-			sprintButton.Position = UDim2.new(1, -142, 1, -50)
-			actionButton.Position = UDim2.new(1, -142, 1, -106)
-			slowModeButton.Position = UDim2.new(1, -118, 1, -144)
-			stats.Position = UDim2.new(0.5, 0, 1, -8)
-			stats.AnchorPoint = Vector2.new(0.5, 1)
 			toastFrame.Position = UDim2.new(0.5, 0, 1, -148)
 			toastFrame.Size = UDim2.new(1, -32, 0, 38)
 			cargoFrame.Size = UDim2.fromOffset(math.clamp(w - 300, 220, 400), 34)
-			cargoFrame.Position = UDim2.new(0.5, 0, 1, -104)
 		else
-			local phoneLand = h < 420
-			sprintButton.Position = UDim2.new(1, -142, 1, phoneLand and -120 or -144)
-			actionButton.Position = UDim2.new(1, -142, 1, phoneLand and -176 or -200)
-			slowModeButton.Position = UDim2.new(1, -118, 1, phoneLand and -216 or -240)
-			stats.Position = UDim2.new(0.5, 0, 1, phoneLand and -12 or -16)
-			stats.AnchorPoint = Vector2.new(0.5, 1)
 			toastFrame.Position = UDim2.new(0.5, 0, 1, -162)
 			toastFrame.Size = UDim2.new(1, -32, 0, 72)
 			cargoFrame.Size = UDim2.fromOffset(math.clamp(w - (leftBound * 2), 220, 440), 36)
-			cargoFrame.Position = UDim2.new(0.5, 0, 1, phoneLand and -108 or -116)
 		end
 		panelCard.Size = narrow and UDim2.fromScale(0.94, 0.9) or UDim2.fromScale(0.92, 0.88)
 		if panelScale then
@@ -1417,15 +1426,31 @@ function HUD.build()
 			else
 				local row2MaxW = math.clamp(w - (narrow and 28 or (leftBound * 2)), 180, 320)
 				-- Stay left of the friend badge, which shares this height on short widths.
-				if not narrow and friendBadge and friendBadge.Visible then
+				if w >= 656 and friendBadge and friendBadge.Visible then
 					row2MaxW = math.clamp(w - (friendW * 2) - 36, 180, row2MaxW)
 				end
 				goalBar.Size = UDim2.fromOffset(row2MaxW, 28)
 				goalBar.Position = UDim2.new(0.5, 0, 0, topBottom + 8)
 			end
 		end
-		runButtons.Position = stats.Position
-		runButtons.AnchorPoint = stats.AnchorPoint
+		runButtons.AnchorPoint = Vector2.new(0.5, 1)
+		runButtons.Position = UDim2.new(0.5, 0, 1, -16)
+		-- Studio-only: log real HUD geometry to diagnose bottom-edge clipping.
+		if game:GetService("RunService"):IsStudio() then
+			local cam = workspace.CurrentCamera
+			local inset = game:GetService("GuiService"):GetGuiInset()
+			local geometry = string.format(
+				"[DK HUD] viewport=%s guiPos=%s guiSize=%s inset=%s",
+				tostring(cam and cam.ViewportSize),
+				tostring(gui.AbsolutePosition),
+				tostring(gui.AbsoluteSize),
+				tostring(inset)
+			)
+			if geometry ~= lastGeometry then
+				lastGeometry = geometry
+				print(geometry)
+			end
+		end
 		runBanner.Size = narrow and UDim2.fromOffset(180, 54) or (compact and UDim2.fromOffset(190, 54) or UDim2.fromOffset(230, 62))
 		runBanner.Position = narrow and UDim2.fromScale(0.5, 0.32) or (compact and UDim2.fromScale(0.5, 0.28) or UDim2.fromScale(0.5, 0.22))
 	end

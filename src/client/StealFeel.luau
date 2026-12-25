@@ -390,7 +390,8 @@ local function updateHeatCue()
 		heatLabel.Text = text
 		heatLabel.TextColor3 = accent:Lerp(Color3.new(1, 1, 1), 0.25)
 		heatStroke.Color = accent
-		heatGui.Enabled = true
+		-- The HUD's RUN!! card owns the chase; show this pill only once safe.
+		heatGui.Enabled = safeCleared
 	end
 end
 

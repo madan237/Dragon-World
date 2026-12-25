@@ -91,6 +91,12 @@ def audit_shadows_lights() -> tuple[list[str], list[str], dict[str, Counter[str]
     else:
         notes.append("Lighting.Technology = ShadowMap [OK]")
 
+    streaming = proj.get("tree", {}).get("Workspace", {}).get("$properties", {}).get("StreamingEnabled")
+    if streaming is not False:
+        issues.append(f"default.project.json: Workspace.StreamingEnabled is {streaming!r} (expected false)")
+    else:
+        notes.append("Workspace.StreamingEnabled = false [OK]")
+
     cast_true_count = 0
     point_light_count = 0
     light_shadows_true: list[str] = []
