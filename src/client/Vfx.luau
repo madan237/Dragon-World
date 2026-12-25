@@ -707,6 +707,104 @@ function Vfx.trapPlaced(position: Vector3)
 	Vfx.burst(position + Vector3.new(0, 0.6, 0), Color3.fromRGB(255, 210, 130), { count = 10, speedMin = 2, speedMax = 7, size = 0.6 })
 end
 
+-- Frost Snap ice attack: charge, spikes, grow, fan out, crack, big finish,
+-- shatter, frost. All parts are unshadowed, non-colliding and Debris-cleaned.
+local ICE = Color3.fromRGB(190, 235, 255)
+local ICE_DEEP = Color3.fromRGB(110, 190, 245)
+
+local function iceSpike(parent: Instance, base: CFrame, height: number, width: number, color: Color3)
+	for _, side in { -1, 1 } do
+		local wedge = Instance.new("WedgePart")
+		wedge.Anchored = true
+		wedge.CanCollide = false
+		wedge.CanQuery = false
+		wedge.CanTouch = false
+		wedge.CastShadow = false
+		wedge.Material = Enum.Material.Neon
+		wedge.Color = color
+		wedge.Transparency = 0.25
+		local flip = side > 0 and CFrame.Angles(0, math.pi, 0) or CFrame.identity
+		wedge.Size = Vector3.new(width * 0.6, 0.1, width * 0.5)
+		wedge.CFrame = base * CFrame.new(0, 0, side * width * 0.25) * flip
+		wedge.Parent = parent
+		TweenService:Create(wedge, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Size = Vector3.new(width * 0.6, height, width * 0.5),
+			CFrame = base * CFrame.new(0, height * 0.5, side * width * 0.25) * flip,
+		}):Play()
+	end
+end
+
+function Vfx.iceSpikes(position: Vector3, forward: Vector3)
+	local flat = Vector3.new(forward.X, 0, forward.Z)
+	local dir = flat.Magnitude > 0.05 and flat.Unit or Vector3.new(0, 0, -1)
+	local right = dir:Cross(Vector3.yAxis)
+	local folder = effectFolder("DK_VfxIce", 2)
+
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignore: { Instance } = { folder }
+	for _, player in Players:GetPlayers() do
+		if player.Character then table.insert(ignore, player.Character) end
+	end
+	params.FilterDescendantsInstances = ignore
+	local function ground(p: Vector3): Vector3
+		local hit = Workspace:Raycast(p + Vector3.new(0, 6, 0), Vector3.new(0, -30, 0), params)
+		return hit and hit.Position or Vector3.new(p.X, position.Y - 3, p.Z)
+	end
+
+	-- 1. Charge at the caster.
+	Vfx.coreFlash(position + dir * 2, ICE, 2.4, 0.16)
+
+	-- 2-4. A line of spikes that grows along the ground and fans out.
+	for i = 1, 9 do
+		task.delay(0.12 + i * 0.028, function()
+			if not folder.Parent then return end
+			local spot = ground(position + dir * (2 + i * 2.1))
+			local facing = CFrame.lookAt(spot, spot + dir)
+			iceSpike(folder, facing * CFrame.Angles(math.rad(-14), 0, 0), 1.6 + i * 0.5, 1 + i * 0.14, ICE)
+			if i % 2 == 0 then
+				for _, side in { -1, 1 } do
+					local offset = ground(spot + right * side * (1 + i * 0.22))
+					local tilted = CFrame.lookAt(offset, offset + dir) * CFrame.Angles(0, 0, math.rad(-side * 28))
+					iceSpike(folder, tilted, 0.8 + i * 0.28, 0.7 + i * 0.08, ICE_DEEP)
+				end
+			end
+		end)
+	end
+
+	-- 5-6. Floor cracks and one big cluster at the end of the line.
+	task.delay(0.42, function()
+		if not folder.Parent then return end
+		local tip = ground(position + dir * 23)
+		for i = 1, 7 do
+			local angle = i / 7 * math.pi * 2
+			local length = 4 + (i % 3) * 2
+			local cf = CFrame.new(tip + Vector3.new(0, 0.12, 0)) * CFrame.Angles(0, angle, 0) * CFrame.new(0, 0, -length * 0.5)
+			makePart(folder, Vector3.new(0.3, 0.12, length), cf, ICE_DEEP, Enum.Material.Neon)
+		end
+		for i = 1, 5 do
+			local angle = i / 5 * math.pi * 2
+			local lean = CFrame.new(tip) * CFrame.Angles(0, angle, 0) * CFrame.Angles(math.rad(-24), 0, 0)
+			iceSpike(folder, lean, 5 + (i % 2) * 2, 2, ICE_DEEP)
+		end
+		iceSpike(folder, CFrame.new(tip), 10, 3, ICE)
+		Vfx.coreFlash(tip + Vector3.new(0, 4, 0), ICE, 6, 0.3)
+		Vfx.ring(tip + Vector3.new(0, 0.5, 0), ICE, 6, { duration = 0.6, grow = 3 })
+		Vfx.shakeAt(tip, 0.45, 110, 0.25)
+	end)
+
+	-- 7-8. Shatter into shards and leave frost mist.
+	task.delay(1.15, function()
+		if not folder.Parent then return end
+		folder:ClearAllChildren()
+		for _, along in { 8, 15, 23 } do
+			local spot = ground(position + dir * along)
+			Vfx.shards(spot + Vector3.new(0, 1.5, 0), ICE, 8)
+			Vfx.burst(spot + Vector3.new(0, 1, 0), Color3.fromRGB(225, 246, 255), { count = 10, texture = SMOKE, size = 2.6, lifetime = 0.7, emission = 0.3, speedMin = 3, speedMax = 8 })
+		end
+	end)
+end
+
 -- Dragon powers ---------------------------------------------------------------
 
 local function baseCast(position: Vector3, color: Color3)
@@ -814,15 +912,10 @@ function Vfx.power(powerId: string, position: Vector3, opts: { isLocal: boolean?
 		baseCast(position, color)
 		if isLocal then Vfx.speedLines(Color3.fromRGB(255, 170, 80), 0.45) end
 	elseif powerId == "frost_snap" then
-		for i = 1, 3 do
-			task.delay((i - 1) * 0.09, function()
-				Vfx.ring(position + Vector3.new(0, 1 + i * 0.4, 0), Color3.fromRGB(169, 231, 255), 7 + i * 2, { duration = 0.95, grow = 4 })
-			end)
-		end
-		Vfx.shards(position + Vector3.new(0, 2, 0), Color3.fromRGB(190, 235, 255), 16)
-		Vfx.burst(top, Color3.fromRGB(210, 245, 255), { count = 42, speedMin = 6, speedMax = 18, size = 0.9 })
-		Vfx.coreFlash(top, Color3.fromRGB(169, 231, 255), 6, 0.3)
-		Vfx.pillar(position, Color3.fromRGB(169, 231, 255), 26, 3.0, 0.7)
+		Vfx.ring(position + Vector3.new(0, 1, 0), Color3.fromRGB(169, 231, 255), 7, { duration = 0.95, grow = 4 })
+		Vfx.burst(top, Color3.fromRGB(210, 245, 255), { count = 24, speedMin = 6, speedMax = 18, size = 0.9 })
+		-- `dir` points back at the camera, so the spikes travel away from it.
+		Vfx.iceSpikes(position, -dir)
 	elseif powerId == "shadow_step" then
 		local violet = Color3.fromRGB(150, 100, 255)
 		Vfx.slash(top, dir, Color3.fromRGB(100, 60, 190), { radius = 10, width = 4.4, span = math.rad(180), sweep = 2.2 })
