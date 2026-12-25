@@ -1203,6 +1203,37 @@ function World.steal(player: Player, nestId: string): boolean
 	return true
 end
 
+-- PvP mid-run steal: transfer the defender's top carried wild egg to the attacker.
+function World.stealCarriedFromPlayer(attacker: Player, defender: Player): boolean
+	local defStack = World.carried[defender.UserId]
+	if not defStack or #defStack == 0 then return false end
+	if carriedCount(attacker.UserId) >= Config.STOLEN_EGG_STACK_MAX then
+		World.dropEgg(defender, "caught")
+		Runtime.toast(attacker, "Knocked " .. defender.DisplayName .. "'s eggs loose!", "good")
+		return true
+	end
+	local egg = table.remove(defStack)
+	if #defStack == 0 then World.carried[defender.UserId] = nil end
+	egg.carrier = attacker.UserId
+	egg.safeCleared = false
+	local attStack = World.carried[attacker.UserId]
+	if not attStack then
+		attStack = {}
+		World.carried[attacker.UserId] = attStack
+	end
+	table.insert(attStack, egg)
+	local nest = World.nests[egg.nestId]
+	if nest then
+		nest.guardian.target = attacker.UserId
+		setGuardianState(nest.guardian, "pursue")
+	end
+	sendCargo(defender)
+	sendCargo(attacker)
+	local sp = Species.get(egg.speciesId)
+	Net.broadcast(Net.EV.TOAST, { text = attacker.DisplayName .. " stole " .. defender.DisplayName .. "'s " .. sp.name .. " Egg mid-run!", kind = "good" })
+	return true
+end
+
 -- Place the top carried egg in the player's own kingdom pen.
 function World.placeEgg(player: Player): boolean
 	local stack = World.carried[player.UserId]

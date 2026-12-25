@@ -493,6 +493,8 @@ function Render.buildRig(root: BasePart, speciesId: string, scale: number, pursu
 		baseEnergy = 0.42
 	elseif root.Name == "ArenaFighter" then
 		baseEnergy = 0.24
+	elseif root.Name == "MountRoot" then
+		baseEnergy = 0.78
 	end
 	local rig: Rig = {
 		root = root,
@@ -735,6 +737,30 @@ function Render.buildRig(root: BasePart, speciesId: string, scale: number, pursu
 		rate = 7
 	elseif root.Name == "HatchRevealRoot" then
 		rate = 12
+	elseif root.Name == "MountRoot" then
+		rate = 14
+		-- Dual species-colored wingtip flight ribbons while riding.
+		for side = -1, 1, 2 do
+			local f0 = Instance.new("Attachment")
+			f0.Position = Vector3.new(side * 3.2 * s, 0.8 * s, 0.4 * s)
+			f0.Parent = root
+			local f1 = Instance.new("Attachment")
+			f1.Position = Vector3.new(side * 2.5 * s, 0.5 * s, 0.4 * s)
+			f1.Parent = root
+			local ribbon = Instance.new("Trail")
+			ribbon.Name = side < 0 and "DK_FlightRibbonL" or "DK_FlightRibbonR"
+			ribbon.Attachment0 = f0
+			ribbon.Attachment1 = f1
+			ribbon.Color = ColorSequence.new(c.accent, WHITE_GOLD)
+			ribbon.LightEmission = 1
+			ribbon.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.15),
+				NumberSequenceKeypoint.new(1, 1),
+			})
+			ribbon.Lifetime = 0.45
+			ribbon.MinLength = 0
+			ribbon.Parent = root
+		end
 	end
 	Vfx.attachAura(root, speciesId, { rate = rate, height = 2.2 * s, size = 0.9 * math.max(1, s) })
 	-- Parts are created at CFrame.identity (world origin); place the rig once
@@ -1064,6 +1090,16 @@ local function tryAttachRig(d: Instance)
 				if d.Parent then tryAttachRig(d) end
 			end)
 		end
+	elseif name == "MountRoot" then
+		local speciesId = d:GetAttribute("SpeciesId")
+		local customScale = tonumber(d:GetAttribute("RigScale")) or 1.45
+		if type(speciesId) == "string" and #speciesId > 0 then
+			Render.buildRig(d, speciesId, customScale, true)
+		else
+			d:GetAttributeChangedSignal("SpeciesId"):Once(function()
+				if d.Parent then tryAttachRig(d) end
+			end)
+		end
 	end
 end
 
@@ -1090,7 +1126,7 @@ function Render.start()
 				Render.remove(root)
 			else
 				local gState = root:GetAttribute("GuardianState")
-				local isActiveChase = (gState == "wake" or gState == "pursue" or root.Name == "SovereignMotherRoot")
+				local isActiveChase = (gState == "wake" or gState == "pursue" or root.Name == "SovereignMotherRoot" or root.Name == "MountRoot")
 				local diff = root.Position - camPos
 				local distSq = diff.X * diff.X + diff.Y * diff.Y + diff.Z * diff.Z
 				if isActiveChase then

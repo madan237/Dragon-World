@@ -2,14 +2,19 @@
 -- Session orchestration: join/leave, character tuning, request routing with
 -- rate limits, hub stall interactions and respawn checkpoints.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local AnalyticsService = game:GetService("AnalyticsService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local Regions = require(Shared.Regions)
+local Species = require(Shared.Species)
+local Rarities = require(Shared.Rarities)
 local Net = require(Shared.Net)
 local Util = require(Shared.Util)
 local Powers = require(Shared.Powers)
@@ -33,8 +38,163 @@ Session.dashEndAt = {} :: { [number]: number }
 Session.dashReadyAt = {} :: { [number]: number }
 Session.stamina = {} :: { [number]: number }
 Session.slowMode = {} :: { [number]: boolean }
+Session.mounted = {} :: { [number]: { root: BasePart, speciesId: string, speedBonus: number, jumpBonus: number, element: string } }
+Session.strikeReadyAt = {} :: { [number]: number }
 -- Per-player timestamp for requests that rebuild a whole kingdom model.
 Session.heavyAt = {} :: { [number]: number }
+
+local function leadDragonFor(profile: any): any?
+	if not profile or type(profile.dragons) ~= "table" or #profile.dragons == 0 then
+		return nil
+	end
+	if type(profile.team) == "table" and #profile.team > 0 then
+		local firstUid = profile.team[1]
+		for _, d in profile.dragons do
+			if d.uid == firstUid then return d end
+		end
+	end
+	return profile.dragons[1]
+end
+
+function Session.dismount(player: Player, silent: boolean?)
+	local m = Session.mounted[player.UserId]
+	if not m then return end
+	Session.mounted[player.UserId] = nil
+	if m.root and m.root.Parent then
+		m.root:Destroy()
+	end
+	player:SetAttribute("RidingDragon", false)
+	player:SetAttribute("RidingSpecies", nil)
+	if not silent then
+		Runtime.toast(player, "Dismounted your dragon.", "info")
+	end
+end
+
+function Session.toggleMount(player: Player)
+	if Session.mounted[player.UserId] then
+		Session.dismount(player, false)
+		return
+	end
+	if Kingdoms.isTraining(player) then
+		Runtime.toast(player, "Step off the treadmill before riding your dragon.", "bad")
+		return
+	end
+	local profile = Runtime.profile(player.UserId)
+	local lead = leadDragonFor(profile)
+	if not lead then
+		Runtime.toast(player, "Hatch your first dragon before riding!", "bad")
+		return
+	end
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not hrp then return end
+	local sp = Species.get(lead.speciesId)
+	local tier = Rarities.get(sp.rarity).tier
+	local speedBonus = 8 + tier * 2.5 + math.min(10, sp.speed * 0.15)
+	local jumpBonus = 10 + tier * 3.0
+	local mountRoot = Instance.new("Part")
+	mountRoot.Name = "MountRoot"
+	mountRoot.Size = Vector3.new(3, 3, 3)
+	mountRoot.Transparency = 1
+	mountRoot.Anchored = true
+	mountRoot.CanCollide = false
+	mountRoot.CanQuery = false
+	mountRoot.CanTouch = false
+	mountRoot.CastShadow = false
+	mountRoot.CFrame = hrp.CFrame * CFrame.new(0, -2.2, 0)
+	mountRoot:SetAttribute("SpeciesId", sp.id)
+	mountRoot:SetAttribute("RigScale", 1.45)
+	mountRoot:SetAttribute("RidingOwner", player.UserId)
+	mountRoot.Parent = Workspace
+	CollectionService:AddTag(mountRoot, "DK_DragonRig")
+	Session.mounted[player.UserId] = {
+		root = mountRoot,
+		speciesId = sp.id,
+		speedBonus = speedBonus,
+		jumpBonus = jumpBonus,
+		element = sp.element,
+	}
+	player:SetAttribute("RidingDragon", true)
+	player:SetAttribute("RidingSpecies", sp.id)
+	local power = Powers.ByElement[sp.element]
+	local pName = power and power.name or sp.element
+	Runtime.toast(player, "Riding " .. sp.name .. " (" .. sp.element .. " · [F] " .. pName .. " Strike)!", "good")
+end
+
+function Session.dragonStrike(player: Player)
+	local nowT = os.clock()
+	if nowT < (Session.strikeReadyAt[player.UserId] or 0) then
+		Runtime.toast(player, "Dragon Strike recharging...", "info")
+		return
+	end
+	local profile = Runtime.profile(player.UserId)
+	local lead = leadDragonFor(profile)
+	if not lead then
+		Runtime.toast(player, "Hatch a dragon to unleash a Dragon Strike!", "bad")
+		return
+	end
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not hrp then return end
+	Session.strikeReadyAt[player.UserId] = nowT + 4.0
+	local sp = Species.get(lead.speciesId)
+	local power = Powers.ByElement[sp.element] or Powers.List[1]
+	Net.broadcast(Net.EV.FX, {
+		kind = "power",
+		powerId = power.id,
+		position = hrp.Position,
+		userId = player.UserId,
+	})
+	-- Also trigger the species power's PvE effect on nearby chasing guardians.
+	World.usePower(player, power.id)
+	-- Check for nearby rival carrying a Divine or wild stolen egg (within 30 studs).
+	local attPower = sp.atk + sp.speed * 0.5 + Rarities.get(sp.rarity).tier * 12 + (Session.mounted[player.UserId] and 15 or 0)
+	local bestTarget: Player? = nil
+	local bestDist = 30
+	for _, other in Players:GetPlayers() do
+		if other ~= player and (Divine.carried[other.UserId] or (World.carried[other.UserId] and #World.carried[other.UserId] > 0)) then
+			local oChar = other.Character
+			local oHrp = oChar and oChar:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if oHrp then
+				local d = (oHrp.Position - hrp.Position).Magnitude
+				if d <= bestDist then
+					bestDist = d
+					bestTarget = other
+				end
+			end
+		end
+	end
+	if not bestTarget then return end
+	local oChar = bestTarget.Character
+	local oHrp = oChar and oChar:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local defProf = Runtime.profile(bestTarget.UserId)
+	local defLead = leadDragonFor(defProf)
+	local defPower = 0
+	if defLead then
+		local dsp = Species.get(defLead.speciesId)
+		defPower = dsp.atk + dsp.speed * 0.5 + Rarities.get(dsp.rarity).tier * 12
+	end
+	if oHrp then
+		Net.broadcast(Net.EV.FX, {
+			kind = "arena_clash",
+			position = oHrp.Position + Vector3.new(0, 2, 0),
+			from = hrp.Position,
+			element = sp.element,
+			speciesId = sp.id,
+			big = true,
+		})
+	end
+	if attPower >= defPower * 0.85 then
+		if Divine.carried[bestTarget.UserId] then
+			Divine.stealCarried(player, bestTarget)
+		elseif World.carried[bestTarget.UserId] then
+			World.stealCarriedFromPlayer(player, bestTarget)
+		end
+	else
+		Runtime.toast(player, bestTarget.DisplayName .. "'s dragon blocked your strike! Hatch a stronger species!", "bad")
+		Runtime.toast(bestTarget, "Your dragon blocked " .. player.DisplayName .. "'s steal strike!", "good")
+	end
+end
 
 -- AnalyticsService onboarding funnel steps (strict order, idempotent per player).
 Session.ONBOARDING_STEPS = {
@@ -302,7 +462,16 @@ local function route(player: Player, kind: string, data: any)
 	elseif kind == Net.REQ.ENTER_ARENA then
 		-- Teleporting into the Colosseum must not smuggle a wilderness egg.
 		if World.carried[userId] then World.dropEgg(player, "left") end
+		Session.dismount(player, true)
 		Arena.modesign(player)
+	elseif kind == Net.REQ.ENTER_EGG_DUEL then
+		if World.carried[userId] then World.dropEgg(player, "left") end
+		Session.dismount(player, true)
+		Arena.enterEggDuel(player)
+	elseif kind == Net.REQ.TOGGLE_MOUNT then
+		Session.toggleMount(player)
+	elseif kind == Net.REQ.DRAGON_STRIKE then
+		Session.dragonStrike(player)
 	elseif kind == Net.REQ.LEAVE_ARENA then
 		if World.carried[userId] then World.dropEgg(player, "left") end
 		Arena.leave(player)
@@ -604,6 +773,7 @@ function Session.start()
 		end
 		player.CharacterAdded:Connect(function(char) setCharacter(player, char) end)
 		player.CharacterRemoving:Connect(function()
+			Session.dismount(player, true)
 			World.dropEgg(player, "respawn")
 			Divine.onCharacterRemoving(player)
 		end)
@@ -635,6 +805,8 @@ function Session.start()
 		Session.dashEndAt[player.UserId] = nil
 		Session.dashReadyAt[player.UserId] = nil
 		Session.stamina[player.UserId] = nil
+		Session.dismount(player, true)
+		Session.strikeReadyAt[player.UserId] = nil
 		Session.slowMode[player.UserId] = nil
 		Products.releasePlayer(player.UserId)
 		Retention.releasePlayer(player.UserId)
@@ -668,6 +840,11 @@ function Session.start()
 							speed = math.min(speed, Config.WALK_SPEED)
 						end
 						local jumpPower = Config.JUMP_POWER
+						local mount = Session.mounted[player.UserId]
+						if mount then
+							speed += mount.speedBonus
+							jumpPower += mount.jumpBonus
+						end
 						if Divine.isInRealm(player) then
 							local speedDelta, climbJump = Divine.climbModifiers(player, profile)
 							speed = math.max(12, speed + speedDelta)
@@ -690,6 +867,19 @@ function Session.start()
 				end
 			end)
 			if not ok then warn("[Speed] " .. tostring(err)) end
+		end
+	end)
+	RunService.Heartbeat:Connect(function()
+		for uid, mount in pairs(Session.mounted) do
+			local plr = Players:GetPlayerByUserId(uid)
+			local char = plr and plr.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if not plr or not hrp or not mount.root or not mount.root.Parent then
+				if mount.root and mount.root.Parent then mount.root:Destroy() end
+				Session.mounted[uid] = nil
+			else
+				mount.root.CFrame = hrp.CFrame * CFrame.new(0, -2.2, 0)
+			end
 		end
 	end)
 	local event = Net.event()

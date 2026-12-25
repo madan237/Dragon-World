@@ -12,12 +12,15 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local Species = require(Shared.Species)
+local Rarities = require(Shared.Rarities)
+local Eggs = require(Shared.Eggs)
 local Powers = require(Shared.Powers)
 local Util = require(Shared.Util)
 local Net = require(Shared.Net)
 local Build = require(script.Parent.Parent.World.Build)
 local Models = require(Shared.Models)
 local Kingdoms = require(script.Parent.Kingdoms)
+local Inventory = require(script.Parent.Inventory)
 local Runtime = require(script.Parent.Runtime)
 local Profiles = require(script.Parent.Parent.Data.Profiles)
 
@@ -41,6 +44,7 @@ Arena.battles = {} :: { [string]: Battle }
 Arena.stages = {} :: { [string]: any }
 Arena.playerBattle = {} :: { [number]: string }
 Arena.queue = {} :: { number }
+Arena.eggDuelQueue = {} :: { number }
 Arena.conquestChallenges = {} :: { [string]: any }
 Arena.conquestCooldown = {} :: { [number]: number }
 Arena.built = false
@@ -308,6 +312,24 @@ function Arena.build()
 	prompt.Triggered:Connect(function(player)
 		Arena.leave(player)
 	end)
+
+	-- Egg-Stakes Duel Pedestal: players leave their dragons to fight for the loser's best stolen egg.
+	local wagerPos = c + Vector3.new(0, 0, 56)
+	Build.cyl(folder, CFrame.new(wagerPos + Vector3.new(0, 1.5, 0)), 3, 14, Color3.fromRGB(54, 38, 78), Enum.Material.Marble)
+	local wagerOrb = Build.ball(folder, CFrame.new(wagerPos + Vector3.new(0, 6.2, 0)), Vector3.new(4.2, 5.2, 4.2), Color3.fromRGB(255, 206, 86), Enum.Material.Neon)
+	wagerOrb.Name = "EggDuelOrb"
+	wagerOrb.CanCollide = false
+	Build.sign(folder, CFrame.new(wagerPos + Vector3.new(0, 11.5, 0)), Vector2.new(24, 3.6), "EGG-STAKES DUEL · WIN BEST EGG", Color3.fromRGB(36, 22, 52), Color3.fromRGB(255, 222, 112))
+	local wagerPrompt = Instance.new("ProximityPrompt")
+	wagerPrompt.ActionText = "Enter Egg-Stakes Duel"
+	wagerPrompt.ObjectText = "Winner Takes Loser's Best Egg"
+	wagerPrompt.HoldDuration = 0.5
+	wagerPrompt.MaxActivationDistance = 16
+	wagerPrompt.RequiresLineOfSight = false
+	wagerPrompt.Parent = wagerOrb
+	wagerPrompt.Triggered:Connect(function(player)
+		Arena.enterEggDuel(player)
+	end)
 end
 
 function Arena.stageFighter(speciesId: string, position: Vector3, _facing: Vector3): Model
@@ -321,6 +343,71 @@ function Arena.stageFighter(speciesId: string, position: Vector3, _facing: Vecto
 	root:SetAttribute("SpeciesId", speciesId)
 	root:SetAttribute("Fighter", true)
 	return model
+end
+
+local function hasUnhatchedEgg(profile: any): boolean
+	for _, egg in profile.eggs do
+		if not egg.hatched then return true end
+	end
+	return false
+end
+
+local function bestUnhatchedEggIndex(profile: any): number?
+	local bestIdx: number? = nil
+	local bestScore = -1
+	for i, egg in profile.eggs do
+		if not egg.hatched then
+			local tier = Rarities.get(egg.rarity).tier
+			local mutMult = Eggs.mutationMultiplier(egg.mutation)
+			local score = tier * 100 + mutMult * 10
+			if score > bestScore then
+				bestScore = score
+				bestIdx = i
+			end
+		end
+	end
+	return bestIdx
+end
+
+function Arena.enterEggDuel(player: Player): boolean
+	local profile = Runtime.profile(player.UserId)
+	if not profile then return false end
+	if Arena.playerBattle[player.UserId] then
+		Runtime.toast(player, "You are already in a battle.", "bad")
+		return false
+	end
+	if #profile.dragons == 0 then
+		Runtime.toast(player, "Hatch at least 1 dragon before entering an Egg-Stakes Duel!", "bad")
+		return false
+	end
+	if not hasUnhatchedEgg(profile) then
+		Runtime.toast(player, "You need at least 1 unhatched egg to wager in the Egg-Stakes Duel!", "bad")
+		return false
+	end
+	Arena.build()
+	local opponentId: number? = nil
+	for i, uid in Arena.eggDuelQueue do
+		local p = Players:GetPlayerByUserId(uid)
+		local op = p and Runtime.profile(uid)
+		if p and op and uid ~= player.UserId and hasUnhatchedEgg(op) and not Arena.playerBattle[uid] then
+			opponentId = uid
+			table.remove(Arena.eggDuelQueue, i)
+			break
+		end
+	end
+	if not opponentId then
+		if not table.find(Arena.eggDuelQueue, player.UserId) then
+			table.insert(Arena.eggDuelQueue, player.UserId)
+		end
+		Runtime.toast(player, "Queued for Egg-Stakes Dragon Duel! Waiting for a rival with an egg...", "info")
+		return true
+	end
+	local opponent = Players:GetPlayerByUserId(opponentId)
+	if not opponent then return Arena.enterEggDuel(player) end
+	Runtime.toast(player, "Egg-Stakes Duel vs " .. opponent.DisplayName .. "! Winner claims the best egg!", "good")
+	Runtime.toast(opponent, "Egg-Stakes Duel vs " .. player.DisplayName .. "! Winner claims the best egg!", "good")
+	Arena.start(player, "egg_duel", opponent)
+	return true
 end
 
 function Arena.modesign(player: Player): boolean
@@ -558,6 +645,53 @@ function Arena.finish(battle: Battle)
 			end
 		end
 	end
+	if battle.kind == "egg_duel" and battle.winner and battle.winner > 0 then
+		local winnerId = battle.winner :: number
+		local loserId = 0
+		for _, side in battle.fighters do
+			if side.owner ~= 0 and side.owner ~= winnerId then
+				loserId = side.owner
+				break
+			end
+		end
+		local winnerProf = Runtime.profile(winnerId)
+		local loserProf = loserId > 0 and Runtime.profile(loserId) or nil
+		if winnerProf and loserProf then
+			local bestIdx = bestUnhatchedEggIndex(loserProf)
+			if bestIdx then
+				local wonEgg = table.remove(loserProf.eggs, bestIdx)
+				if wonEgg then
+					wonEgg.placed = false
+					wonEgg.incubating = false
+					wonEgg.readyAt = nil
+					Inventory.addEgg(winnerId, {
+						uid = wonEgg.uid,
+						speciesId = wonEgg.speciesId,
+						rarity = wonEgg.rarity,
+						sizeClass = wonEgg.sizeClass,
+						mutation = wonEgg.mutation,
+						mutationRolled = true,
+					}, "egg_duel")
+					Profiles.markDirty(loserId)
+					Profiles.markDirty(winnerId)
+					if loserProf.kingdom then
+						Kingdoms.rebuild(loserProf.kingdom.plotId)
+					end
+					Inventory.send(loserProf)
+					Inventory.send(winnerProf)
+					local winPlr = Players:GetPlayerByUserId(winnerId)
+					local losePlr = Players:GetPlayerByUserId(loserId)
+					local sp = Species.get(wonEgg.speciesId)
+					local wName = winPlr and winPlr.DisplayName or "Champion"
+					local lName = losePlr and losePlr.DisplayName or "Rival"
+					Net.broadcast(Net.EV.TOAST, {
+						text = string.format("%s won the Egg-Stakes Duel and claimed %s's %s %s Egg!", wName, lName, wonEgg.rarity, sp.name),
+						kind = "good",
+					})
+				end
+			end
+		end
+	end
 	if battle.conquest then
 		Arena.settleConquest(battle)
 	end
@@ -739,6 +873,8 @@ function Arena.releasePlayer(userId: number)
 	Arena.conquestCooldown[userId] = nil
 	local queued = table.find(Arena.queue, userId)
 	if queued then table.remove(Arena.queue, queued) end
+	local duelQueued = table.find(Arena.eggDuelQueue, userId)
+	if duelQueued then table.remove(Arena.eggDuelQueue, duelQueued) end
 end
 
 return Arena

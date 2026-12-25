@@ -50,6 +50,9 @@ Net.REQ = {
 	SYNC_RETENTION = "syncRetention",
 	SLOW_MODE = "slowMode",
 	TELEPORT_REGION = "teleportRegion",
+	TOGGLE_MOUNT = "toggleMount",
+	DRAGON_STRIKE = "dragonStrike",
+	ENTER_EGG_DUEL = "enterEggDuel",
 }
 
 -- Server -> client event kinds

@@ -45,7 +45,7 @@ local SUMMIT_POS = Vector3.new(PILLAR_CENTER.X, SUMMIT_Y, PILLAR_CENTER.Z)
 local GAZE_TELEGRAPH_SEC = 1.8
 local GAZE_INSPECT_SEC = 2.2
 local GAZE_MOVE_THRESHOLD = 3.8
-local SUMMIT_COOLDOWN_SEC = 30
+local SUMMIT_COOLDOWN_SEC = 60
 
 local EGG_SPOTS = {
 	Vector3.new(-58, 906, 36014),
@@ -555,8 +555,12 @@ end
 
 function Divine.claimSummit(player: Player)
 	local now = os.clock()
+	if Divine.carried[player.UserId] then
+		Runtime.toast(player, "You are already carrying a Divine egg! Reach the Astral Gate!", "bad")
+		return
+	end
 	if now < summitCooldownUntil then
-		Runtime.toast(player, "The Sovereign's Nest is recharging (" .. tostring(math.ceil(summitCooldownUntil - now)) .. "s).", "info")
+		Runtime.toast(player, "The Sovereign's Nest spawns 1 Supreme Egg per minute (" .. tostring(math.ceil(summitCooldownUntil - now)) .. "s left).", "info")
 		return
 	end
 	local spId = summitSpeciesId
@@ -565,14 +569,24 @@ function Divine.claimSummit(player: Player)
 	end
 	summitCooldownUntil = now + SUMMIT_COOLDOWN_SEC
 	if summitPrompt then summitPrompt.Enabled = false end
-	if summitEggModel and summitEggModel.Parent then
-		summitEggModel:Destroy()
-		summitEggModel = nil
+	local carriedModel = summitEggModel
+	summitEggModel = nil
+	if carriedModel and carriedModel.Parent then
+		for _, d in carriedModel:GetDescendants() do
+			if d:IsA("ProximityPrompt") then d.Enabled = false end
+			if d:IsA("BasePart") then d.CanCollide = false end
+		end
 	end
-
-	Inventory.addEgg(player.UserId, { speciesId = spId, rarity = "Divine", sizeClass = "Colossal" }, "divine")
-	Runtime.addCoins(player.UserId, 2500, "Sovereign's Nest Summit")
-	Net.broadcast(Net.EV.TOAST, { text = player.DisplayName .. " conquered the Sovereign's Nest!", kind = "good" })
+	Divine.carried[player.UserId] = {
+		index = 0,
+		speciesId = spId,
+		spot = SUMMIT_POS,
+		model = carriedModel,
+		taken = true,
+		carrier = player.UserId,
+		summit = true,
+	}
+	Net.broadcast(Net.EV.TOAST, { text = player.DisplayName .. " stole the Supreme Divine Egg! Intercept them before the Astral Gate!", kind = "good" })
 	for _, p in Players:GetPlayers() do
 		if Divine.isInRealm(p) then
 			Net.send(p, Net.EV.FX, { kind = "divine_summit_claim", position = SUMMIT_POS, userId = player.UserId })
@@ -580,12 +594,29 @@ function Divine.claimSummit(player: Player)
 		end
 	end
 	setHaloColor(HALO_GOLD)
-	setMotherState("sleep")
+	setMotherState("pursue")
 	gazeState.phase = "calm"
 	gazeState.phaseUntil = now + 5
 	for _, p in Players:GetPlayers() do
 		gazeState.lastTask[p.UserId] = nil
 	end
+end
+
+function Divine.stealCarried(attacker: Player, defender: Player): boolean
+	local egg = Divine.carried[defender.UserId]
+	if not egg then return false end
+	if Divine.carried[attacker.UserId] then
+		Runtime.toast(attacker, "You are already carrying a Divine egg!", "bad")
+		return false
+	end
+	Divine.carried[defender.UserId] = nil
+	egg.carrier = attacker.UserId
+	Divine.carried[attacker.UserId] = egg
+	if Divine.guardian and Divine.guardian.target == defender.UserId then
+		Divine.guardian.target = attacker.UserId
+	end
+	Net.broadcast(Net.EV.TOAST, { text = attacker.DisplayName .. " beat " .. defender.DisplayName .. " and stole the Divine Egg!", kind = "good" })
+	return true
 end
 
 function Divine.schedule()
@@ -699,9 +730,17 @@ function Divine.leave(player: Player)
 	if egg then
 		egg.carried = nil
 		egg.carrier = nil
-		-- Secured by leaving with it: it is added to the inventory.
-		Inventory.addEgg(player.UserId, { speciesId = egg.speciesId, rarity = "Divine", sizeClass = "Titan" }, "divine")
-		Runtime.toast(player, "A Divine egg hums in your satchel.", "good")
+		if egg.model and egg.model.Parent then
+			egg.model:Destroy()
+		end
+		local sizeClass = egg.summit and "Colossal" or "Titan"
+		Inventory.addEgg(player.UserId, { speciesId = egg.speciesId, rarity = "Divine", sizeClass = sizeClass }, "divine")
+		if egg.summit then
+			Runtime.addCoins(player.UserId, 2500, "Sovereign's Nest Summit")
+			Net.broadcast(Net.EV.TOAST, { text = player.DisplayName .. " escaped with the Supreme Divine Egg (+2,500 G)!", kind = "good" })
+		else
+			Runtime.toast(player, "A Divine egg hums in your satchel.", "good")
+		end
 	end
 	gazeState.lastTask[player.UserId] = nil
 	Net.send(player, Net.EV.DIVINE, { gazePhase = "clear" })
@@ -914,9 +953,7 @@ function Divine.tick()
 	elseif not Divine.open and t >= Divine.opensAt and Divine.opensAt > 0 then
 		Divine.startEvent()
 	end
-	if not Divine.open then return end
 	local g = Divine.guardian
-	if not g then return end
 	for userId, egg in pairs(Divine.carried) do
 		local player = Players:GetPlayerByUserId(userId)
 		local char = player and player.Character
@@ -933,8 +970,10 @@ function Divine.tick()
 				end
 			end
 		elseif root then
-			egg.model:PivotTo(root.CFrame * CFrame.new(0, 4, -3))
-			if g.target == userId then
+			if egg.model and egg.model.Parent then
+				egg.model:PivotTo(root.CFrame * CFrame.new(0, 4.5, -3.2))
+			end
+			if g and g.target == userId then
 				local delta = root.Position - g.root.Position
 				local dist = delta.Magnitude
 				if t > g.stunUntil and dist > 1 then

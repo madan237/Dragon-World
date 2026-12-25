@@ -134,6 +134,8 @@ local playtimeButtons: { { id: string, seconds: number, btn: TextButton } } = {}
 local challengeFrame: Frame
 local challengeLabel: TextLabel
 local sprintButton: TextButton
+local rideButton: TextButton
+local strikeButton: TextButton
 local slowModeButton: TextButton
 local actionButton: TextButton
 local actionButtonLabel: TextLabel
@@ -1163,11 +1165,56 @@ function HUD.build()
 		request(Net.REQ.SPRINT, { dash = true })
 	end
 	sprintButton.MouseButton1Click:Connect(triggerDash)
+	-- Ride Dragon [R] & Dragon Strike [F] quick action pills
+	rideButton = new("TextButton", {
+		Name = "DK_RideButton",
+		Size = UDim2.fromOffset(134, 42),
+		Position = UDim2.new(1, -144, 1, -238),
+		BackgroundColor3 = PURPLE,
+		Text = "RIDE [R]",
+		Font = Enum.Font.GothamBlack,
+		TextColor3 = Color3.fromRGB(255, 252, 244),
+		TextScaled = true,
+		ZIndex = 4,
+	}, root)
+	corner(21, rideButton)
+	stroke(GOLD, 2, 0.12, rideButton)
+	pad(6, rideButton)
+	rideButton.MouseButton1Click:Connect(function()
+		Sfx.play("ui_click")
+		request(Net.REQ.TOGGLE_MOUNT, {})
+	end)
+
+	strikeButton = new("TextButton", {
+		Name = "DK_StrikeButton",
+		Size = UDim2.fromOffset(134, 42),
+		Position = UDim2.new(1, -144, 1, -288),
+		BackgroundColor3 = CORAL,
+		Text = "STRIKE [F]",
+		Font = Enum.Font.GothamBlack,
+		TextColor3 = Color3.fromRGB(255, 252, 244),
+		TextScaled = true,
+		ZIndex = 4,
+	}, root)
+	corner(21, strikeButton)
+	stroke(Color3.fromRGB(255, 224, 168), 2, 0.12, strikeButton)
+	pad(6, strikeButton)
+	strikeButton.MouseButton1Click:Connect(function()
+		Sfx.play("ui_click")
+		request(Net.REQ.DRAGON_STRIKE, {})
+	end)
+
 	if not UserInputService.TouchEnabled then
 		UserInputService.InputBegan:Connect(function(input, gameProcessed)
 			if gameProcessed then return end
 			if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
 				triggerDash()
+			elseif input.KeyCode == Enum.KeyCode.R then
+				Sfx.play("ui_click")
+				request(Net.REQ.TOGGLE_MOUNT, {})
+			elseif input.KeyCode == Enum.KeyCode.F then
+				Sfx.play("ui_click")
+				request(Net.REQ.DRAGON_STRIKE, {})
 			end
 		end)
 	end
@@ -1237,6 +1284,12 @@ function HUD.build()
 				if streak >= 2 then
 					boostStreakText.Text = "STREAK x" .. tostring(streak)
 				end
+			end
+			if rideButton then
+				local riding = localPlayer:GetAttribute("RidingDragon") == true
+				rideButton.BackgroundColor3 = riding and GOLD or PURPLE
+				rideButton.TextColor3 = riding and INK or Color3.fromRGB(255, 252, 244)
+				rideButton.Text = riding and "DISMOUNT [R]" or "RIDE [R]"
 			end
 		end
 	end)
@@ -1507,10 +1560,18 @@ function HUD.build()
 		local slowStep = tightTouch and 88 or 112
 		sprintButton.AnchorPoint = Vector2.new(0, 1)
 		sprintButton.Position = UDim2.new(1, -142, 1, dashY)
+		if rideButton then
+			rideButton.AnchorPoint = Vector2.new(0, 1)
+			rideButton.Position = UDim2.new(1, -142, 1, dashY - actionStep)
+		end
+		if strikeButton then
+			strikeButton.AnchorPoint = Vector2.new(0, 1)
+			strikeButton.Position = UDim2.new(1, -142, 1, dashY - actionStep * 2)
+		end
 		actionButton.AnchorPoint = Vector2.new(0, 1)
-		actionButton.Position = UDim2.new(1, -142, 1, dashY - actionStep)
+		actionButton.Position = UDim2.new(1, -142, 1, dashY - actionStep * 3)
 		slowModeButton.AnchorPoint = Vector2.new(0, 1)
-		slowModeButton.Position = UDim2.new(1, -118, 1, dashY - slowStep)
+		slowModeButton.Position = UDim2.new(1, -118, 1, dashY - slowStep - actionStep)
 		stats.AnchorPoint = Vector2.new(0.5, 1)
 		stats.Position = UDim2.new(0.5, 0, 1, -14)
 		cargoFrame.AnchorPoint = Vector2.new(0.5, 1)
@@ -2138,7 +2199,20 @@ local function renderTrophies()
 	textLabel(r, { Text = "CONQUEST RECORD", Size = UDim2.new(1, -20, 0, 22), Position = UDim2.fromOffset(10, 8), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBlack, TextColor3 = GOLD })
 	textLabel(r, { Text = "Trophies  " .. (p.trophies or 0), Size = UDim2.new(1, -20, 0, 24), Position = UDim2.fromOffset(10, 36), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
 	textLabel(r, { Text = "Victories  " .. (p.conquestWins or 0) .. "     Defeats  " .. (p.conquestLosses or 0), Size = UDim2.new(1, -20, 0, 24), Position = UDim2.fromOffset(10, 64), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = MUTED, Font = Enum.Font.GothamMedium })
-	emptyNote(panelBody, "Enter the Colosseum to practice, duel other rulers, or fight the arena boss. Conquest challenges can be sent to another kingdom holder for bounded rewards; your castle is always protected.")
+	emptyNote(panelBody, "Leave your dragons in the Colosseum to battle another player — in an Egg-Stakes Duel, the winner claims the loser's best unhatched stolen egg!")
+	local eggDuelBtn = glossyButton(panelBody, "EGG-STAKES DRAGON DUEL · WIN BEST EGG", GOLD, true, UDim2.new(1, 0, 0, 48))
+	eggDuelBtn.MouseButton1Click:Connect(function()
+		Sfx.play("ui_click")
+		request(Net.REQ.ENTER_EGG_DUEL, {})
+		HUD.close()
+	end)
+	local colBtn = glossyButton(panelBody, "ENTER COLOSSEUM (STANDARD / PRACTICE)", PURPLE, true, UDim2.new(1, 0, 0, 44))
+	colBtn.TextColor3 = TEXT
+	colBtn.MouseButton1Click:Connect(function()
+		Sfx.play("ui_click")
+		request(Net.REQ.ENTER_ARENA, {})
+		HUD.close()
+	end)
 end
 
 local function renderDivine()
