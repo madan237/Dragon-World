@@ -254,6 +254,44 @@ local function buildMeshRig(rig: Rig, model: Model, sp: any, tier: number, s: nu
 		local mainPart = bModel.PrimaryPart or bModel:FindFirstChildWhichIsA("BasePart", true)
 		if mainPart then
 			bModel.Parent = model
+			-- Cache local offsets of Blender sub-parts so wings, tail, head, and legs
+			-- animate smoothly instead of moving as a stiff statue.
+			local basePivot = bModel:GetPivot()
+			local animParts = {
+				wingL = {} :: { { p: BasePart, rel: CFrame } },
+				wingR = {} :: { { p: BasePart, rel: CFrame } },
+				tail = {} :: { { p: BasePart, rel: CFrame } },
+				head = {} :: { { p: BasePart, rel: CFrame } },
+				legL = {} :: { { p: BasePart, rel: CFrame } },
+				legR = {} :: { { p: BasePart, rel: CFrame } },
+			}
+			for _, d in bModel:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.Anchored = true
+					d.CanCollide = false
+					d.CanQuery = false
+					d.CanTouch = false
+					local nl = string.lower(d.Name)
+					local rel = basePivot:ToObjectSpace(d.CFrame)
+					if string.find(nl, "wing") then
+						if string.find(nl, "_l") or string.find(nl, "left") or rel.Position.X < -0.15 then
+							table.insert(animParts.wingL, { p = d, rel = rel })
+						else
+							table.insert(animParts.wingR, { p = d, rel = rel })
+						end
+					elseif string.find(nl, "tail") then
+						table.insert(animParts.tail, { p = d, rel = rel })
+					elseif string.find(nl, "head") or string.find(nl, "jaw") or string.find(nl, "horn") or string.find(nl, "crest") or string.find(nl, "eye") or string.find(nl, "neck") then
+						table.insert(animParts.head, { p = d, rel = rel })
+					elseif string.find(nl, "leg") or string.find(nl, "paw") or string.find(nl, "claw") or string.find(nl, "foot") then
+						if string.find(nl, "_l") or string.find(nl, "left") or rel.Position.X < 0 then
+							table.insert(animParts.legL, { p = d, rel = rel })
+						else
+							table.insert(animParts.legR, { p = d, rel = rel })
+						end
+					end
+				end
+			end
 			rig.mesh = ({
 				setName = setName,
 				scale = ms,
@@ -264,8 +302,11 @@ local function buildMeshRig(rig: Rig, model: Model, sp: any, tier: number, s: nu
 				blender = bModel,
 				bottomOffset = bottomOffset,
 				height = scaledSize.Y,
+				animParts = animParts,
 			} :: any)
-			rig.parts.core = part(model, "core", Vector3.new(0.55, 0.55, 0.55) * s, sp.colors.accent, Enum.Material.Neon, Enum.PartType.Ball)
+			local corePart = part(model, "core", Vector3.new(0.4, 0.4, 0.4) * s, sp.colors.accent, Enum.Material.Neon, Enum.PartType.Ball)
+			corePart.Transparency = 1
+			rig.parts.core = corePart
 			attachSpark(mainPart, celColor, 1.4 + tier * 0.7, 0.75 + tier * 0.07)
 			-- Wing-tip star glints for Rare+ Blender dragons so they shimmer in flight.
 			if tier >= 3 then
@@ -431,11 +472,63 @@ local function poseMeshRig(rig: Rig, cf: CFrame, pitch: number, bank: number, t:
 	local meshBase = cf * CFrame.Angles(pitch + (isSleep and -0.14 or 0), 0, bank * 0.85) * CFrame.new(0, 0.25 * s + bob + yDrop, 0)
 	local bModel = (m :: any).blender
 	if bModel then
-		local breathe = math.sin(t * (isSleep and 0.9 or 1.35) + rig.phase)
-		local sway = math.sin(t * (isSleep and 0.6 or (1.8 + e * 2.4)) + rig.phase) * (isSleep and 0.02 or (0.05 + 0.05 * e))
-		local flapPitch = isSleep and 0 or (math.sin(fp) * (0.03 + 0.05 * e))
+		local breathe = math.sin(t * (isSleep and 0.9 or 1.6) + rig.phase)
+		local strideFreq = 3.2 + e * 5.2
+		local strideBob = isSleep and 0 or (math.abs(math.sin(t * strideFreq + rig.phase)) * (0.14 + 0.42 * e) * s)
+		local sway = math.sin(t * (isSleep and 0.6 or (2.0 + e * 2.8)) + rig.phase) * (isSleep and 0.02 or (0.04 + 0.06 * e))
+		local flapPitch = isSleep and 0 or (math.sin(fp) * (0.06 + 0.09 * e) - e * 0.08)
+		local roll = breathe * (isSleep and 0.03 or 0.04) + bank * 0.55
+		local targetPivot = meshBase * CFrame.new(0, ((m :: any).bottomOffset or 0) + strideBob, 0) * CFrame.Angles(flapPitch, sway, roll)
 		if bModel and bModel.Parent then
-			bModel:PivotTo(meshBase * CFrame.new(0, (m :: any).bottomOffset or 0, 0) * CFrame.Angles(flapPitch, sway, breathe * (isSleep and 0.03 or 0.025)))
+			bModel:PivotTo(targetPivot)
+			local ap = (m :: any).animParts
+			if ap then
+				local bh = (m :: any).height or (6.5 * s)
+				local wingFlap = isSleep and -0.25 or (math.sin(fp) * (0.28 + 0.52 * e))
+				local wingSweep = isSleep and 0.2 or (0.08 + 0.18 * e * (0.5 + 0.5 * math.sin(fp - 0.35)))
+				local shL = CFrame.new(-bh * 0.16, bh * 0.42, 0)
+				local shR = CFrame.new(bh * 0.16, bh * 0.42, 0)
+				for _, item in ap.wingL do
+					if item.p.Parent then
+						item.p.CFrame = targetPivot * shL * CFrame.Angles(0, wingSweep, -wingFlap) * shL:Inverse() * item.rel
+					end
+				end
+				for _, item in ap.wingR do
+					if item.p.Parent then
+						item.p.CFrame = targetPivot * shR * CFrame.Angles(0, -wingSweep, wingFlap) * shR:Inverse() * item.rel
+					end
+				end
+				local tailWag = math.sin(t * (2.2 + e * 3.8) + rig.phase) * (isSleep and 0.04 or (0.18 + 0.22 * e)) + bank * 0.35
+				local tailBase = CFrame.new(0, bh * 0.32, bh * 0.35)
+				for _, item in ap.tail do
+					if item.p.Parent then
+						item.p.CFrame = targetPivot * tailBase * CFrame.Angles(breathe * 0.06, tailWag, 0) * tailBase:Inverse() * item.rel
+					end
+				end
+				local headNod = isSleep and -0.22 or (math.sin(fp - 0.6) * 0.07 * (0.4 + e) + breathe * 0.05)
+				local headYaw = isSleep and 0 or (math.sin(t * 1.1 + rig.phase) * 0.12 * (1 - 0.5 * e) + bank * 0.35)
+				local neckBase = CFrame.new(0, bh * 0.48, -bh * 0.28)
+				for _, item in ap.head do
+					if item.p.Parent then
+						item.p.CFrame = targetPivot * neckBase * CFrame.Angles(headNod, headYaw, -bank * 0.2) * neckBase:Inverse() * item.rel
+					end
+				end
+				if e > 0.08 and not isSleep then
+					local stride = math.sin(t * strideFreq + rig.phase) * (0.32 * e)
+					local hipL = CFrame.new(-bh * 0.14, bh * 0.28, 0)
+					local hipR = CFrame.new(bh * 0.14, bh * 0.28, 0)
+					for _, item in ap.legL do
+						if item.p.Parent then
+							item.p.CFrame = targetPivot * hipL * CFrame.Angles(stride, 0, 0) * hipL:Inverse() * item.rel
+						end
+					end
+					for _, item in ap.legR do
+						if item.p.Parent then
+							item.p.CFrame = targetPivot * hipR * CFrame.Angles(-stride, 0, 0) * hipR:Inverse() * item.rel
+						end
+					end
+				end
+			end
 		end
 		local bh = (m :: any).height or (6.5 * s)
 		put(rig, "core", meshBase * CFrame.new(0, bh * 0.45, -bh * 0.22))

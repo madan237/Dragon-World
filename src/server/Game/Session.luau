@@ -38,7 +38,7 @@ Session.dashEndAt = {} :: { [number]: number }
 Session.dashReadyAt = {} :: { [number]: number }
 Session.stamina = {} :: { [number]: number }
 Session.slowMode = {} :: { [number]: boolean }
-Session.mounted = {} :: { [number]: { root: BasePart, speciesId: string, speedBonus: number, jumpBonus: number, element: string } }
+Session.mounted = {} :: { [number]: { root: BasePart, speciesId: string, speedBonus: number, jumpBonus: number, element: string, origHipHeight: number } }
 Session.strikeReadyAt = {} :: { [number]: number }
 -- Per-player timestamp for requests that rebuild a whole kingdom model.
 Session.heavyAt = {} :: { [number]: number }
@@ -62,6 +62,11 @@ function Session.dismount(player: Player, silent: boolean?)
 	Session.mounted[player.UserId] = nil
 	if m.root and m.root.Parent then
 		m.root:Destroy()
+	end
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum and m.origHipHeight then
+		hum.HipHeight = m.origHipHeight
 	end
 	player:SetAttribute("RidingDragon", false)
 	player:SetAttribute("RidingSpecies", nil)
@@ -87,7 +92,10 @@ function Session.toggleMount(player: Player)
 	end
 	local char = player.Character
 	local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not hrp then return end
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not hrp or not hum then return end
+	local origHipHeight = hum.HipHeight
+	hum.HipHeight = origHipHeight + 3.2
 	local sp = Species.get(lead.speciesId)
 	local tier = Rarities.get(sp.rarity).tier
 	local speedBonus = 8 + tier * 2.5 + math.min(10, sp.speed * 0.15)
@@ -101,9 +109,9 @@ function Session.toggleMount(player: Player)
 	mountRoot.CanQuery = false
 	mountRoot.CanTouch = false
 	mountRoot.CastShadow = false
-	mountRoot.CFrame = hrp.CFrame * CFrame.new(0, -2.2, 0)
+	mountRoot.CFrame = hrp.CFrame * CFrame.new(0, -4.8, 0.35)
 	mountRoot:SetAttribute("SpeciesId", sp.id)
-	mountRoot:SetAttribute("RigScale", 1.45)
+	mountRoot:SetAttribute("RigScale", 1.18)
 	mountRoot:SetAttribute("RidingOwner", player.UserId)
 	mountRoot.Parent = Workspace
 	CollectionService:AddTag(mountRoot, "DK_DragonRig")
@@ -113,6 +121,7 @@ function Session.toggleMount(player: Player)
 		speedBonus = speedBonus,
 		jumpBonus = jumpBonus,
 		element = sp.element,
+		origHipHeight = origHipHeight,
 	}
 	player:SetAttribute("RidingDragon", true)
 	player:SetAttribute("RidingSpecies", sp.id)
@@ -878,7 +887,7 @@ function Session.start()
 				if mount.root and mount.root.Parent then mount.root:Destroy() end
 				Session.mounted[uid] = nil
 			else
-				mount.root.CFrame = hrp.CFrame * CFrame.new(0, -2.2, 0)
+				mount.root.CFrame = hrp.CFrame * CFrame.new(0, -4.8, 0.35)
 			end
 		end
 	end)

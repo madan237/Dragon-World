@@ -306,15 +306,43 @@ local function hatchery(parent: Instance, pos: Vector3, _tier: number, slots: nu
 		end
 		Build.ball(parent, CFrame.new(pos + Vector3.new(0, 11.4, 0)), Vector3.new(26, 6, 26), Color3.fromRGB(120, 88, 60), Enum.Material.Slate)
 	end
+	-- Warm arcane floor halo & floating sanctuary crystal above the hatchery
+	local floorRing = Build.cyl(parent, CFrame.new(pos + Vector3.new(0, 1.35, 0)), 0.16, 17.5, GOLD, Enum.Material.Neon)
+	floorRing.Transparency = 0.45
+	floorRing.CanCollide = false
+	local beacon = Build.ball(parent, CFrame.new(pos + Vector3.new(0, 14.5, 0)), Vector3.new(2.2, 3.6, 2.2), Color3.fromRGB(255, 224, 130), Enum.Material.Neon)
+	beacon.CanCollide = false
+	local beaconLight = Instance.new("PointLight")
+	beaconLight.Color = Color3.fromRGB(255, 214, 130)
+	beaconLight.Brightness = 2.0
+	beaconLight.Range = 18
+	beaconLight.Shadows = false
+	beaconLight.Parent = beacon
+	local bAtt = Instance.new("Attachment")
+	bAtt.Parent = beacon
+	local bEm = Instance.new("ParticleEmitter")
+	bEm.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	bEm.Color = ColorSequence.new(Color3.fromRGB(255, 232, 150), Color3.fromRGB(120, 240, 255))
+	bEm.LightEmission = 1
+	bEm.Rate = 6
+	bEm.Lifetime = NumberRange.new(1.2, 2.2)
+	bEm.Speed = NumberRange.new(1.5, 3.5)
+	bEm.SpreadAngle = Vector2.new(180, 180)
+	bEm.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 0) })
+	bEm.Parent = bAtt
+	-- Pedestal altars with golden rune rims
 	for i = 1, math.min(slots, 8) do
 		local a = (i - 1) / math.max(1, math.min(slots, 8)) * math.pi * 2
 		local p = pos + Vector3.new(math.cos(a) * 7, 2.2, math.sin(a) * 7)
-		solid(Build.cyl(parent, CFrame.new(p + Vector3.new(0, 0.6, 0)), 1.2, 4.6, STONE_DARK, Enum.Material.Limestone))
+		solid(Build.cyl(parent, CFrame.new(p + Vector3.new(0, 0.55, 0)), 1.1, 4.4, STONE_DARK, Enum.Material.Marble))
+		local rim = Build.cyl(parent, CFrame.new(p + Vector3.new(0, 1.12, 0)), 0.14, 4.7, GOLD, Enum.Material.Neon)
+		rim.Transparency = 0.25
+		rim.CanCollide = false
 		if eggs[i] then
 			local design = Eggs.design(eggs[i])
-			local sculpted = Models.egg(parent, p + Vector3.new(0, 1.1, 0), 2.8, design.shellColor, false)
+			local sculpted = Models.egg(parent, p + Vector3.new(0, 1.25, 0), 3.0, design.shellColor, false)
 			if not sculpted then
-				Build.ball(parent, CFrame.new(p + Vector3.new(0, 2.5, 0)), Vector3.new(2.1, 2.8, 2.1), design.shellColor, Enum.Material.Marble)
+				Build.ball(parent, CFrame.new(p + Vector3.new(0, 2.6, 0)), Vector3.new(2.2, 3.0, 2.2), design.shellColor, Enum.Material.Marble)
 			end
 		end
 	end

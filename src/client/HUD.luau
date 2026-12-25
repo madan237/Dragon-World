@@ -133,6 +133,7 @@ local firstHatchDetail: TextLabel
 local playtimeButtons: { { id: string, seconds: number, btn: TextButton } } = {}
 local challengeFrame: Frame
 local challengeLabel: TextLabel
+local actionDock: Frame
 local sprintButton: TextButton
 local rideButton: TextButton
 local strikeButton: TextButton
@@ -394,7 +395,14 @@ function HUD.build()
 		ZIndex = 6,
 	}, root)
 	corner(15, goalBar)
-	stroke(GOLD, 1.8, 0.2, goalBar)
+	stroke(GOLD, 2.0, 0.14, goalBar)
+	new("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, CARD:Lerp(Color3.new(1, 1, 1), 0.12)),
+			ColorSequenceKeypoint.new(1, CARD:Lerp(INK, 0.25)),
+		}),
+	}, goalBar)
 	local goalTrack = new("Frame", {
 		Size = UDim2.new(1, -12, 0, 6),
 		Position = UDim2.new(0, 6, 1, -9),
@@ -475,17 +483,18 @@ function HUD.build()
 	hintLabel = textLabel(root, {
 		Name = "DK_Hint",
 		Text = "",
-		Size = UDim2.new(1, -120, 0, 22),
-		Position = UDim2.fromOffset(82, 58),
+		Size = UDim2.fromOffset(400, 22),
+		Position = UDim2.new(0.5, 0, 0, 58),
+		AnchorPoint = Vector2.new(0.5, 0),
 		TextColor3 = Color3.fromRGB(255, 252, 240),
 		Font = Enum.Font.GothamBold,
 		TextScaled = true,
-		TextXAlignment = Enum.TextXAlignment.Left,
+		TextXAlignment = Enum.TextXAlignment.Center,
 		TextTransparency = 1,
 		BackgroundTransparency = 1,
 		BackgroundColor3 = INK,
 	})
-	corner(10, hintLabel)
+	corner(11, hintLabel)
 	pad(6, hintLabel)
 
 	-- Quick rail: sleek 4-button vertical column (SHOP, DRAGONS, KINGDOM, MORE)
@@ -652,8 +661,15 @@ function HUD.build()
 		BackgroundColor3 = CARD,
 		BackgroundTransparency = 0.08,
 	}, root)
-	corner(12, stats)
-	stroke(TEAL, 1.8, 0.28, stats)
+	corner(14, stats)
+	stroke(TEAL, 2.0, 0.18, stats)
+	new("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, CARD:Lerp(Color3.new(1, 1, 1), 0.1)),
+			ColorSequenceKeypoint.new(1, CARD:Lerp(INK, 0.25)),
+		}),
+	}, stats)
 	pad(6, stats)
 	new("ImageLabel", { Size = UDim2.fromOffset(14, 14), Position = UDim2.fromOffset(0, 1), BackgroundTransparency = 1, Image = Config.ICONS.speed }, stats)
 	speedLabel = textLabel(stats, { Text = "SPD 0", Size = UDim2.fromOffset(82, 14), Position = UDim2.fromOffset(16, 1), TextXAlignment = Enum.TextXAlignment.Left, Font = Enum.Font.GothamBold })
@@ -1082,75 +1098,152 @@ function HUD.build()
 		HUD.hint("Next: Train Speed on your Kingdom Treadmill (300 G upgrade) or head north to Region 2!")
 	end)
 
-	-- SPD-scaled Dash burst button (1.5s surge, 6s cooldown; disabled while on the treadmill)
-	sprintButton = new("TextButton", {
-		Name = "DK_DashButton",
-		Size = UDim2.fromOffset(134, 46),
-		Position = UDim2.new(1, -144, 1, -186),
-		BackgroundColor3 = TEAL,
-		ClipsDescendants = true,
-		AutoButtonColor = false,
-		Text = "",
+	-- Glossy 3D horizontal bottom-right Action Dock (STRIKE [F], RIDE [R], DASH [SHIFT])
+	-- Matches the left rail's tactile candy-gradient 3D simulator button language.
+	actionDock = new("Frame", {
+		Name = "DK_ActionDock",
+		Size = UDim2.fromOffset(212, 68),
+		Position = UDim2.new(1, -14, 1, -14),
+		AnchorPoint = Vector2.new(1, 1),
+		BackgroundTransparency = 1,
 		ZIndex = 4,
 	}, root)
-	corner(23, sprintButton)
-	local dashScale = new("UIScale", { Scale = 1 }, sprintButton)
-	local dashGrad = new("UIGradient", {
-		Rotation = 90,
-		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(92, 250, 224)),
-			ColorSequenceKeypoint.new(0.55, TEAL),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 134, 132)),
-		}),
-	}, sprintButton)
-	local dashStroke = stroke(Color3.fromRGB(220, 255, 248), 2.2, 0.05, sprintButton)
-	local dashSheen = new("Frame", {
-		Size = UDim2.new(1, -14, 0.44, 0),
-		Position = UDim2.fromOffset(7, 3),
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = 0.65,
-		ZIndex = 4,
-	}, sprintButton)
-	corner(18, dashSheen)
-	new("UIGradient", {
-		Rotation = 90,
-		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.15),
-			NumberSequenceKeypoint.new(1, 1),
-		}),
-	}, dashSheen)
-	local dashPlate = new("Frame", {
-		Size = UDim2.fromOffset(30, 30),
-		Position = UDim2.new(0, 8, 0.5, 0),
-		AnchorPoint = Vector2.new(0, 0.5),
-		BackgroundColor3 = INK,
-		BackgroundTransparency = 0.58,
-		ZIndex = 5,
-	}, sprintButton)
-	corner(15, dashPlate)
-	new("ImageLabel", { Size = UDim2.fromOffset(20, 20), Position = UDim2.fromOffset(13, 13), BackgroundTransparency = 1, Image = Config.ICONS.speed, ZIndex = 6 }, sprintButton)
-	local sprintLabel = textLabel(sprintButton, {
-		Text = "DASH",
-		Size = UDim2.new(1, -46, 1, 0),
-		Position = UDim2.fromOffset(40, 0),
-		TextColor3 = Color3.fromRGB(255, 255, 252),
-		Font = Enum.Font.GothamBlack,
-		TextScaled = true,
-		ZIndex = 6,
-	})
-	stroke(INK, 2.0, 0.08, sprintLabel)
-	pad(6, sprintLabel)
-	sprintButton.MouseButton1Down:Connect(function()
-		TweenService:Create(dashScale, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.92 }):Play()
-	end)
-	sprintButton.MouseButton1Up:Connect(function()
-		TweenService:Create(dashScale, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
-	end)
-	sprintButton.MouseLeave:Connect(function()
-		TweenService:Create(dashScale, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
-	end)
+	new("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		Padding = UDim.new(0, 8),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		HorizontalAlignment = Enum.HorizontalAlignment.Right,
+		VerticalAlignment = Enum.VerticalAlignment.Bottom,
+	}, actionDock)
+
+	local function makeActionGrad(accent: Color3): ColorSequence
+		return ColorSequence.new({
+			ColorSequenceKeypoint.new(0, accent:Lerp(Color3.new(1, 1, 1), 0.36)),
+			ColorSequenceKeypoint.new(0.52, accent),
+			ColorSequenceKeypoint.new(1, accent:Lerp(INK, 0.44)),
+		})
+	end
+
+	type PadParts = {
+		btn: TextButton,
+		grad: UIGradient,
+		rim: UIStroke,
+		sheen: Frame,
+		label: TextLabel,
+		icon: ImageLabel,
+	}
+
+	local function buildActionPad(name: string, labelText: string, keyText: string, accent: Color3, iconId: string, order: number, onClick: () -> ()): PadParts
+		local b = new("TextButton", {
+			Name = name,
+			Size = UDim2.fromOffset(64, 64),
+			BackgroundColor3 = accent,
+			BackgroundTransparency = 0,
+			ClipsDescendants = true,
+			Text = "",
+			AutoButtonColor = false,
+			LayoutOrder = order,
+			ZIndex = 5,
+		}, actionDock)
+		corner(16, b)
+		local bScale = new("UIScale", { Scale = 1 }, b)
+		local grad = new("UIGradient", {
+			Rotation = 90,
+			Color = makeActionGrad(accent),
+		}, b)
+		local rim = stroke(accent:Lerp(Color3.fromRGB(255, 252, 240), 0.72), 2.4, 0.04, b)
+		-- Top specular gloss strip
+		local sheen = new("Frame", {
+			Size = UDim2.new(1, -6, 0.44, 0),
+			Position = UDim2.fromOffset(3, 3),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 0.62,
+			ZIndex = 5,
+		}, b)
+		corner(12, sheen)
+		new("UIGradient", {
+			Rotation = 90,
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.12),
+				NumberSequenceKeypoint.new(1, 1),
+			}),
+		}, sheen)
+		-- Bottom 3D bevel lip
+		local lip = new("Frame", {
+			Size = UDim2.new(1, 0, 0, 6),
+			Position = UDim2.new(0, 0, 1, -6),
+			BackgroundColor3 = INK,
+			BackgroundTransparency = 0.48,
+			ZIndex = 5,
+		}, b)
+		corner(5, lip)
+		-- Drop shadow + crisp icon
+		new("ImageLabel", {
+			Size = UDim2.fromOffset(28, 28),
+			Position = UDim2.new(0.5, 0, 0, 10),
+			AnchorPoint = Vector2.new(0.5, 0),
+			BackgroundTransparency = 1,
+			Image = iconId,
+			ImageColor3 = INK,
+			ImageTransparency = 0.56,
+			ZIndex = 6,
+		}, b)
+		local icon = new("ImageLabel", {
+			Size = UDim2.fromOffset(28, 28),
+			Position = UDim2.new(0.5, 0, 0, 8),
+			AnchorPoint = Vector2.new(0.5, 0),
+			BackgroundTransparency = 1,
+			Image = iconId,
+			ZIndex = 7,
+		}, b)
+		local lbl = textLabel(b, {
+			Text = labelText,
+			Size = UDim2.new(1, -6, 0, 15),
+			Position = UDim2.new(0, 3, 1, -20),
+			TextColor3 = Color3.fromRGB(255, 253, 246),
+			Font = Enum.Font.GothamBlack,
+			TextScaled = true,
+			ZIndex = 7,
+		})
+		stroke(INK, 2.0, 0.06, lbl)
+		-- Corner keycap badge (desktop only)
+		if not UserInputService.TouchEnabled and keyText ~= "" then
+			local capW = (#keyText > 2) and 30 or 18
+			local cap = new("Frame", {
+				Size = UDim2.fromOffset(capW, 14),
+				Position = UDim2.new(1, -4, 0, 4),
+				AnchorPoint = Vector2.new(1, 0),
+				BackgroundColor3 = INK,
+				BackgroundTransparency = 0.22,
+				ZIndex = 8,
+			}, b)
+			corner(5, cap)
+			stroke(Color3.fromRGB(255, 250, 235), 1.0, 0.35, cap)
+			textLabel(cap, {
+				Text = keyText,
+				Size = UDim2.fromScale(1, 1),
+				TextColor3 = Color3.fromRGB(255, 250, 235),
+				Font = Enum.Font.GothamBlack,
+				TextScaled = true,
+				ZIndex = 9,
+			})
+		end
+		b.MouseButton1Down:Connect(function()
+			TweenService:Create(bScale, TweenInfo.new(0.07, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.90 }):Play()
+		end)
+		b.MouseButton1Up:Connect(function()
+			TweenService:Create(bScale, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+		end)
+		b.MouseLeave:Connect(function()
+			TweenService:Create(bScale, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+		end)
+		b.MouseButton1Click:Connect(onClick)
+		return { btn = b, grad = grad, rim = rim, sheen = sheen, label = lbl, icon = icon }
+	end
+
 	local dashEndAt = 0
 	local dashReadyAt = 0
+	local strikeReadyAt = 0
 	-- Camera FOV is owned solely by StealFeel.luau via DashActive attribute.
 	local function triggerDash()
 		local treadSpd = tonumber(localPlayer:GetAttribute("TreadmillSpeed")) or 0
@@ -1164,45 +1257,24 @@ function HUD.build()
 		Sfx.play("ui_click")
 		request(Net.REQ.SPRINT, { dash = true })
 	end
-	sprintButton.MouseButton1Click:Connect(triggerDash)
-	-- Ride Dragon [R] & Dragon Strike [F] quick action pills
-	rideButton = new("TextButton", {
-		Name = "DK_RideButton",
-		Size = UDim2.fromOffset(134, 42),
-		Position = UDim2.new(1, -144, 1, -238),
-		BackgroundColor3 = PURPLE,
-		Text = "RIDE [R]",
-		Font = Enum.Font.GothamBlack,
-		TextColor3 = Color3.fromRGB(255, 252, 244),
-		TextScaled = true,
-		ZIndex = 4,
-	}, root)
-	corner(21, rideButton)
-	stroke(GOLD, 2, 0.12, rideButton)
-	pad(6, rideButton)
-	rideButton.MouseButton1Click:Connect(function()
-		Sfx.play("ui_click")
-		request(Net.REQ.TOGGLE_MOUNT, {})
-	end)
-
-	strikeButton = new("TextButton", {
-		Name = "DK_StrikeButton",
-		Size = UDim2.fromOffset(134, 42),
-		Position = UDim2.new(1, -144, 1, -288),
-		BackgroundColor3 = CORAL,
-		Text = "STRIKE [F]",
-		Font = Enum.Font.GothamBlack,
-		TextColor3 = Color3.fromRGB(255, 252, 244),
-		TextScaled = true,
-		ZIndex = 4,
-	}, root)
-	corner(21, strikeButton)
-	stroke(Color3.fromRGB(255, 224, 168), 2, 0.12, strikeButton)
-	pad(6, strikeButton)
-	strikeButton.MouseButton1Click:Connect(function()
+	local function triggerStrike()
+		local nowT = os.clock()
+		if nowT < strikeReadyAt then return end
+		strikeReadyAt = nowT + 4.0
 		Sfx.play("ui_click")
 		request(Net.REQ.DRAGON_STRIKE, {})
-	end)
+	end
+	local function triggerMount()
+		Sfx.play("ui_click")
+		request(Net.REQ.TOGGLE_MOUNT, {})
+	end
+
+	local strikePad = buildActionPad("DK_StrikeButton", "STRIKE", "F", CORAL, Config.ICONS.sword, 1, triggerStrike)
+	local ridePad = buildActionPad("DK_RideButton", "RIDE", "R", PURPLE, Config.ICONS.dragon, 2, triggerMount)
+	local dashPad = buildActionPad("DK_DashButton", "DASH", "SHF", TEAL, Config.ICONS.speed, 3, triggerDash)
+	strikeButton = strikePad.btn
+	rideButton = ridePad.btn
+	sprintButton = dashPad.btn
 
 	if not UserInputService.TouchEnabled then
 		UserInputService.InputBegan:Connect(function(input, gameProcessed)
@@ -1210,11 +1282,9 @@ function HUD.build()
 			if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
 				triggerDash()
 			elseif input.KeyCode == Enum.KeyCode.R then
-				Sfx.play("ui_click")
-				request(Net.REQ.TOGGLE_MOUNT, {})
+				triggerMount()
 			elseif input.KeyCode == Enum.KeyCode.F then
-				Sfx.play("ui_click")
-				request(Net.REQ.DRAGON_STRIKE, {})
+				triggerStrike()
 			end
 		end)
 	end
@@ -1225,43 +1295,60 @@ function HUD.build()
 			local treadSpd = tonumber(localPlayer:GetAttribute("TreadmillSpeed")) or 0
 			if treadSpd > 0 then
 				sprintButton.BackgroundColor3 = CARD2
-				sprintButton.BackgroundTransparency = 0.35
-				dashGrad.Enabled = false
-				dashSheen.Visible = false
-				sprintLabel.Text = "ON BELT"
-				sprintLabel.TextColor3 = MUTED
-				dashStroke.Color = MUTED
+				sprintButton.BackgroundTransparency = 0.25
+				dashPad.grad.Enabled = false
+				dashPad.sheen.Visible = false
+				dashPad.label.Text = "BELT"
+				dashPad.label.TextColor3 = MUTED
+				dashPad.rim.Color = MUTED
 			elseif nowT < dashEndAt then
 				sprintButton.BackgroundColor3 = GOLD
 				sprintButton.BackgroundTransparency = 0
-				dashGrad.Enabled = true
-				dashGrad.Color = ColorSequence.new(Color3.fromRGB(255, 238, 150), Color3.fromRGB(218, 146, 28))
-				dashSheen.Visible = true
-				sprintLabel.Text = "DASH!"
-				sprintLabel.TextColor3 = Color3.fromRGB(255, 255, 248)
-				dashStroke.Color = Color3.fromRGB(255, 248, 210)
+				dashPad.grad.Enabled = true
+				dashPad.grad.Color = makeActionGrad(GOLD)
+				dashPad.sheen.Visible = true
+				dashPad.label.Text = "DASH!"
+				dashPad.label.TextColor3 = Color3.fromRGB(255, 255, 248)
+				dashPad.rim.Color = Color3.fromRGB(255, 248, 210)
 			elseif nowT < dashReadyAt then
 				local rem = dashReadyAt - nowT
 				sprintButton.BackgroundColor3 = CARD2
-				sprintButton.BackgroundTransparency = 0.18
-				dashGrad.Enabled = false
-				dashSheen.Visible = false
-				sprintLabel.Text = string.format("DASH %.1fs", rem)
-				sprintLabel.TextColor3 = MUTED
-				dashStroke.Color = MUTED
+				sprintButton.BackgroundTransparency = 0.16
+				dashPad.grad.Enabled = false
+				dashPad.sheen.Visible = false
+				dashPad.label.Text = string.format("%.1fs", rem)
+				dashPad.label.TextColor3 = MUTED
+				dashPad.rim.Color = MUTED
 			else
 				sprintButton.BackgroundColor3 = TEAL
 				sprintButton.BackgroundTransparency = 0
-				dashGrad.Enabled = true
-				dashGrad.Color = ColorSequence.new({
-					ColorSequenceKeypoint.new(0, Color3.fromRGB(92, 250, 224)),
-					ColorSequenceKeypoint.new(0.55, TEAL),
-					ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 134, 132)),
-				})
-				dashSheen.Visible = true
-				sprintLabel.Text = "DASH"
-				sprintLabel.TextColor3 = Color3.fromRGB(255, 255, 252)
-				dashStroke.Color = Color3.fromRGB(220, 255, 248)
+				dashPad.grad.Enabled = true
+				dashPad.grad.Color = makeActionGrad(TEAL)
+				dashPad.sheen.Visible = true
+				dashPad.label.Text = "DASH"
+				dashPad.label.TextColor3 = Color3.fromRGB(255, 255, 252)
+				dashPad.rim.Color = Color3.fromRGB(220, 255, 248)
+			end
+			if strikeButton then
+				if nowT < strikeReadyAt then
+					local srem = strikeReadyAt - nowT
+					strikeButton.BackgroundColor3 = CARD2
+					strikeButton.BackgroundTransparency = 0.16
+					strikePad.grad.Enabled = false
+					strikePad.sheen.Visible = false
+					strikePad.label.Text = string.format("%.1fs", srem)
+					strikePad.label.TextColor3 = MUTED
+					strikePad.rim.Color = MUTED
+				else
+					strikeButton.BackgroundColor3 = CORAL
+					strikeButton.BackgroundTransparency = 0
+					strikePad.grad.Enabled = true
+					strikePad.grad.Color = makeActionGrad(CORAL)
+					strikePad.sheen.Visible = true
+					strikePad.label.Text = "STRIKE"
+					strikePad.label.TextColor3 = Color3.fromRGB(255, 253, 246)
+					strikePad.rim.Color = Color3.fromRGB(255, 224, 168)
+				end
 			end
 			-- Live boost timer countdown badges.
 			if boostSpeedPill then
@@ -1287,9 +1374,11 @@ function HUD.build()
 			end
 			if rideButton then
 				local riding = localPlayer:GetAttribute("RidingDragon") == true
-				rideButton.BackgroundColor3 = riding and GOLD or PURPLE
-				rideButton.TextColor3 = riding and INK or Color3.fromRGB(255, 252, 244)
-				rideButton.Text = riding and "DISMOUNT [R]" or "RIDE [R]"
+				local accent = riding and GOLD or PURPLE
+				rideButton.BackgroundColor3 = accent
+				ridePad.grad.Color = makeActionGrad(accent)
+				ridePad.rim.Color = riding and Color3.fromRGB(255, 248, 200) or Color3.fromRGB(228, 198, 255)
+				ridePad.label.Text = riding and "OFF" or "RIDE"
 			end
 		end
 	end)
@@ -1297,18 +1386,20 @@ function HUD.build()
 	-- Subtle Slow-Mode toggle (shown only once speed is high).
 	slowModeButton = new("TextButton", {
 		Name = "SlowModeButton",
-		Size = UDim2.fromOffset(108, 32),
-		Position = UDim2.new(1, -260, 1, -180),
+		Size = UDim2.fromOffset(96, 28),
+		Position = UDim2.new(1, -14, 1, -88),
+		AnchorPoint = Vector2.new(1, 1),
 		BackgroundColor3 = CARD,
 		Text = "SLOW: OFF",
 		Font = Enum.Font.GothamBold,
 		TextColor3 = MUTED,
 		TextScaled = true,
 		Visible = false,
+		ZIndex = 5,
 	}, root)
-	corner(16, slowModeButton)
-	stroke(MUTED, 1.2, 0.35, slowModeButton)
-	pad(6, slowModeButton)
+	corner(14, slowModeButton)
+	stroke(MUTED, 1.4, 0.3, slowModeButton)
+	pad(5, slowModeButton)
 	local slowModeOn = false
 	slowModeButton.MouseButton1Click:Connect(function()
 		Sfx.play("ui_click")
@@ -1320,15 +1411,22 @@ function HUD.build()
 	end)
 
 	actionButton = new("TextButton", {
-		Size = UDim2.fromOffset(132, 52),
-		Position = UDim2.new(1, -144, 1, -244),
+		Size = UDim2.fromOffset(152, 40),
+		Position = UDim2.new(1, -14, 1, -88),
+		AnchorPoint = Vector2.new(1, 1),
 		BackgroundColor3 = PURPLE,
+		ClipsDescendants = true,
+		AutoButtonColor = false,
 		Text = "",
 		Visible = false,
+		ZIndex = 5,
 	}, root)
-	corner(26, actionButton)
-	actionButtonLabel = textLabel(actionButton, { Text = "", Size = UDim2.fromScale(1, 1), TextColor3 = INK, Font = Enum.Font.GothamBlack })
-	pad(8, actionButtonLabel)
+	corner(16, actionButton)
+	new("UIGradient", { Rotation = 90, Color = makeActionGrad(PURPLE) }, actionButton)
+	stroke(GOLD, 2.2, 0.08, actionButton)
+	actionButtonLabel = textLabel(actionButton, { Text = "", Size = UDim2.fromScale(1, 1), TextColor3 = Color3.fromRGB(255, 252, 240), Font = Enum.Font.GothamBlack, ZIndex = 6 })
+	stroke(INK, 1.8, 0.08, actionButtonLabel)
+	pad(6, actionButtonLabel)
 	actionButton.MouseButton1Click:Connect(function()
 		if state.divine and state.divine.open then
 			request(Net.REQ.ENTER_DIVINE, {})
@@ -1543,50 +1641,49 @@ function HUD.build()
 			boostStrip.Position = UDim2.fromOffset(narrow and 14 or leftBound, goalOnRow1 and (topBottom + 2) or (topBottom + 38))
 		end
 		hintLabel.Visible = true
-		hintLabel.Position = UDim2.fromOffset(narrow and 14 or leftBound, goalOnRow1 and (topBottom + 28) or (topBottom + 64))
-		hintLabel.Size = UDim2.fromOffset(narrow and (w - 28) or bandW, 20)
+		hintLabel.AnchorPoint = Vector2.new(0.5, 0)
+		local hintW = math.clamp(narrow and (w - 28) or math.min(bandW, 440), 200, 440)
+		hintLabel.Position = UDim2.new(0.5, 0, 0, goalOnRow1 and (topBottom + 10) or (topBottom + 44))
+		hintLabel.Size = UDim2.fromOffset(hintW, 20)
 
-		-- Every bottom control hangs from Y = 1 by its bottom edge. Touch devices
-		-- lift the right-hand stack above the Roblox jump button.
-		local dashY = -14
+		-- Horizontal glossy 3D action dock anchored bottom-right. Touch lifts above jump.
+		local dockY = -14
 		if UserInputService.TouchEnabled then
-			dashY = (math.min(w, h) <= 500) and -100 or -220
+			dockY = (math.min(w, h) <= 500) and -96 or -210
 		end
 		if narrow then
-			dashY = math.min(dashY, -98) -- clear the centred stats bar
+			dockY = math.min(dockY, -64)
 		end
-		local tightTouch = UserInputService.TouchEnabled and h <= 360
-		local actionStep = tightTouch and 44 or 52
-		local slowStep = tightTouch and 88 or 112
-		sprintButton.AnchorPoint = Vector2.new(0, 1)
-		sprintButton.Position = UDim2.new(1, -142, 1, dashY)
-		if rideButton then
-			rideButton.AnchorPoint = Vector2.new(0, 1)
-			rideButton.Position = UDim2.new(1, -142, 1, dashY - actionStep)
+		local padSz = (compact or narrow) and 54 or 64
+		if actionDock then
+			actionDock.AnchorPoint = Vector2.new(1, 1)
+			actionDock.Position = UDim2.new(1, -14, 1, dockY)
+			actionDock.Size = UDim2.fromOffset(padSz * 3 + 16, padSz + 4)
 		end
-		if strikeButton then
-			strikeButton.AnchorPoint = Vector2.new(0, 1)
-			strikeButton.Position = UDim2.new(1, -142, 1, dashY - actionStep * 2)
+		for _, padBtn in { strikeButton, rideButton, sprintButton } do
+			if padBtn then
+				padBtn.Size = UDim2.fromOffset(padSz, padSz)
+			end
 		end
-		actionButton.AnchorPoint = Vector2.new(0, 1)
-		actionButton.Position = UDim2.new(1, -142, 1, dashY - actionStep * 3)
-		slowModeButton.AnchorPoint = Vector2.new(0, 1)
-		slowModeButton.Position = UDim2.new(1, -118, 1, dashY - slowStep - actionStep)
+		actionButton.AnchorPoint = Vector2.new(1, 1)
+		actionButton.Position = UDim2.new(1, -14, 1, dockY - padSz - 10)
+		slowModeButton.AnchorPoint = Vector2.new(1, 1)
+		slowModeButton.Position = UDim2.new(1, -14, 1, dockY - padSz - (actionButton.Visible and 56 or 10))
 		stats.AnchorPoint = Vector2.new(0.5, 1)
 		stats.Position = UDim2.new(0.5, 0, 1, -14)
 		cargoFrame.AnchorPoint = Vector2.new(0.5, 1)
 		cargoFrame.Position = UDim2.new(0.5, 0, 1, -98) -- 8px above DROP / TRAP
 		if narrow then
-			toastFrame.Position = UDim2.new(0.5, 0, 1, -270)
-			toastFrame.Size = UDim2.new(1, -32, 0, 38)
+			toastFrame.Position = UDim2.new(0.5, 0, 1, -142)
+			toastFrame.Size = UDim2.new(1, -28, 0, 34)
 			cargoFrame.Size = UDim2.fromOffset(math.clamp(w - 24, 220, 420), 34)
 		elseif compact then
-			toastFrame.Position = UDim2.new(0.5, 0, 1, -148)
-			toastFrame.Size = UDim2.new(1, -32, 0, 38)
+			toastFrame.Position = UDim2.new(0.5, 0, 1, -62)
+			toastFrame.Size = UDim2.new(1, -32, 0, 34)
 			cargoFrame.Size = UDim2.fromOffset(math.clamp(w - 300, 220, 400), 34)
 		else
-			toastFrame.Position = UDim2.new(0.5, 0, 1, -162)
-			toastFrame.Size = UDim2.new(1, -32, 0, 72)
+			toastFrame.Position = UDim2.new(0.5, 0, 1, -62)
+			toastFrame.Size = UDim2.new(1, -32, 0, 66)
 			cargoFrame.Size = UDim2.fromOffset(math.clamp(w - (leftBound * 2), 220, 440), 36)
 		end
 		panelCard.Size = narrow and UDim2.fromScale(0.94, 0.9) or UDim2.fromScale(0.92, 0.88)
@@ -2931,10 +3028,7 @@ function HUD.toast(message: string, kind: string?)
 	-- Landscape: keep toasts in the clear centre column between the left rail
 	-- and the right-hand action buttons. The minimum width keeps that column
 	-- clear of the rail even on a 568-wide split view.
-	local holderW = (w > h) and math.clamp(w - 420, 160, 420) or math.clamp(w - 32, 160, 420)
-	-- Keep the feed short: at most two toasts on normal screens and one on very
-	-- short ones, oldest first out, so a burst of events cannot grow the stack
-	-- up over the hint or the rail.
+	local holderW = (w > h) and math.clamp(w - 460, 180, 340) or math.clamp(w - 40, 180, 340)
 	local maxToasts = compactUi and 1 or 2
 	local shown = 0
 	local oldest: GuiObject? = nil
@@ -2946,11 +3040,11 @@ function HUD.toast(message: string, kind: string?)
 	end
 	if shown >= maxToasts and oldest then oldest:Destroy() end
 	toastSeq += 1
-	local holder = new("Frame", { Size = UDim2.fromOffset(holderW, 34), BackgroundColor3 = CARD, BackgroundTransparency = 0.15, LayoutOrder = toastSeq }, toastFrame)
-	corner(17, holder)
-	local border = stroke(TOAST_COLORS[kind or "info"] or TEAL, 1.5, 0.2, holder)
-	local label = textLabel(holder, { Text = message, Size = UDim2.new(1, -20, 1, 0), Position = UDim2.fromOffset(10, 0), Font = Enum.Font.GothamMedium, TextScaled = true })
-	pad(8, label)
+	local holder = new("Frame", { Size = UDim2.fromOffset(holderW, 28), BackgroundColor3 = CARD, BackgroundTransparency = 0.14, LayoutOrder = toastSeq }, toastFrame)
+	corner(14, holder)
+	local border = stroke(TOAST_COLORS[kind or "info"] or TEAL, 1.6, 0.18, holder)
+	local label = textLabel(holder, { Text = message, Size = UDim2.new(1, -18, 1, 0), Position = UDim2.fromOffset(9, 0), Font = Enum.Font.GothamBold, TextScaled = true })
+	pad(5, label)
 	task.delay(4.2, function()
 		if holder.Parent then
 			TweenService:Create(holder, TweenInfo.new(0.4), { BackgroundTransparency = 1 }):Play()
