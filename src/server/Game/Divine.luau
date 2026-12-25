@@ -366,6 +366,32 @@ local function buildSkyPillar(parent: Instance)
 	summitRing.CanCollide = false
 	table.insert(haloParts, summitRing)
 
+	-- Use sculpted Blender Divine_Summit_Nest when imported into ReplicatedStorage.BlenderAssets
+	local blenderFolder = ReplicatedStorage:FindFirstChild("BlenderAssets")
+	local nestTemplate = blenderFolder and blenderFolder:FindFirstChild("Divine_Summit_Nest")
+	if nestTemplate then
+		local nestClone = nestTemplate:Clone()
+		nestClone.Name = "Divine_Summit_Nest"
+		for _, d in nestClone:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Anchored = true
+				d.CanCollide = false
+				d.CastShadow = false
+			end
+		end
+		nestClone.Parent = summitFolder
+		if nestClone:IsA("Model") then
+			local _, sz = nestClone:GetBoundingBox()
+			if sz.X > 0.01 then
+				nestClone:ScaleTo(36 / math.max(sz.X, sz.Z))
+			end
+			nestClone:PivotTo(CFrame.new(SUMMIT_POS + Vector3.new(0, 1.8, 0)))
+			Models.snapToGround(nestClone, SUMMIT_POS.Y + 1.8)
+		elseif nestClone:IsA("BasePart") then
+			nestClone.CFrame = CFrame.new(SUMMIT_POS + Vector3.new(0, 1.8, 0))
+		end
+	end
+
 	-- 4 crowning AstralSpires framing the Sovereign's Nest
 	for i = 0, 3 do
 		local a = i * math.pi * 0.5 + math.pi * 0.25
