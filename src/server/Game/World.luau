@@ -536,17 +536,25 @@ local function buildEggVisual(parent: Instance, speciesId: string, mutation: str
 		mist.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
 		mist.Parent = sparkAnchor
 	end
-	-- Rarest eggs are spottable from across the arena: a translucent pillar.
-	if tier >= 6 then
+	-- Rare+ eggs project a rarity-tinted beacon pillar so players spot valuable
+	-- nests from across the region (Steal-an-Egg sightline pop).
+	if tier >= 3 then
+		local pillarW = tier >= 8 and 2.8 or (tier >= 6 and 2.2 or (1.3 + (tier - 3) * 0.25))
+		local pillarH = tier >= 8 and (h * 16) or (tier >= 6 and (h * 14) or (h * (7 + tier)))
+		local pillarCol = mutInfo and Color3.fromHex(mutInfo.outlineHex)
+			or (tier >= 8 and Color3.fromRGB(255, 250, 220) or (tier >= 6 and GOLD or design.accentColor))
+		local pillarTrans = math.clamp(0.90 - (tier - 3) * 0.025 - (mutInfo and 0.05 or 0), 0.76, 0.90)
 		local pillar = Build.part({
 			name = "LightPillar",
-			size = Vector3.new(2.2, h * 14, 2.2),
-			cf = CFrame.new(0, h * 7, 0),
-			color = tier >= 8 and Color3.fromRGB(255, 250, 220) or GOLD,
+			size = Vector3.new(pillarW, pillarH, pillarW),
+			cf = CFrame.new(0, pillarH * 0.5, 0),
+			color = pillarCol,
 			material = Enum.Material.Neon,
-			transparency = 0.88,
+			transparency = pillarTrans,
 			castShadow = false,
 		}, model)
+		pillar.CanCollide = false
+		pillar.CanTouch = false
 		pillar.CanQuery = false
 	end
 	if tier >= 5 then
@@ -850,7 +858,7 @@ function World.restockNest(nest: Nest, immediate: boolean, forcedRng: (() -> num
 	Models.snapToGround(visual, targetY, eggYaw)
 	if nest.glowRing then
 		nest.glowRing.Color = mutInfo and Color3.fromHex(mutInfo.outlineHex) or design.accentColor
-		nest.glowRing.Transparency = math.clamp(0.72 - tier * 0.045 - (mutation and 0.12 or 0), 0.25, 0.72)
+		nest.glowRing.Transparency = math.clamp(0.60 - tier * 0.055 - (mutation and 0.14 or 0), 0.18, 0.60)
 		nest.glowRing:SetAttribute("RarityTier", tier)
 		nest.glowRing:SetAttribute("Mutated", mutation ~= nil)
 	end

@@ -792,22 +792,26 @@ function StealFeel.onEvent(kind: string, payload: any)
 		local fxKind = payload.kind
 		local pos = typeof(payload.position) == "Vector3" and payload.position or nil
 		if fxKind == "egg_grab" then
-			Juice.shake(0.32, 2.4)
+			Juice.shake(0.36, 2.5)
 			Juice.hitstop(0.055)
-			Juice.chromaticFlash(0.38, 0.14)
-			Juice.rumble(0.4, 0.16)
-			punchFov(4.2)
+			Juice.chromaticFlash(0.42, 0.15)
+			Juice.rumble(0.45, 0.18)
+			punchFov(4.6)
 			local hrp = rootPart()
 			local popPos = pos or (hrp and hrp.Position) or nil
 			if popPos then
-				Vfx.ring(popPos + Vector3.new(0, 0.35, 0), carryColor, 3.2, { duration = 0.45, grow = 2.6, thickness = 0.26 })
+				local grabCount = math.max(1, math.floor(tonumber(payload.count) or carrying or 1))
+				local grabLabel = grabCount >= 2 and ("STOLEN! x" .. tostring(grabCount) .. " EGGS · RUN!") or "STOLEN! RUN!"
+				spawnWorldPopup(popPos + Vector3.new(0, 1.2, 0), grabLabel, Color3.fromRGB(255, 224, 96))
+				Vfx.ring(popPos + Vector3.new(0, 0.35, 0), carryColor, 3.4, { duration = 0.45, grow = 2.8, thickness = 0.28 })
+				Vfx.ring(popPos + Vector3.new(0, 1.15, 0), Color3.fromRGB(255, 236, 150), 2.4, { duration = 0.52, grow = 3.6, thickness = 0.22 })
 				Vfx.burst(popPos + Vector3.new(0, 1.0, 0), carryColor, {
-					count = 14,
-					speedMin = 5,
-					speedMax = 14,
-					size = 0.75,
-					lifetime = 0.45,
-					drag = 1.6,
+					count = 22,
+					speedMin = 6,
+					speedMax = 16,
+					size = 0.82,
+					lifetime = 0.52,
+					drag = 1.5,
 				})
 			end
 			if pos then

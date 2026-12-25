@@ -4,6 +4,7 @@
 -- guardians. Each player may enter an event once, and eggs are removed from the
 -- event pool the moment they are taken, so rejoining cannot farm them.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -64,15 +65,27 @@ local summitEggModel: Instance? = nil
 local summitSpeciesId: string = ""
 local summitCooldownUntil = 0
 local summitCycle = 0
+local motherRoot: BasePart? = nil
+local MOTHER_HOME = SUMMIT_POS + Vector3.new(0, 14, 16)
 
 local gazeState = {
 	phase = "calm" :: string, -- "calm" | "telegraph" | "inspect"
 	phaseUntil = 0,
 	inspectStartedAt = 0,
+	safeUntil = 0,
 	shocked = {} :: { [number]: boolean },
 	notified = {} :: { [number]: boolean },
+	lastTask = {} :: { [number]: string },
 }
 local stepAccum = 0
+
+local function setMotherState(state: string)
+	if motherRoot and motherRoot.Parent then
+		if motherRoot:GetAttribute("GuardianState") ~= state then
+			motherRoot:SetAttribute("GuardianState", state)
+		end
+	end
+end
 
 local function setHaloColor(col: Color3)
 	for _, p in haloParts do
@@ -148,6 +161,9 @@ local function spawnSummitEgg()
 		end)
 	end
 	summitEggModel = model
+	if motherRoot and motherRoot.Parent then
+		motherRoot:SetAttribute("SpeciesId", sp.id)
+	end
 end
 
 local function buildCrackedShells(parent: Instance)
@@ -368,7 +384,26 @@ local function buildSkyPillar(parent: Instance)
 	catchNet.CanQuery = false
 	catchNet.CanTouch = false
 
+	-- Colossal Sovereign Mother Dragon looming over the Summit Nest, watching climbers.
+	local mRoot = Build.part({
+		name = "SovereignMotherRoot",
+		size = Vector3.new(6, 6, 6),
+		cf = CFrame.lookAt(MOTHER_HOME, SUMMIT_POS + Vector3.new(0, 4, -22)),
+		color = Color3.new(1, 1, 1),
+		transparency = 1,
+	}, summitFolder)
+	mRoot.CanCollide = false
+	mRoot.CanQuery = false
+	mRoot.CanTouch = false
+	mRoot:SetAttribute("RigScale", 3.4)
+	mRoot:SetAttribute("GuardianState", "sleep")
+	motherRoot = mRoot
+
 	spawnSummitEgg()
+	if #summitSpeciesId > 0 then
+		mRoot:SetAttribute("SpeciesId", summitSpeciesId)
+	end
+	CollectionService:AddTag(mRoot, "DK_DragonRig")
 end
 
 function Divine.build()
@@ -503,6 +538,7 @@ function Divine.onCharacterRemoving(player: Player)
 	end
 	Divine.inside[userId] = nil
 	gazeState.shocked[userId] = nil
+	gazeState.lastTask[userId] = nil
 	if wasInside or gazeState.notified[userId] then
 		gazeState.notified[userId] = nil
 		Net.send(player, Net.EV.DIVINE, { gazePhase = "clear" })
@@ -514,6 +550,7 @@ function Divine.releasePlayer(userId: number)
 	Divine.carried[userId] = nil
 	gazeState.shocked[userId] = nil
 	gazeState.notified[userId] = nil
+	gazeState.lastTask[userId] = nil
 end
 
 function Divine.claimSummit(player: Player)
@@ -543,8 +580,12 @@ function Divine.claimSummit(player: Player)
 		end
 	end
 	setHaloColor(HALO_GOLD)
+	setMotherState("sleep")
 	gazeState.phase = "calm"
 	gazeState.phaseUntil = now + 5
+	for _, p in Players:GetPlayers() do
+		gazeState.lastTask[p.UserId] = nil
+	end
 end
 
 function Divine.schedule()
@@ -662,6 +703,7 @@ function Divine.leave(player: Player)
 		Inventory.addEgg(player.UserId, { speciesId = egg.speciesId, rarity = "Divine", sizeClass = "Titan" }, "divine")
 		Runtime.toast(player, "A Divine egg hums in your satchel.", "good")
 	end
+	gazeState.lastTask[player.UserId] = nil
 	Net.send(player, Net.EV.DIVINE, { gazePhase = "clear" })
 	Divine.toHub(player)
 end
@@ -669,6 +711,7 @@ end
 function Divine.toHub(player: Player)
 	Divine.inside[player.UserId] = nil
 	gazeState.notified[player.UserId] = nil
+	gazeState.lastTask[player.UserId] = nil
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if root then
@@ -732,7 +775,51 @@ function Divine.step(dt: number)
 			end
 		elseif gazeState.notified[player.UserId] then
 			gazeState.notified[player.UserId] = nil
+			gazeState.lastTask[player.UserId] = nil
 			Net.send(player, Net.EV.DIVINE, { gazePhase = "clear" })
+		end
+	end
+
+	-- Hover & orient the Sovereign Mother Dragon over the Summit Nest toward the highest climber.
+	if motherRoot and motherRoot.Parent then
+		local hoverY = math.sin(now * 1.4) * 1.6
+		local watchTarget = SUMMIT_POS + Vector3.new(0, 4, -24)
+		local bestY = -1e9
+		for _, entry in climbers do
+			if entry.root.Position.Y > bestY then
+				bestY = entry.root.Position.Y
+				watchTarget = entry.root.Position
+			end
+		end
+		local mPos = MOTHER_HOME + Vector3.new(0, hoverY, 0)
+		motherRoot.CFrame = CFrame.lookAt(mPos, Vector3.new(watchTarget.X, math.min(mPos.Y - 2, watchTarget.Y + 2), watchTarget.Z))
+	end
+
+	-- Push live 4-step Divine Task objective while Sovereign's Gaze is calm.
+	if gazeState.phase == "calm" and now >= gazeState.safeUntil then
+		for _, p in realmPlayers do
+			local char = p.Character
+			local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root then
+				local taskText: string
+				if summitCooldownUntil > now then
+					taskText = "DIVINE TASK  ·  Sovereign's Nest Recharging (" .. tostring(math.ceil(summitCooldownUntil - now)) .. "s)"
+				elseif root.Position.Y < PILLAR_CENTER.Y + 4 then
+					taskText = "DIVINE TASK 1/4  ·  Pass the Power Gate & Climb the Sky-Pillar"
+				elseif root.Position.Y < SUMMIT_Y - 4 then
+					local tier = math.clamp(math.floor((root.Position.Y - PILLAR_CENTER.Y) / TIER_HEIGHT) + 1, 1, CLIMB_TIERS)
+					taskText = "DIVINE TASK 2/4  ·  Climb Tier " .. tostring(tier) .. "/6  ·  Freeze on Red Gaze"
+				elseif (root.Position - SUMMIT_POS).Magnitude > 18 then
+					taskText = "DIVINE TASK 3/4  ·  Approach the Sovereign's Summit Nest"
+				else
+					taskText = "DIVINE TASK 4/4  ·  Hold [E] to Claim the Divine Egg!"
+				end
+				if gazeState.lastTask[p.UserId] ~= taskText then
+					gazeState.lastTask[p.UserId] = taskText
+					gazeState.notified[p.UserId] = true
+					Net.send(p, Net.EV.DIVINE, { gazePhase = "task", text = taskText })
+				end
+			end
 		end
 	end
 
@@ -741,11 +828,9 @@ function Divine.step(dt: number)
 			gazeState.phase = "calm"
 			gazeState.phaseUntil = 0
 			setHaloColor(HALO_GOLD)
+			setMotherState("sleep")
 			for _, p in realmPlayers do
-				if gazeState.notified[p.UserId] then
-					gazeState.notified[p.UserId] = nil
-					Net.send(p, Net.EV.DIVINE, { gazePhase = "clear" })
-				end
+				gazeState.lastTask[p.UserId] = nil
 			end
 		end
 		return
@@ -764,9 +849,11 @@ function Divine.step(dt: number)
 		gazeState.phaseUntil = now + GAZE_TELEGRAPH_SEC
 		gazeState.shocked = {}
 		setHaloColor(HALO_WARN)
+		setMotherState("wake")
 		for _, p in realmPlayers do
 			gazeState.notified[p.UserId] = true
-			Net.send(p, Net.EV.DIVINE, { gazePhase = "telegraph", text = "SOVEREIGN IS CHECKING — FREEZE!" })
+			gazeState.lastTask[p.UserId] = nil
+			Net.send(p, Net.EV.DIVINE, { gazePhase = "telegraph", text = "SOVEREIGN MOTHER IS WAKING — FREEZE!" })
 			Net.send(p, Net.EV.FX, { kind = "divine_tap", position = PILLAR_CENTER + Vector3.new(0, 60, 0) })
 		end
 	elseif gazeState.phase == "telegraph" and now >= gazeState.phaseUntil then
@@ -774,8 +861,10 @@ function Divine.step(dt: number)
 		gazeState.inspectStartedAt = now
 		gazeState.phaseUntil = now + GAZE_INSPECT_SEC
 		setHaloColor(HALO_GAZE)
+		setMotherState("pursue")
 		for _, p in realmPlayers do
 			gazeState.notified[p.UserId] = true
+			gazeState.lastTask[p.UserId] = nil
 			Net.send(p, Net.EV.DIVINE, { gazePhase = "inspect", text = "SOVEREIGN'S GAZE — DO NOT MOVE!" })
 		end
 	elseif gazeState.phase == "inspect" then
@@ -803,7 +892,12 @@ function Divine.step(dt: number)
 		if now >= gazeState.phaseUntil then
 			gazeState.phase = "calm"
 			gazeState.phaseUntil = now + (4.0 + math.random() * 3.8)
+			gazeState.safeUntil = now + 1.6
 			setHaloColor(HALO_GOLD)
+			setMotherState("sleep")
+			for _, p in realmPlayers do
+				gazeState.lastTask[p.UserId] = nil
+			end
 			for _, entry in climbers do
 				if not gazeState.shocked[entry.player.UserId] then
 					Net.send(entry.player, Net.EV.DIVINE, { gazePhase = "safe", text = "SAFE — KEEP CLIMBING" })

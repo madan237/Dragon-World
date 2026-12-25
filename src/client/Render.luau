@@ -266,7 +266,60 @@ local function buildMeshRig(rig: Rig, model: Model, sp: any, tier: number, s: nu
 				height = scaledSize.Y,
 			} :: any)
 			rig.parts.core = part(model, "core", Vector3.new(0.55, 0.55, 0.55) * s, sp.colors.accent, Enum.Material.Neon, Enum.PartType.Ball)
-			attachSpark(mainPart, celColor, 1 + tier * 0.6, 0.7 + tier * 0.06)
+			attachSpark(mainPart, celColor, 1.4 + tier * 0.7, 0.75 + tier * 0.07)
+			-- Wing-tip star glints for Rare+ Blender dragons so they shimmer in flight.
+			if tier >= 3 then
+				for side = -1, 1, 2 do
+					local wAtt = Instance.new("Attachment")
+					wAtt.Name = side < 0 and "DK_WingSparkL" or "DK_WingSparkR"
+					wAtt.Position = Vector3.new(side * scaledSize.X * 0.42, scaledSize.Y * 0.15, 0)
+					wAtt.Parent = mainPart
+					local wEm = Instance.new("ParticleEmitter")
+					wEm.Name = "DK_WingGlint"
+					wEm.Texture = SPARKLE_TEX
+					wEm.Color = ColorSequence.new(WHITE_GOLD, sp.colors.accent)
+					wEm.LightEmission = 1
+					wEm.LightInfluence = 0
+					wEm.Rate = 1.2 + tier * 0.35
+					wEm.Lifetime = NumberRange.new(0.45, 0.95)
+					wEm.Speed = NumberRange.new(0.3, 1.2)
+					wEm.SpreadAngle = Vector2.new(180, 180)
+					wEm.Size = NumberSequence.new({
+						NumberSequenceKeypoint.new(0, 0.65 + tier * 0.04),
+						NumberSequenceKeypoint.new(1, 0),
+					})
+					wEm.Transparency = NumberSequence.new({
+						NumberSequenceKeypoint.new(0, 0.18),
+						NumberSequenceKeypoint.new(1, 1),
+					})
+					wEm.ZOffset = 1
+					wEm.Parent = wAtt
+				end
+			end
+			-- Flowing gold/accent tail wisp trail on Blender dragon rigs.
+			local tipZ = scaledSize.Z * 0.42
+			local a0 = Instance.new("Attachment")
+			a0.Position = Vector3.new(0, 0, tipZ)
+			a0.Parent = mainPart
+			local a1 = Instance.new("Attachment")
+			a1.Position = Vector3.new(0, 0, tipZ + 0.9 * s)
+			a1.Parent = mainPart
+			local tr = Instance.new("Trail")
+			tr.Name = "DK_TailWisp"
+			tr.Attachment0 = a0
+			tr.Attachment1 = a1
+			tr.Color = ColorSequence.new(GOLD, sp.colors.accent)
+			tr.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.22),
+				NumberSequenceKeypoint.new(1, 1),
+			})
+			tr.Lifetime = 0.34
+			tr.MinLength = 0
+			tr.WidthScale = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(1, 0.1),
+			})
+			tr.Parent = mainPart
 			if tier >= 5 then
 				local light = Instance.new("PointLight")
 				light.Name = "DK_CelestialLight"
@@ -1001,6 +1054,16 @@ local function tryAttachRig(d: Instance)
 				if d.Parent then tryAttachRig(d) end
 			end)
 		end
+	elseif name == "SovereignMotherRoot" then
+		local speciesId = d:GetAttribute("SpeciesId")
+		local customScale = tonumber(d:GetAttribute("RigScale")) or 3.4
+		if type(speciesId) == "string" and #speciesId > 0 then
+			Render.buildRig(d, speciesId, customScale, true)
+		else
+			d:GetAttributeChangedSignal("SpeciesId"):Once(function()
+				if d.Parent then tryAttachRig(d) end
+			end)
+		end
 	end
 end
 
@@ -1027,7 +1090,7 @@ function Render.start()
 				Render.remove(root)
 			else
 				local gState = root:GetAttribute("GuardianState")
-				local isActiveChase = (gState == "wake" or gState == "pursue")
+				local isActiveChase = (gState == "wake" or gState == "pursue" or root.Name == "SovereignMotherRoot")
 				local diff = root.Position - camPos
 				local distSq = diff.X * diff.X + diff.Y * diff.Y + diff.Z * diff.Z
 				if isActiveChase then

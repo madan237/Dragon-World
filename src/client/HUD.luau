@@ -3070,7 +3070,11 @@ function HUD.setGaze(phase: string, text: string?)
 	end
 	gazeBanner.Visible = true
 	gazeLabel.Text = text or ""
-	if phase == "telegraph" then
+	if phase == "task" then
+		gazeBanner.BackgroundColor3 = Color3.fromRGB(28, 20, 52)
+		gazeStroke.Color = GOLD
+		gazeLabel.TextColor3 = Color3.fromRGB(255, 244, 196)
+	elseif phase == "telegraph" then
 		gazeBanner.BackgroundColor3 = Color3.fromRGB(54, 18, 12)
 		gazeStroke.Color = Color3.fromRGB(255, 132, 48)
 		gazeLabel.TextColor3 = Color3.fromRGB(255, 224, 128)
