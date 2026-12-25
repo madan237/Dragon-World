@@ -506,35 +506,86 @@ function HUD.build()
 			Size = UDim2.fromOffset(w, h),
 			BackgroundColor3 = accent,
 			BackgroundTransparency = 0,
+			ClipsDescendants = true,
 			Text = "",
-			AutoButtonColor = true,
+			AutoButtonColor = false,
 			LayoutOrder = order,
 			ZIndex = 5,
 		}, parent)
-		corner(12, b)
+		corner(14, b)
+		local bScale = new("UIScale", { Scale = 1 }, b)
 		new("UIGradient", {
 			Rotation = 90,
-			Color = ColorSequence.new(accent:Lerp(Color3.new(1, 1, 1), 0.25), accent:Lerp(INK, 0.36)),
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, accent:Lerp(Color3.new(1, 1, 1), 0.36)),
+				ColorSequenceKeypoint.new(0.52, accent),
+				ColorSequenceKeypoint.new(1, accent:Lerp(INK, 0.44)),
+			}),
 		}, b)
-		stroke(Color3.fromRGB(255, 250, 240), 2, 0.08, b)
+		stroke(accent:Lerp(Color3.fromRGB(255, 252, 240), 0.72), 2.2, 0.04, b)
+		-- Top glossy sheen strip for a crisp, tactile simulator button finish.
+		local sheen = new("Frame", {
+			Size = UDim2.new(1, -6, 0.44, 0),
+			Position = UDim2.fromOffset(3, 3),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 0.68,
+			ZIndex = 5,
+		}, b)
+		corner(11, sheen)
+		new("UIGradient", {
+			Rotation = 90,
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.15),
+				NumberSequenceKeypoint.new(1, 1),
+			}),
+		}, sheen)
+		-- Bottom bevel lip for subtle 3D depth.
+		local lip = new("Frame", {
+			Size = UDim2.new(1, 0, 0, 5),
+			Position = UDim2.new(0, 0, 1, -5),
+			BackgroundColor3 = INK,
+			BackgroundTransparency = 0.52,
+			ZIndex = 5,
+		}, b)
+		corner(4, lip)
+		-- Subtle dark drop shadow behind the icon so bright icons pop cleanly.
 		new("ImageLabel", {
-			Size = UDim2.fromOffset(24, 24),
+			Size = UDim2.fromOffset(26, 26),
+			Position = UDim2.new(0.5, 0, 0, 6),
+			AnchorPoint = Vector2.new(0.5, 0),
+			BackgroundTransparency = 1,
+			Image = iconId,
+			ImageColor3 = INK,
+			ImageTransparency = 0.58,
+			ZIndex = 6,
+		}, b)
+		new("ImageLabel", {
+			Size = UDim2.fromOffset(26, 26),
 			Position = UDim2.new(0.5, 0, 0, 4),
 			AnchorPoint = Vector2.new(0.5, 0),
 			BackgroundTransparency = 1,
 			Image = iconId,
-			ZIndex = 6,
+			ZIndex = 7,
 		}, b)
 		local lbl = textLabel(b, {
 			Text = labelText,
-			Size = UDim2.new(1, -4, 0, 14),
-			Position = UDim2.new(0, 2, 1, -17),
-			TextColor3 = Color3.fromRGB(255, 252, 244),
+			Size = UDim2.new(1, -6, 0, 14),
+			Position = UDim2.new(0, 3, 1, -18),
+			TextColor3 = Color3.fromRGB(255, 253, 246),
 			Font = Enum.Font.GothamBlack,
 			TextScaled = true,
-			ZIndex = 6,
+			ZIndex = 7,
 		})
-		stroke(INK, 1.8, 0.1, lbl)
+		stroke(INK, 2.0, 0.06, lbl)
+		b.MouseButton1Down:Connect(function()
+			TweenService:Create(bScale, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.91 }):Play()
+		end)
+		b.MouseButton1Up:Connect(function()
+			TweenService:Create(bScale, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+		end)
+		b.MouseLeave:Connect(function()
+			TweenService:Create(bScale, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+		end)
 		b.MouseButton1Click:Connect(function()
 			Sfx.play("ui_click")
 			onClick()
@@ -1032,25 +1083,70 @@ function HUD.build()
 	-- SPD-scaled Dash burst button (1.5s surge, 6s cooldown; disabled while on the treadmill)
 	sprintButton = new("TextButton", {
 		Name = "DK_DashButton",
-		Size = UDim2.fromOffset(132, 44),
+		Size = UDim2.fromOffset(134, 46),
 		Position = UDim2.new(1, -144, 1, -186),
-		BackgroundColor3 = CARD,
+		BackgroundColor3 = TEAL,
+		ClipsDescendants = true,
+		AutoButtonColor = false,
 		Text = "",
 		ZIndex = 4,
 	}, root)
-	corner(22, sprintButton)
-	local dashStroke = stroke(TEAL, 1.8, 0.2, sprintButton)
-	new("ImageLabel", { Size = UDim2.fromOffset(22, 22), Position = UDim2.fromOffset(12, 11), BackgroundTransparency = 1, Image = Config.ICONS.speed, ZIndex = 5 }, sprintButton)
+	corner(23, sprintButton)
+	local dashScale = new("UIScale", { Scale = 1 }, sprintButton)
+	local dashGrad = new("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(92, 250, 224)),
+			ColorSequenceKeypoint.new(0.55, TEAL),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 134, 132)),
+		}),
+	}, sprintButton)
+	local dashStroke = stroke(Color3.fromRGB(220, 255, 248), 2.2, 0.05, sprintButton)
+	local dashSheen = new("Frame", {
+		Size = UDim2.new(1, -14, 0.44, 0),
+		Position = UDim2.fromOffset(7, 3),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0.65,
+		ZIndex = 4,
+	}, sprintButton)
+	corner(18, dashSheen)
+	new("UIGradient", {
+		Rotation = 90,
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.15),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, dashSheen)
+	local dashPlate = new("Frame", {
+		Size = UDim2.fromOffset(30, 30),
+		Position = UDim2.new(0, 8, 0.5, 0),
+		AnchorPoint = Vector2.new(0, 0.5),
+		BackgroundColor3 = INK,
+		BackgroundTransparency = 0.58,
+		ZIndex = 5,
+	}, sprintButton)
+	corner(15, dashPlate)
+	new("ImageLabel", { Size = UDim2.fromOffset(20, 20), Position = UDim2.fromOffset(13, 13), BackgroundTransparency = 1, Image = Config.ICONS.speed, ZIndex = 6 }, sprintButton)
 	local sprintLabel = textLabel(sprintButton, {
 		Text = "DASH",
-		Size = UDim2.new(1, -44, 1, 0),
-		Position = UDim2.fromOffset(38, 0),
-		TextColor3 = TEAL,
+		Size = UDim2.new(1, -46, 1, 0),
+		Position = UDim2.fromOffset(40, 0),
+		TextColor3 = Color3.fromRGB(255, 255, 252),
 		Font = Enum.Font.GothamBlack,
 		TextScaled = true,
-		ZIndex = 5,
+		ZIndex = 6,
 	})
-	pad(8, sprintLabel)
+	stroke(INK, 2.0, 0.08, sprintLabel)
+	pad(6, sprintLabel)
+	sprintButton.MouseButton1Down:Connect(function()
+		TweenService:Create(dashScale, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.92 }):Play()
+	end)
+	sprintButton.MouseButton1Up:Connect(function()
+		TweenService:Create(dashScale, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+	end)
+	sprintButton.MouseLeave:Connect(function()
+		TweenService:Create(dashScale, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+	end)
 	local dashEndAt = 0
 	local dashReadyAt = 0
 	-- Camera FOV is owned solely by StealFeel.luau via DashActive attribute.
@@ -1082,29 +1178,43 @@ function HUD.build()
 			local treadSpd = tonumber(localPlayer:GetAttribute("TreadmillSpeed")) or 0
 			if treadSpd > 0 then
 				sprintButton.BackgroundColor3 = CARD2
-				sprintButton.BackgroundTransparency = 0.45
+				sprintButton.BackgroundTransparency = 0.35
+				dashGrad.Enabled = false
+				dashSheen.Visible = false
 				sprintLabel.Text = "ON BELT"
 				sprintLabel.TextColor3 = MUTED
 				dashStroke.Color = MUTED
 			elseif nowT < dashEndAt then
 				sprintButton.BackgroundColor3 = GOLD
 				sprintButton.BackgroundTransparency = 0
+				dashGrad.Enabled = true
+				dashGrad.Color = ColorSequence.new(Color3.fromRGB(255, 238, 150), Color3.fromRGB(218, 146, 28))
+				dashSheen.Visible = true
 				sprintLabel.Text = "DASH!"
-				sprintLabel.TextColor3 = INK
-				dashStroke.Color = GOLD
+				sprintLabel.TextColor3 = Color3.fromRGB(255, 255, 248)
+				dashStroke.Color = Color3.fromRGB(255, 248, 210)
 			elseif nowT < dashReadyAt then
 				local rem = dashReadyAt - nowT
 				sprintButton.BackgroundColor3 = CARD2
-				sprintButton.BackgroundTransparency = 0.25
+				sprintButton.BackgroundTransparency = 0.18
+				dashGrad.Enabled = false
+				dashSheen.Visible = false
 				sprintLabel.Text = string.format("DASH %.1fs", rem)
 				sprintLabel.TextColor3 = MUTED
 				dashStroke.Color = MUTED
 			else
-				sprintButton.BackgroundColor3 = CARD
+				sprintButton.BackgroundColor3 = TEAL
 				sprintButton.BackgroundTransparency = 0
+				dashGrad.Enabled = true
+				dashGrad.Color = ColorSequence.new({
+					ColorSequenceKeypoint.new(0, Color3.fromRGB(92, 250, 224)),
+					ColorSequenceKeypoint.new(0.55, TEAL),
+					ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 134, 132)),
+				})
+				dashSheen.Visible = true
 				sprintLabel.Text = "DASH"
-				sprintLabel.TextColor3 = TEAL
-				dashStroke.Color = TEAL
+				sprintLabel.TextColor3 = Color3.fromRGB(255, 255, 252)
+				dashStroke.Color = Color3.fromRGB(220, 255, 248)
 			end
 			-- Live boost timer countdown badges.
 			if boostSpeedPill then

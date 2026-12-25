@@ -17,8 +17,6 @@ local Net = require(Shared.Net)
 
 local OnboardingGuide = {}
 
-local BEACON_HIDE_RADIUS = 18
-
 local hatchedFirstDragon = false
 local clearedPermanently = false
 local carryingCount = 0
@@ -35,7 +33,6 @@ local beaconGui: BillboardGui? = nil
 local beaconLabel: TextLabel? = nil
 local beaconStroke: UIStroke? = nil
 local currentTarget: BasePart? = nil
-local currentTargetIsDropped = false
 local lastScan = 0
 
 local function destroyVisuals()
@@ -63,7 +60,6 @@ local function destroyVisuals()
 		beaconStroke = nil
 	end
 	currentTarget = nil
-	currentTargetIsDropped = false
 end
 
 function OnboardingGuide.clearPermanently()
@@ -207,21 +203,6 @@ local function ensureVisuals(root: BasePart, target: BasePart)
 	end
 end
 
-local function findOwnPenAnchor(): BasePart?
-	local player = Players.LocalPlayer
-	if not player then return nil end
-	local hub = workspace:FindFirstChild("DK_Hub_Structures")
-	local kingdoms = hub and hub:FindFirstChild("Kingdoms")
-	if not kingdoms then return nil end
-	for _, plot in kingdoms:GetChildren() do
-		if plot:GetAttribute("OwnerUserId") == player.UserId then
-			local post = plot:FindFirstChild("EggPenPost")
-			if post and post:IsA("BasePart") then return post end
-		end
-	end
-	return nil
-end
-
 local function updateBeacon(pos: Vector3?, text: string, accent: Color3, now: number, hiddenByProximity: boolean)
 	if not pos then
 		if beaconPart then
@@ -360,35 +341,17 @@ function OnboardingGuide.start()
 		-- Only guide to the Kingdom pen while actually carrying or holding an
 		-- unplaced egg; if caught/dropped, immediately fall through to target
 		-- the dropped egg or nearest wild nest egg.
+		-- Keep only the subtle ground beam + target ring; suppress floating
+		-- world popups ("▼ STEAL EGG", "▼ GRAB EGG", etc.) for a clean viewport.
+		updateBeacon(nil, "", Color3.new(1, 1, 1), now, true)
 		if carryingCount > 0 or hasUnplacedEgg then
 			if beam then beam.Enabled = false end
 			if targetRing then targetRing.Transparency = 1 end
-			local penAnchor = findOwnPenAnchor()
-			if penAnchor then
-				local hide = (root.Position - penAnchor.Position).Magnitude <= BEACON_HIDE_RADIUS
-				updateBeacon(penAnchor.Position + Vector3.new(0, 12, 0), "▼ PLACE & HATCH", Color3.fromRGB(86, 239, 206), now, hide)
-			else
-				updateBeacon(nil, "", Color3.new(1, 1, 1), now, true)
-			end
 			return
 		end
 		if not currentTarget or not currentTarget.Parent or now - lastScan >= 0.45 then
 			lastScan = now
-			currentTarget, currentTargetIsDropped = findNearestTargetEgg(root.Position)
-		end
-		if root.Position.Z < 0 and not currentTargetIsDropped then
-			local gatePos = Vector3.new(0, 28, 2)
-			local hide = (root.Position - gatePos).Magnitude <= BEACON_HIDE_RADIUS
-			updateBeacon(gatePos, "▼ STEAL FIRST EGG", Color3.fromRGB(255, 224, 112), now, hide)
-		elseif currentTarget then
-			local targetPos = currentTarget.Position
-			local hide = (root.Position - targetPos).Magnitude <= BEACON_HIDE_RADIUS
-			local lift = math.max(5.5, currentTarget.Size.Y * 0.5 + 4.5)
-			local label = currentTargetIsDropped and "▼ GRAB EGG" or "▼ STEAL EGG"
-			local accent = currentTargetIsDropped and Color3.fromRGB(255, 168, 86) or Color3.fromRGB(255, 224, 112)
-			updateBeacon(targetPos + Vector3.new(0, lift, 0), label, accent, now, hide)
-		else
-			updateBeacon(nil, "", Color3.new(1, 1, 1), now, true)
+			currentTarget = findNearestTargetEgg(root.Position)
 		end
 		if currentTarget then
 			ensureVisuals(root, currentTarget)
