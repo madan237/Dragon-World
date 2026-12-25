@@ -90,13 +90,34 @@ def build_egg(kind, xoff, coll, mats):
                 L.tube(f"Egg_{kind}_Horn{side}{k}", pts, [.075, .05, .008],
                        crystal, coll, sides=6)
         L.crystal(f"Egg_{kind}_Crown", (0, 0, top - .04), .11, .42, crystal, coll, sides=6)
-        # floating shards
-        for k in range(5):
-            a = L.TAU * k / 5
+        # floating shards + royal celestial halo ring
+        for k in range(6):
+            a = L.TAU * k / 6
             L.crystal(f"Egg_{kind}_Shard{k}",
-                      (math.cos(a) * .78, math.sin(a) * .78, .55 + k * .2),
-                      .06, .26, crystal, coll, rot=(math.cos(a) * .35, math.sin(a) * .35, 0),
+                      (math.cos(a) * .82, math.sin(a) * .82, .52 + (k % 3) * .28),
+                      .065, .30, crystal, coll, rot=(math.cos(a) * .38, math.sin(a) * .38, 0),
                       sides=5)
+        L.torus(f"Egg_{kind}_HaloOuter", (0, 0, .10 + ztop * .55), .88, .024, glow, coll,
+                rot=(.32, -.24, 0), mseg=24, nseg=5)
+        L.torus(f"Egg_{kind}_HaloInner", (0, 0, .10 + ztop * .55), .76, .016, band, coll,
+                rot=(-.28, .30, 0), mseg=20, nseg=5)
+    # spiral filigree scale ribs wrapping the egg
+    rib_count = 4 if kind in ("Tiny", "Small") else 6
+    for k in range(rib_count):
+        a0 = L.TAU * k / rib_count
+        rpts = []
+        for j in range(6):
+            z = .08 + j * (ztop - .14) / 5
+            rr = .3
+            for q in range(len(prof) - 1):
+                if prof[q][1] <= z <= prof[q + 1][1] and prof[q + 1][1] > prof[q][1]:
+                    f = (z - prof[q][1]) / (prof[q + 1][1] - prof[q][1])
+                    rr = prof[q][0] * (1 - f) + prof[q + 1][0] * f
+                    break
+            aa = a0 + j * 0.24
+            rpts.append((math.cos(aa) * (rr + .018), math.sin(aa) * (rr + .018), .10 + z))
+        L.tube(f"Egg_{kind}_Rib{k}", rpts, [.014, .018, .020, .018, .014, .008],
+               band, coll, sides=4)
     # elemental crack runes
     for k in range(3):
         a = -.6 + k * .6

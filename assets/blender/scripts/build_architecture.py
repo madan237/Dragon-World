@@ -334,6 +334,40 @@ def colosseum_portal(M, c):
         L.sphere(f"Colo_Flame{sx}", (sx * 4.8, -1.8, 1.25), .17, M["portal"], c, seg=10, ring=5)
 
 
+def divine_summit_nest(M, c):
+    """Single high-altitude Divine Dragon Summit Nest & Supreme Egg Altar."""
+    # Stepped octagonal summit dais
+    L.cyl("Summit_Base0", (0, 0, .25), 5.6, .5, M["stone2"], c, verts=8)
+    L.cyl("Summit_Base1", (0, 0, .65), 4.6, .35, M["stone"], c, verts=8)
+    L.cyl("Summit_Base2", (0, 0, .98), 3.6, .32, M["stone2"], c, verts=16)
+    L.torus("Summit_GoldRingOuter", (0, 0, 1.15), 3.7, .08, M["trim"], c, mseg=24, nseg=5)
+    L.torus("Summit_RuneRing", (0, 0, 1.16), 2.8, .06, M["rune"], c, mseg=24, nseg=5)
+    # Central Supreme Egg cradle
+    L.cyl("Summit_Cradle", (0, 0, 1.42), 1.65, .56, M["stone"], c, verts=16)
+    L.torus("Summit_CradleRim", (0, 0, 1.72), 1.72, .12, M["trim"], c, mseg=20, nseg=6)
+    L.torus("Summit_CradleGlow", (0, 0, 1.74), 1.38, .05, M["glow"], c, mseg=20, nseg=5)
+    # 6 curving dragon-wing monolith ribs embracing the nest
+    for i in range(6):
+        a = L.TAU * i / 6
+        ca, sa = math.cos(a), math.sin(a)
+        pts = [
+            (ca * 3.8, sa * 3.8, 0.9),
+            (ca * 4.5, sa * 4.5, 2.8),
+            (ca * 4.1, sa * 4.1, 4.9),
+            (ca * 2.9, sa * 2.9, 6.4),
+        ]
+        L.tube(f"Summit_WingRib{i}", pts, [0.46, 0.36, 0.24, 0.08], M["stone"], c, sides=6)
+        L.crystal(f"Summit_Spire{i}", (ca * 2.9, sa * 2.9, 6.35), 0.16, 0.85,
+                  M["glow"] if i % 2 == 0 else M["rune"], c,
+                  rot=(sa * 0.28, -ca * 0.28, 0), sides=6)
+        # Brazier at each rib base
+        L.cyl(f"Summit_Brazier{i}", (ca * 4.9, sa * 4.9, 0.8), 0.28, 1.0, M["stone2"], c, verts=8)
+        L.sphere(f"Summit_Flame{i}", (ca * 4.9, sa * 4.9, 1.42), 0.22, M["glow"], c, seg=10, ring=5)
+    # Hovering celestial halo crown above the nest
+    L.torus("Summit_CrownHalo", (0, 0, 6.9), 2.4, 0.08, M["trim"], c, mseg=28, nseg=5)
+    L.torus("Summit_CrownRune", (0, 0, 6.9), 2.1, 0.04, M["portal"], c, mseg=24, nseg=5)
+
+
 def main():
     L.reset()
     bpy.context.scene.name = "Architecture_Kit"
@@ -346,7 +380,8 @@ def main():
                 ("Hatchery_Gazebo", lambda c: gazebo(M, c)),
                 ("Treadmill_Station", lambda c: treadmill(M, c)),
                 ("Sanctuary_Gate", lambda c: sanctuary_gate(M, c)),
-                ("Colosseum_Portal", lambda c: colosseum_portal(M, c))]
+                ("Colosseum_Portal", lambda c: colosseum_portal(M, c)),
+                ("Divine_Summit_Nest", lambda c: divine_summit_nest(M, c))]
     x = 0
     for name, fn in builders:
         c = bpy.data.collections.new(name)

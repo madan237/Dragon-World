@@ -419,6 +419,107 @@ def crystal(name, loc, radius, height, material, c=None, parent=None,
     return lathe(name, prof, material, c, parent, seg=sides, loc=loc, rot=rot)
 
 
+def dragon_body(name, spine_pts, rx_list, rz_list, material, c=None, parent=None,
+                sides=16, ridge=0.16, keel=0.12):
+    """Continuous sculpted dragon torso with muscular flanks, dorsal ridge & keel."""
+    pts = [Vector(p) for p in spine_pts]
+    n = len(pts)
+    tangents = []
+    for i in range(n):
+        if i == 0:
+            t = pts[1] - pts[0]
+        elif i == n - 1:
+            t = pts[-1] - pts[-2]
+        else:
+            t = pts[i + 1] - pts[i - 1]
+        if t.length < 1e-8:
+            t = Vector((0, 1, 0))
+        tangents.append(t.normalized())
+
+    verts, faces = [], []
+    world_up = Vector((0, 0, 1))
+    for i in range(n):
+        t = tangents[i]
+        side_v = t.cross(world_up)
+        if side_v.length < 1e-5:
+            side_v = Vector((1, 0, 0))
+        else:
+            side_v.normalize()
+        up_v = side_v.cross(t).normalized()
+        rx = rx_list[i]
+        rz = rz_list[i]
+        for j in range(sides):
+            a = TAU * j / sides
+            ca, sa = math.cos(a), math.sin(a)
+            x_off = ca * rx * (1.0 + 0.08 * math.cos(2.0 * a))
+            z_off = sa * rz
+            if sa > 0.0:
+                z_off += (sa ** 3) * rz * ridge
+            else:
+                z_off -= ((-sa) ** 3) * rz * keel
+            verts.append(tuple(pts[i] + side_v * x_off + up_v * z_off))
+
+    for i in range(n - 1):
+        for j in range(sides):
+            j2 = (j + 1) % sides
+            faces.append((i * sides + j, i * sides + j2,
+                          (i + 1) * sides + j2, (i + 1) * sides + j))
+
+    c0 = len(verts)
+    verts.append(tuple(pts[0]))
+    c1 = len(verts)
+    verts.append(tuple(pts[-1]))
+    base_end = (n - 1) * sides
+    for j in range(sides):
+        j2 = (j + 1) % sides
+        faces.append((c0, j2, j))
+        faces.append((c1, base_end + j, base_end + j2))
+
+    return mesh_obj(name, verts, faces, material, c, parent, smooth=True)
+
+
+def belly_plates(name, spine_pts, rx_list, rz_list, material, c=None, parent=None,
+                 count=8):
+    """Overlapping segmented ventral armor scutes along the torso underside."""
+    pts = [Vector(p) for p in spine_pts]
+    n = len(pts)
+    plates = []
+    span = max(0.5, (pts[-1] - pts[0]).length)
+    for k in range(count):
+        u = (k + 0.5) / count
+        f = u * (n - 1)
+        idx = min(n - 2, int(f))
+        t = f - idx
+        p = pts[idx].lerp(pts[idx + 1], t)
+        rx = rx_list[idx] * (1 - t) + rx_list[idx + 1] * t
+        rz = rz_list[idx] * (1 - t) + rz_list[idx + 1] * t
+        tang = (pts[idx + 1] - pts[idx]).normalized()
+        pitch = math.atan2(tang.z, max(1e-5, abs(tang.y)))
+        plates.append(sphere(
+            f"{name}_{k}",
+            (p.x, p.y, p.z - rz * 0.80),
+            (rx * 0.76, span / (count * 1.45), rz * 0.22),
+            material, c, parent, seg=10, ring=5, rot=(pitch * 0.65, 0, 0),
+        ))
+    return join_objs(plates, name)
+
+
+def dorsal_spines(name, spine_pts, heights, material, c=None, parent=None, lean=0.45):
+    """Swept-back curved dorsal fin blades along the dragon spine."""
+    pts = [Vector(p) for p in spine_pts]
+    spines = []
+    for i, (p, h) in enumerate(zip(pts, heights)):
+        if h <= 0.02:
+            continue
+        base_v = Vector(p)
+        mid = base_v + Vector((0, -h * lean * 0.45, h * 0.58))
+        tip = base_v + Vector((0, -h * lean, h))
+        r0 = max(0.03, h * 0.20)
+        spines.append(tube(f"{name}_{i}", [base_v, mid, tip],
+                           [r0, r0 * 0.52, 0.006], material, c, parent, sides=5))
+    return join_objs(spines, name) if spines else None
+
+
 # ----------------------------------------------------------------------------
 # creature parts
 # ----------------------------------------------------------------------------

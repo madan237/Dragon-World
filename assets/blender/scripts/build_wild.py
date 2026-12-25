@@ -36,10 +36,17 @@ def build_mossmaw():
     mouth = L.mat("Moss_Mouth", "#6A3436", rough=.55)
     tooth = L.M("Moss_Tooth", "#F5EDD2", rough=.3)
 
-    L.sphere("Moss_Torso", (0, -.1, 1.68), (1.22, 1.32, .98), body, c, root, 20, 10)
-    L.sphere("Moss_Chest", (0, .82, 1.85), (1.0, .98, 1.0), body, c, root, 18, 9)
-    L.sphere("Moss_Hips", (0, -1.12, 1.62), (.88, .72, .78), body, c, root, 16, 8)
-    L.sphere("Moss_Belly", (0, .05, 1.35), (.85, 1.15, .5), belly, c, root, 18, 9)
+    moss_spine = [(0, -1.75, 1.64), (0, -1.08, 1.66), (0, -0.20, 1.68),
+                  (0, 0.65, 1.84), (0, 1.28, 2.08)]
+    moss_rx = [0.36, 0.88, 1.04, 1.00, 0.56]
+    moss_rz = [0.34, 0.80, 0.94, 0.96, 0.54]
+    L.dragon_body("Moss_Torso", moss_spine, moss_rx, moss_rz, body, c, root,
+                  sides=14, ridge=0.16, keel=0.12)
+    L.belly_plates("Moss_Belly", moss_spine[1:-1], moss_rx[1:-1], moss_rz[1:-1],
+                   belly, c, root, count=6)
+    L.dorsal_spines("Moss_DorsalSpines",
+                    [(0, 0.85 - i * 0.42, 2.48 - i * 0.05) for i in range(6)],
+                    [0.26, 0.32, 0.30, 0.26, 0.22, 0.16], moss, c, root, lean=0.45)
     L.tube("Moss_Neck", [(0, 1.35, 2.1), (0, 1.5, 2.35), (0, 1.55, 2.55)],
            [.55, .48, .44], body, c, root, sides=11)
     head_cfg = dict(
@@ -122,10 +129,14 @@ def build_cinderpeak():
     mouth = L.mat("Cin_Mouth", "#FF5A22", emis="#FF4E4E", emis_str=2.0)
     tooth = L.M("Cin_Tooth", "#F2E3C4", rough=.3)
 
-    L.sphere("Cin_Torso", (0, -.15, 1.9), (1.35, 1.5, 1.05), body, c, root, 22, 11)
-    L.sphere("Cin_Chest", (0, .85, 1.95), (1.15, 1.0, 1.05), body, c, root, 20, 10)
-    L.sphere("Cin_Hips", (0, -1.35, 1.8), (1.1, .85, .95), body, c, root, 18, 9)
-    L.sphere("Cin_Belly", (0, .05, 1.45), (1.0, 1.25, .55), belly, c, root, 18, 9)
+    cin_spine = [(0, -2.00, 1.88), (0, -1.30, 1.86), (0, -0.25, 1.90),
+                 (0, 0.65, 2.00), (0, 1.35, 2.22)]
+    cin_rx = [0.46, 1.08, 1.18, 1.18, 0.62]
+    cin_rz = [0.44, 0.96, 1.04, 1.08, 0.60]
+    L.dragon_body("Cin_Torso", cin_spine, cin_rx, cin_rz, body, c, root,
+                  sides=14, ridge=0.20, keel=0.14)
+    L.belly_plates("Cin_Belly", cin_spine[1:-1], cin_rx[1:-1], cin_rz[1:-1],
+                   belly, c, root, count=7)
     L.tube("Cin_Neck", [(0, 1.35, 2.2), (0, 1.6, 2.5), (0, 1.75, 2.72)],
            [.6, .55, .5], body, c, root, sides=11)
     head_cfg = dict(
@@ -215,10 +226,17 @@ def build_astraea():
     mouth = L.mat("Ast_Mouth", "#6A4B72", rough=.55)
     tooth = L.M("Ast_Tooth", "#FFF8E6", rough=.25)
 
-    L.sphere("Ast_Torso", (0, -.2, 2.2), (.78, 1.35, .82), body, c, root, 20, 10)
-    L.sphere("Ast_Chest", (0, .75, 2.45), (.72, .85, .82), body, c, root, 18, 9)
-    L.sphere("Ast_Hips", (0, -1.35, 2.1), (.65, .7, .68), body, c, root, 16, 8)
-    L.sphere("Ast_Belly", (0, -.15, 1.94), (.55, 1.15, .38), belly, c, root, 16, 8)
+    ast_spine = [(0, -2.00, 2.10), (0, -1.30, 2.14), (0, -0.30, 2.20),
+                 (0, 0.65, 2.46), (0, 1.35, 2.82)]
+    ast_rx = [0.30, 0.64, 0.66, 0.76, 0.40]
+    ast_rz = [0.28, 0.68, 0.72, 0.84, 0.40]
+    L.dragon_body("Ast_Torso", ast_spine, ast_rx, ast_rz, body, c, root,
+                  sides=14, ridge=0.20, keel=0.14)
+    L.belly_plates("Ast_Belly", ast_spine[1:-1], ast_rx[1:-1], ast_rz[1:-1],
+                   belly, c, root, count=6)
+    L.dorsal_spines("Ast_DorsalSpines",
+                    [(0, 0.80 - i * 0.45, 2.95 - i * 0.08) for i in range(6)],
+                    [0.28, 0.34, 0.30, 0.26, 0.20, 0.16], gold, c, root, lean=0.55)
     L.tube("Ast_Neck", [(0, 1.4, 2.85), (0, 1.58, 3.2), (0, 1.65, 3.5)],
            [.38, .3, .26], body, c, root, sides=11)
     head_cfg = dict(

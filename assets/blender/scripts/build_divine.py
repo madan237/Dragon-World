@@ -130,25 +130,47 @@ def build_head(name, loc, rot, cfg, c, parent):
     parts = []
 
     cw, cl, ch = cfg.get("cranium", (.45, .5, .42))
-    parts.append(L.sphere(f"{name}_Cranium", (0, 0, 0), (cw, cl, ch), B, c, h,
-                          seg=20, ring=10))
     sl = cfg.get("snout_len", .5)
     sw = cfg.get("snout_w", .30)
-    parts.append(L.sphere(f"{name}_Snout", (0, sl * .78, cfg.get("snout_z", -.10)),
-                          (sw, sl * .78, sw * .78), B, c, h, seg=18, ring=9))
-    parts.append(L.sphere(f"{name}_Nose", (0, sl * 1.36, cfg.get("nose_z", -.02)),
-                          (sw * .72, sw * .55, sw * .55), B, c, h, seg=14, ring=7))
-    # lower jaw
-    jz = cfg.get("jaw_z", -.32)
+    sz = cfg.get("snout_z", -.08)
+    nz = cfg.get("nose_z", -.02)
+    # Sculpted angular dragon skull lofted from occiput to chiseled muzzle
+    skull_pts = [
+        (0, -cl * 0.92, ch * 0.16),
+        (0, -cl * 0.25, ch * 0.18),
+        (0, cl * 0.35, ch * 0.06),
+        (0, sl * 0.88, sz + 0.02),
+        (0, sl * 1.48, nz - 0.02),
+        (0, sl * 1.72, nz - 0.06),
+    ]
+    skull_rx = [cw * 0.72, cw * 1.06, cw * 0.90, sw * 0.96, sw * 0.66, sw * 0.34]
+    skull_rz = [ch * 0.70, ch * 1.02, ch * 0.86, sw * 0.76, sw * 0.50, sw * 0.26]
+    parts.append(L.dragon_body(f"{name}_Skull", skull_pts, skull_rx, skull_rz,
+                               B, c, h, sides=12, ridge=0.22, keel=0.05))
+    # Flared nostrils
+    for sx in (-1, 1):
+        parts.append(L.sphere(f"{name}_Nostril{'R' if sx > 0 else 'L'}",
+                              (sx * sw * 0.44, sl * 1.38, nz + sw * 0.16),
+                              (sw * 0.22, sw * 0.26, sw * 0.18), B, c, h, seg=8, ring=4))
+    # Sculpted tapered lower jaw
+    jz = cfg.get("jaw_z", -.30)
     jr = cfg.get("jaw_open", 0.10)
-    jaw = L.sphere(f"{name}_Jaw", (0, sl * .82, jz), (sw * .92, sl * .68, sw * .40),
-                   BL, c, h, seg=16, ring=8)
+    jaw_pts = [
+        (0, -cl * 0.15, jz + 0.06),
+        (0, sl * 0.52, jz - 0.02),
+        (0, sl * 1.25, jz - 0.06),
+        (0, sl * 1.58, jz - 0.03),
+    ]
+    jaw = L.dragon_body(f"{name}_Jaw", jaw_pts,
+                        [sw * 0.88, sw * 0.78, sw * 0.56, sw * 0.28],
+                        [sw * 0.34, sw * 0.32, sw * 0.24, sw * 0.14],
+                        BL, c, h, sides=10, ridge=0.04, keel=0.22)
     jaw.rotation_euler = Euler((jr, 0, 0))
     parts.append(jaw)
-    # mouth
-    parts.append(L.sphere(f"{name}_Mouth", (0, sl * .9, jz + .10),
-                          (sw * .74, sl * .58, sw * .22), cfg["mouth"], c, h,
-                          seg=12, ring=6))
+    # Recessed glowing/dark inner maw
+    parts.append(L.sphere(f"{name}_Mouth", (0, sl * .85, jz + .12),
+                          (sw * .64, sl * .52, sw * .18), cfg["mouth"], c, h,
+                          seg=10, ring=5))
     # teeth
     for i in range(4):
         for sx in (-1, 1):
@@ -242,12 +264,18 @@ def build_aetherion():
     tooth = L.M("Aeth_Tooth", "#FFF8E6", rough=.25)
     claw = L.M("Aeth_Claw", "#F5C451", rough=.2, metallic=.7)
 
-    # body masses
-    L.sphere("Aeth_Torso", (0, -.25, 2.15), (1.05, 1.65, 1.0), body, c, root, 22, 11)
-    L.sphere("Aeth_Chest", (0, .9, 2.35), (1.0, 1.05, 1.05), body, c, root, 20, 10)
-    L.sphere("Aeth_Hips", (0, -1.55, 2.1), (.9, 1.0, .95), body, c, root, 18, 9)
-    L.sphere("Aeth_Belly", (0, -.25, 1.82), (.82, 1.5, .55), belly, c, root, 18, 9)
-    L.sphere("Aeth_ChestRuff", (0, 1.28, 2.2), (.72, .55, .62), belly, c, root, 14, 7)
+    # sculpted muscular celestial dragon torso
+    aeth_spine = [(0, -2.35, 2.12), (0, -1.55, 2.14), (0, -0.55, 2.12),
+                  (0, 0.35, 2.24), (0, 1.15, 2.46), (0, 1.55, 2.72)]
+    aeth_rx = [0.42, 0.90, 0.78, 1.02, 0.96, 0.56]
+    aeth_rz = [0.40, 0.92, 0.76, 1.04, 1.02, 0.56]
+    L.dragon_body("Aeth_Torso", aeth_spine, aeth_rx, aeth_rz, body, c, root,
+                  sides=16, ridge=0.18, keel=0.16)
+    L.belly_plates("Aeth_Belly", aeth_spine[1:-1], aeth_rx[1:-1], aeth_rz[1:-1],
+                   belly, c, root, count=7)
+    L.dorsal_spines("Aeth_DorsalSpines",
+                    [(0, 1.25 - i * 0.52, 3.05 + (0.12 if i == 0 else -i * 0.04)) for i in range(7)],
+                    [0.36, 0.44, 0.42, 0.38, 0.32, 0.26, 0.20], gold, c, root, lean=0.52)
     # gold chest band
     L.torus("Aeth_Collar", (0, 1.38, 2.55), .62, .035, gold, c, root,
             rot=(PI / 2 - .25, 0, 0), scale=(1.0, 1.0, 1.0), mseg=16, nseg=6)
@@ -422,10 +450,17 @@ def build_nyxara():
     mouth = L.mat("Nyx_Mouth", "#0B0A16", rough=.5)
     tooth = L.M("Nyx_Tooth", "#E8E4FF", rough=.2)
 
-    L.sphere("Nyx_Chest", (0, .55, 2.45), (.72, .85, .8), body, c, root, 20, 10)
-    L.sphere("Nyx_Torso", (0, -.35, 2.3), (.6, 1.35, .62), body, c, root, 20, 10)
-    L.sphere("Nyx_Hips", (0, -1.45, 2.2), (.52, .7, .55), body, c, root, 16, 8)
-    L.sphere("Nyx_BellyLine", (0, -.3, 1.98), (.42, 1.2, .3), belly, c, root, 16, 8)
+    nyx_spine = [(0, -2.05, 2.20), (0, -1.40, 2.24), (0, -0.45, 2.30),
+                 (0, 0.45, 2.46), (0, 1.05, 2.78)]
+    nyx_rx = [0.34, 0.54, 0.52, 0.72, 0.42]
+    nyx_rz = [0.34, 0.56, 0.54, 0.78, 0.44]
+    L.dragon_body("Nyx_Torso", nyx_spine, nyx_rx, nyx_rz, body, c, root,
+                  sides=14, ridge=0.22, keel=0.14)
+    L.belly_plates("Nyx_BellyLine", nyx_spine[1:-1], nyx_rx[1:-1], nyx_rz[1:-1],
+                   belly, c, root, count=7)
+    L.dorsal_spines("Nyx_DorsalSpines",
+                    [(0, 0.65 - i * 0.48, 2.95 - i * 0.08) for i in range(6)],
+                    [0.34, 0.42, 0.38, 0.32, 0.26, 0.20], glow, c, root, lean=0.60)
     # serpentine neck S-curve
     neck = [(0, 1.05, 2.8), (.12, 1.32, 3.24), (.1, 1.28, 3.66),
             (-.06, 1.48, 4.02), (0, 1.72, 4.2)]
@@ -551,11 +586,17 @@ def build_verdanthea():
     mouth = L.mat("Ver_Mouth", "#5A2E33", rough=.6)
     tooth = L.M("Ver_Tooth", "#F5EDD2", rough=.3)
 
-    L.sphere("Ver_Torso", (0, -.25, 2.25), (1.15, 1.55, 1.05), body, c, root, 22, 11)
-    L.sphere("Ver_Chest", (0, .9, 2.48), (1.05, 1.0, 1.05), body, c, root, 20, 10)
-    L.sphere("Ver_Hips", (0, -1.5, 2.2), (1.0, .9, .95), body, c, root, 18, 9)
-    L.sphere("Ver_Belly", (0, -.2, 1.88), (.9, 1.45, .58), belly, c, root, 18, 9)
-    L.sphere("Ver_ChestMoss", (0, 1.38, 2.22), (.7, .45, .58), moss, c, root, 16, 8)
+    ver_spine = [(0, -2.30, 2.20), (0, -1.48, 2.24), (0, -0.45, 2.26),
+                 (0, 0.55, 2.42), (0, 1.28, 2.68), (0, 1.52, 2.84)]
+    ver_rx = [0.42, 0.98, 0.96, 1.08, 0.88, 0.56]
+    ver_rz = [0.40, 0.95, 0.92, 1.08, 0.90, 0.55]
+    L.dragon_body("Ver_Torso", ver_spine, ver_rx, ver_rz, body, c, root,
+                  sides=16, ridge=0.14, keel=0.12)
+    L.belly_plates("Ver_Belly", ver_spine[1:-1], ver_rx[1:-1], ver_rz[1:-1],
+                   belly, c, root, count=7)
+    L.dorsal_spines("Ver_DorsalSpines",
+                    [(0, 1.05 - i * 0.50, 3.10 - i * 0.05) for i in range(6)],
+                    [0.32, 0.38, 0.36, 0.32, 0.26, 0.20], bark, c, root, lean=0.45)
     L.tube("Ver_Neck", [(0, 1.45, 2.82), (0, 1.62, 3.08), (0, 1.74, 3.3)],
            [.55, .48, .44], body, c, root, sides=12)
 
@@ -705,10 +746,14 @@ def build_pyraxis():
     tooth = L.M("Pyr_Tooth", "#F2E3C4", rough=.3)
     horn = L.M("Pyr_Horn", "#3B3340", rough=.3, metallic=.35)
 
-    L.sphere("Pyr_Torso", (0, -.3, 2.7), (1.35, 1.85, 1.25), body, c, root, 24, 12)
-    L.sphere("Pyr_Chest", (0, .95, 3.0), (1.4, 1.15, 1.3), body, c, root, 22, 11)
-    L.sphere("Pyr_Hips", (0, -1.7, 2.5), (1.15, 1.0, 1.1), body, c, root, 20, 10)
-    L.sphere("Pyr_Belly", (0, -.3, 2.35), (1.1, 1.65, .85), belly, c, root, 20, 10)
+    pyr_spine = [(0, -2.55, 2.55), (0, -1.68, 2.58), (0, -0.55, 2.66),
+                 (0, 0.55, 2.92), (0, 1.35, 3.20), (0, 1.75, 3.42)]
+    pyr_rx = [0.54, 1.16, 1.10, 1.40, 1.24, 0.74]
+    pyr_rz = [0.52, 1.12, 1.06, 1.34, 1.20, 0.72]
+    L.dragon_body("Pyr_Torso", pyr_spine, pyr_rx, pyr_rz, body, c, root,
+                  sides=16, ridge=0.20, keel=0.18)
+    L.belly_plates("Pyr_Belly", pyr_spine[1:-1], pyr_rx[1:-1], pyr_rz[1:-1],
+                   belly, c, root, count=8)
     L.tube("Pyr_Neck", [(0, 1.7, 3.4), (0, 2.0, 3.7), (0, 2.15, 3.92)],
            [.72, .62, .56], body, c, root, sides=12)
 
