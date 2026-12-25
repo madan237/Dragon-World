@@ -686,6 +686,7 @@ function HatchVFX.play(position: Vector3, speciesId: string, sizeClass: string?)
 				lifetime = 0.35,
 				drag = 2.0,
 			})
+			Vfx.shards(center, shellColor, math.max(3, math.floor(4 * q)))
 			run.nextCrack = t + math.max(0.35, 0.82 - p * 0.38)
 		end
 	end
@@ -903,6 +904,9 @@ function HatchVFX.play(position: Vector3, speciesId: string, sizeClass: string?)
 				}):Play()
 			end
 
+			if tier >= 3 then
+				Vfx.celebrationBurst(pos, rarityColor)
+			end
 			revealDragon(pos, speciesId, energy, energy2, deepColor, rarityColor, tier, weight, q)
 			task.delay(0.22, function()
 				Sfx.play("dragon_chirp", 0.55)

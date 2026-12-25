@@ -23,6 +23,7 @@ type ZonePreset = {
 	grade: { [string]: any },
 	atmosphere: { [string]: any },
 	bloom: { [string]: any },
+	sunRays: { [string]: any }?,
 }
 
 type EmitterPreset = {
@@ -60,6 +61,7 @@ local PRESETS: { [string]: ZonePreset } = {
 			Intensity = 0.28,
 			Size = 20,
 		},
+		sunRays = { Intensity = 0.10, Spread = 0.72 },
 	},
 	snow = {
 		grade = {
@@ -82,6 +84,138 @@ local PRESETS: { [string]: ZonePreset } = {
 			Size = 20,
 		},
 	},
+	swamp = {
+		grade = {
+			Brightness = 0.01,
+			Contrast = 0.10,
+			Saturation = 0.12,
+			TintColor = Color3.fromRGB(236, 255, 242),
+		},
+		atmosphere = {
+			Density = 0.32,
+			Offset = 0.14,
+			Color = Color3.fromRGB(172, 214, 190),
+			Decay = Color3.fromRGB(96, 134, 114),
+			Glare = 0.24,
+			Haze = 2.4,
+		},
+		bloom = {
+			Threshold = 1.25,
+			Intensity = 0.30,
+			Size = 20,
+		},
+		sunRays = { Intensity = 0.06, Spread = 0.65 },
+	},
+	desert = {
+		grade = {
+			Brightness = 0.03,
+			Contrast = 0.10,
+			Saturation = 0.16,
+			TintColor = Color3.fromRGB(255, 244, 224),
+		},
+		atmosphere = {
+			Density = 0.22,
+			Offset = 0.18,
+			Color = Color3.fromRGB(246, 224, 192),
+			Decay = Color3.fromRGB(196, 158, 112),
+			Glare = 0.42,
+			Haze = 1.7,
+		},
+		bloom = {
+			Threshold = 1.25,
+			Intensity = 0.28,
+			Size = 20,
+		},
+		sunRays = { Intensity = 0.14, Spread = 0.78 },
+	},
+	volcano = {
+		grade = {
+			Brightness = 0.01,
+			Contrast = 0.13,
+			Saturation = 0.18,
+			TintColor = Color3.fromRGB(255, 234, 218),
+		},
+		atmosphere = {
+			Density = 0.34,
+			Offset = 0.12,
+			Color = Color3.fromRGB(214, 154, 126),
+			Decay = Color3.fromRGB(132, 74, 58),
+			Glare = 0.36,
+			Haze = 2.6,
+		},
+		bloom = {
+			Threshold = 1.2,
+			Intensity = 0.36,
+			Size = 22,
+		},
+		sunRays = { Intensity = 0.11, Spread = 0.7 },
+	},
+	crystal = {
+		grade = {
+			Brightness = 0.02,
+			Contrast = 0.11,
+			Saturation = 0.20,
+			TintColor = Color3.fromRGB(248, 236, 255),
+		},
+		atmosphere = {
+			Density = 0.26,
+			Offset = 0.14,
+			Color = Color3.fromRGB(214, 198, 245),
+			Decay = Color3.fromRGB(132, 114, 178),
+			Glare = 0.38,
+			Haze = 1.9,
+		},
+		bloom = {
+			Threshold = 1.2,
+			Intensity = 0.38,
+			Size = 22,
+		},
+		sunRays = { Intensity = 0.12, Spread = 0.72 },
+	},
+	shadow = {
+		grade = {
+			Brightness = -0.02,
+			Contrast = 0.14,
+			Saturation = 0.12,
+			TintColor = Color3.fromRGB(232, 222, 255),
+		},
+		atmosphere = {
+			Density = 0.38,
+			Offset = 0.08,
+			Color = Color3.fromRGB(142, 126, 178),
+			Decay = Color3.fromRGB(72, 58, 108),
+			Glare = 0.2,
+			Haze = 2.8,
+		},
+		bloom = {
+			Threshold = 1.2,
+			Intensity = 0.36,
+			Size = 22,
+		},
+		sunRays = { Intensity = 0.04, Spread = 0.5 },
+	},
+	celestial = {
+		grade = {
+			Brightness = 0.04,
+			Contrast = 0.10,
+			Saturation = 0.18,
+			TintColor = Color3.fromRGB(255, 250, 232),
+		},
+		atmosphere = {
+			Density = 0.22,
+			Offset = 0.12,
+			Color = Color3.fromRGB(224, 232, 255),
+			Decay = Color3.fromRGB(156, 170, 214),
+			Glare = 0.44,
+			Haze = 1.6,
+		},
+		bloom = {
+			Threshold = 1.2,
+			Intensity = 0.38,
+			Size = 24,
+		},
+		sunRays = { Intensity = 0.16, Spread = 0.82 },
+	},
 	divine = {
 		grade = {
 			Brightness = 0.03,
@@ -102,6 +236,7 @@ local PRESETS: { [string]: ZonePreset } = {
 			Intensity = 0.38,
 			Size = 22,
 		},
+		sunRays = { Intensity = 0.16, Spread = 0.8 },
 	},
 }
 
@@ -150,6 +285,84 @@ local EMITTER_PRESETS: { [string]: EmitterPreset } = {
 		lightEmission = 0.25,
 		drag = 0.3,
 	},
+	swamp = {
+		color = ColorSequence.new(Color3.fromRGB(182, 248, 118), Color3.fromRGB(112, 240, 210)),
+		size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(0.5, 0.34), NumberSequenceKeypoint.new(1, 0.08) }),
+		transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.2), NumberSequenceKeypoint.new(0.8, 0.25), NumberSequenceKeypoint.new(1, 1) }),
+		rate = 11,
+		speed = NumberRange.new(1.0, 2.4),
+		lifetime = NumberRange.new(4.0, 6.5),
+		acceleration = Vector3.new(0.4, 0.8, 0.4),
+		spreadAngle = Vector2.new(120, 120),
+		rotSpeed = NumberRange.new(-40, 40),
+		lightEmission = 0.9,
+		drag = 0.8,
+	},
+	desert = {
+		color = ColorSequence.new(Color3.fromRGB(255, 224, 162), Color3.fromRGB(242, 198, 126)),
+		size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.5, 0.38), NumberSequenceKeypoint.new(1, 0.12) }),
+		transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.42), NumberSequenceKeypoint.new(0.8, 0.48), NumberSequenceKeypoint.new(1, 1) }),
+		rate = 12,
+		speed = NumberRange.new(3.5, 6.5),
+		lifetime = NumberRange.new(3.2, 5.0),
+		acceleration = Vector3.new(3.2, -0.8, 0.8),
+		spreadAngle = Vector2.new(55, 55),
+		rotSpeed = NumberRange.new(-45, 45),
+		lightEmission = 0.35,
+		drag = 0.4,
+	},
+	volcano = {
+		color = ColorSequence.new(Color3.fromRGB(255, 164, 72), Color3.fromRGB(255, 78, 38)),
+		size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.18), NumberSequenceKeypoint.new(0.5, 0.36), NumberSequenceKeypoint.new(1, 0.08) }),
+		transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.18, 0.15), NumberSequenceKeypoint.new(0.82, 0.25), NumberSequenceKeypoint.new(1, 1) }),
+		rate = 15,
+		speed = NumberRange.new(2.2, 4.8),
+		lifetime = NumberRange.new(3.2, 5.4),
+		acceleration = Vector3.new(0.8, 3.0, 0.5),
+		spreadAngle = Vector2.new(95, 95),
+		rotSpeed = NumberRange.new(-90, 90),
+		lightEmission = 1.0,
+		drag = 0.5,
+	},
+	crystal = {
+		color = ColorSequence.new(Color3.fromRGB(255, 168, 232), Color3.fromRGB(142, 244, 255)),
+		size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.14), NumberSequenceKeypoint.new(0.5, 0.38), NumberSequenceKeypoint.new(1, 0.08) }),
+		transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.18), NumberSequenceKeypoint.new(0.8, 0.25), NumberSequenceKeypoint.new(1, 1) }),
+		rate = 13,
+		speed = NumberRange.new(1.4, 3.2),
+		lifetime = NumberRange.new(3.8, 6.0),
+		acceleration = Vector3.new(0.3, 1.4, 0.3),
+		spreadAngle = Vector2.new(110, 110),
+		rotSpeed = NumberRange.new(-80, 80),
+		lightEmission = 0.95,
+		drag = 0.6,
+	},
+	shadow = {
+		color = ColorSequence.new(Color3.fromRGB(178, 138, 255), Color3.fromRGB(78, 238, 214)),
+		size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.16), NumberSequenceKeypoint.new(0.5, 0.4), NumberSequenceKeypoint.new(1, 0.1) }),
+		transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.22, 0.25), NumberSequenceKeypoint.new(0.82, 0.32), NumberSequenceKeypoint.new(1, 1) }),
+		rate = 12,
+		speed = NumberRange.new(1.5, 3.0),
+		lifetime = NumberRange.new(4.0, 6.2),
+		acceleration = Vector3.new(0.2, 1.8, 0.2),
+		spreadAngle = Vector2.new(100, 100),
+		rotSpeed = NumberRange.new(-70, 70),
+		lightEmission = 0.85,
+		drag = 0.7,
+	},
+	celestial = {
+		color = ColorSequence.new(Color3.fromRGB(255, 242, 172), Color3.fromRGB(176, 152, 255)),
+		size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.16), NumberSequenceKeypoint.new(0.5, 0.42), NumberSequenceKeypoint.new(1, 0.08) }),
+		transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.16), NumberSequenceKeypoint.new(0.8, 0.24), NumberSequenceKeypoint.new(1, 1) }),
+		rate = 14,
+		speed = NumberRange.new(1.8, 3.8),
+		lifetime = NumberRange.new(3.8, 6.2),
+		acceleration = Vector3.new(0.4, 2.0, 0.4),
+		spreadAngle = Vector2.new(100, 100),
+		rotSpeed = NumberRange.new(-90, 90),
+		lightEmission = 0.95,
+		drag = 0.5,
+	},
 	divine = {
 		color = ColorSequence.new(Color3.fromRGB(255, 232, 148), Color3.fromRGB(238, 196, 255)),
 		size = NumberSequence.new({
@@ -188,6 +401,19 @@ local activeTweens: { Tween } = {}
 local atmospherePart: BasePart? = nil
 local atmosphereEmitter: ParticleEmitter? = nil
 
+local BIOME_ZONE_MAP: { [string]: string } = {
+	snow = "snow",
+	titan = "snow",
+	swamp = "swamp",
+	desert = "desert",
+	volcano = "volcano",
+	crystal = "crystal",
+	thunder = "shadow",
+	shadow = "shadow",
+	celestial = "celestial",
+	empire = "desert",
+}
+
 local function detectZone(pos: Vector3): string
 	local d = pos - Config.DIVINE_REALM_CENTER
 	if (d.X * d.X + d.Z * d.Z) <= DIVINE_RADIUS_SQ and pos.Y >= 860 then
@@ -195,8 +421,9 @@ local function detectZone(pos: Vector3): string
 	end
 	if pos.Z > 0 then
 		local region = Regions.atZ(pos.Z)
-		if region and region.biome == "snow" then
-			return "snow"
+		if region then
+			local mapped = BIOME_ZONE_MAP[region.biome]
+			if mapped then return mapped end
 		end
 	end
 	return "emerald"
@@ -255,7 +482,8 @@ local function applyEmitterPreset(zone: string)
 	emitter.RotSpeed = cfg.rotSpeed
 	emitter.LightEmission = cfg.lightEmission
 	emitter.Drag = cfg.drag
-	emitter.EmissionDirection = (zone == "divine") and Enum.NormalId.Top or Enum.NormalId.Bottom
+	local rising = (zone == "divine" or zone == "volcano" or zone == "shadow" or zone == "celestial" or zone == "swamp")
+	emitter.EmissionDirection = rising and Enum.NormalId.Top or Enum.NormalId.Bottom
 end
 
 local function applyZone(zone: string)
@@ -269,6 +497,7 @@ local function applyZone(zone: string)
 	local grade = Lighting:FindFirstChild("DK_Grade")
 	local atm = Lighting:FindFirstChild("DK_Atmosphere")
 	local bloom = Lighting:FindFirstChild("DK_Bloom")
+	local sunRays = Lighting:FindFirstChild("DK_SunRays")
 
 	if grade and grade:IsA("ColorCorrectionEffect") then
 		tweenTarget(grade, preset.grade)
@@ -278,6 +507,9 @@ local function applyZone(zone: string)
 	end
 	if bloom and bloom:IsA("BloomEffect") then
 		tweenTarget(bloom, preset.bloom)
+	end
+	if sunRays and sunRays:IsA("SunRaysEffect") and preset.sunRays then
+		tweenTarget(sunRays, preset.sunRays)
 	end
 	applyEmitterPreset(zone)
 end
@@ -405,7 +637,8 @@ function BiomeGrade.start()
 					applyZone(zone)
 				end
 				local atmPart = ensureAtmosphere()
-				local yOffset = (zone == "divine") and -3 or 14
+				local rising = (zone == "divine" or zone == "volcano" or zone == "shadow" or zone == "celestial" or zone == "swamp")
+				local yOffset = rising and -3 or 14
 				atmPart.CFrame = CFrame.new(pos.X, pos.Y + yOffset, pos.Z)
 				cullDecorLights(pos)
 			end

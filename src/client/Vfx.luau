@@ -540,41 +540,103 @@ end
 
 -- Dragon auras ----------------------------------------------------------------
 
--- Attach looping elemental sparkles to a dragon rig's invisible root part.
--- Everything is parented to the root, so it is destroyed with the rig.
+-- Attach looping elemental sparkles, mythical star-glint flares (Rare+), and
+-- soft rising flame/mist wisps (Epic+) to a dragon rig's root part. Zero
+-- PointLights or extra BaseParts; everything is destroyed with the rig.
 function Vfx.attachAura(root: BasePart, speciesId: string, opts: { [string]: any }?)
 	if root:FindFirstChild("DK_Aura") then return end
 	local sp = Species.ById[speciesId]
 	if not sp then return end
 	local e = Elements.ById[sp.element]
 	local color = e and e.primary or Color3.fromRGB(255, 196, 81)
+	local accent = (e and e.secondary) or Color3.fromRGB(255, 240, 185)
+	local rarity = Rarities.ById[sp.rarity]
+	local tier = rarity and rarity.tier or 1
 	local o = opts or {}
+	local baseSize = o.size or 0.9
 	local att = Instance.new("Attachment")
 	att.Name = "DK_Aura"
 	att.Position = Vector3.new(0, o.height or 2, 0)
 	att.Parent = root
+
 	local em = Instance.new("ParticleEmitter")
 	em.Name = "DK_AuraEmitter"
 	em.Texture = SPARK
 	em.Color = ColorSequence.new(color, color:Lerp(WHITE, 0.55))
-	em.LightEmission = 0.9
-	em.Rate = o.rate or 7
+	em.LightEmission = 0.95
+	em.LightInfluence = 0
+	em.Rate = o.rate or (6 + math.min(tier, 5))
 	em.Lifetime = NumberRange.new(0.7, 1.4)
 	em.Speed = NumberRange.new(1.2, 3.2)
 	em.SpreadAngle = Vector2.new(140, 140)
 	em.Acceleration = Vector3.new(0, 3.5, 0)
 	em.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, o.size or 0.9),
-		NumberSequenceKeypoint.new(0.4, (o.size or 0.9) * 0.65),
+		NumberSequenceKeypoint.new(0, baseSize),
+		NumberSequenceKeypoint.new(0.4, baseSize * 0.65),
 		NumberSequenceKeypoint.new(1, 0),
 	})
 	em.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.35),
+		NumberSequenceKeypoint.new(0, 0.3),
 		NumberSequenceKeypoint.new(0.7, 0.1),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	em.ZOffset = 1
 	em.Parent = att
+
+	-- Rare+ star-glint shimmer: crisp white-hot star flares along the body.
+	if tier >= 3 then
+		local glint = Instance.new("ParticleEmitter")
+		glint.Name = "DK_AuraGlint"
+		glint.Texture = SPARK
+		glint.Color = ColorSequence.new(WHITE, accent:Lerp(WHITE, 0.35))
+		glint.LightEmission = 1
+		glint.LightInfluence = 0
+		glint.Rate = math.clamp(2 + tier, 3, 8)
+		glint.Lifetime = NumberRange.new(0.35, 0.65)
+		glint.Speed = NumberRange.new(0.4, 1.4)
+		glint.SpreadAngle = Vector2.new(180, 180)
+		glint.RotSpeed = NumberRange.new(-90, 90)
+		glint.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.15),
+			NumberSequenceKeypoint.new(0.35, baseSize * (1.25 + (tier - 3) * 0.18)),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		glint.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.15),
+			NumberSequenceKeypoint.new(0.45, 0),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		glint.ZOffset = 2
+		glint.Parent = att
+	end
+
+	-- Epic+ rising elemental flame/mist wisp trail (zero lights).
+	if tier >= 4 then
+		local wisp = Instance.new("ParticleEmitter")
+		wisp.Name = "DK_AuraWisp"
+		wisp.Texture = FIRE
+		wisp.Color = ColorSequence.new(accent, color)
+		wisp.LightEmission = 0.85
+		wisp.LightInfluence = 0
+		wisp.Rate = math.clamp(3 + (tier - 3) * 2, 4, 9)
+		wisp.Lifetime = NumberRange.new(0.65, 1.15)
+		wisp.Speed = NumberRange.new(0.8, 2.2)
+		wisp.SpreadAngle = Vector2.new(95, 95)
+		wisp.Acceleration = Vector3.new(0, 2.8, 0)
+		wisp.Drag = 1.5
+		wisp.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, baseSize * 0.7),
+			NumberSequenceKeypoint.new(0.5, baseSize * 1.15),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		wisp.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.72),
+			NumberSequenceKeypoint.new(0.35, 0.45),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		wisp.ZOffset = 0.5
+		wisp.Parent = att
+	end
 end
 
 -- Simple world one-shots -----------------------------------------------------
@@ -813,6 +875,88 @@ local function baseCast(position: Vector3, color: Color3)
 	Vfx.burst(position + Vector3.new(0, 3, 0), color, { count = 26, speedMin = 10, speedMax = 26 })
 end
 
+-- Brief PixelFX-style wind-up telegraph: inward-contracting flash ring before
+-- the main impact fires, giving every power a crisp anticipate -> release beat.
+function Vfx.windupCharge(position: Vector3, color: Color3, radius: number?)
+	local r = radius or 4.5
+	local part = Instance.new("Part")
+	part.Shape = Enum.PartType.Cylinder
+	part.Size = Vector3.new(0.28, r * 2.2, r * 2.2)
+	part.CFrame = CFrame.new(position + Vector3.new(0, 0.35, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Material = Enum.Material.Neon
+	part.Color = color:Lerp(WHITE, 0.45)
+	part.Transparency = 0.25
+	part.Parent = Workspace
+	Debris:AddItem(part, 0.2)
+	TweenService:Create(part, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		Size = Vector3.new(0.28, 0.6, 0.6),
+		Transparency = 1,
+	}):Play()
+end
+
+-- Radial glowing ground fissures + kicked-up debris chunks around an impact
+-- point (8-step VFX juice pattern; all parts unshadowed and Debris-cleaned).
+function Vfx.groundCracks(position: Vector3, color: Color3, count: number?, radius: number?)
+	local n = count or 6
+	local rad = radius or 7
+	local folder = effectFolder("DK_VfxCracks", 1.35)
+	local baseY = position.Y + 0.14
+	for i = 1, n do
+		local angle = (i / n) * math.pi * 2 + (math.random() - 0.5) * 0.35
+		local length = rad * (0.65 + (i % 3) * 0.22)
+		local cf = CFrame.new(position.X, baseY, position.Z) * CFrame.Angles(0, angle, 0) * CFrame.new(0, 0, -length * 0.5)
+		local crack = makePart(folder, Vector3.new(0.28, 0.12, 0.4), cf, color, Enum.Material.Neon)
+		crack.Transparency = 0.1
+		TweenService:Create(crack, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Size = Vector3.new(0.28, 0.12, length),
+		}):Play()
+		task.delay(0.55, function()
+			if crack.Parent then
+				TweenService:Create(crack, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+					Transparency = 1,
+				}):Play()
+			end
+		end)
+	end
+	-- Small kicked-up debris chunks.
+	for i = 1, math.min(n, 6) do
+		local a = (i / n) * math.pi * 2 + 0.2
+		local s = 0.45 + math.random() * 0.45
+		local startPos = Vector3.new(position.X + math.cos(a) * 1.4, baseY + 0.4, position.Z + math.sin(a) * 1.4)
+		local endPos = Vector3.new(position.X + math.cos(a) * (rad * 0.75), baseY + 2.6 + math.random() * 2.2, position.Z + math.sin(a) * (rad * 0.75))
+		local chunk = makePart(folder, Vector3.new(s, s * 0.75, s), CFrame.new(startPos), color:Lerp(Color3.fromRGB(92, 86, 82), 0.55), Enum.Material.Slate)
+		TweenService:Create(chunk, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			CFrame = CFrame.new(endPos) * CFrame.Angles(math.random() * 5, math.random() * 5, math.random() * 5),
+			Transparency = 1,
+		}):Play()
+	end
+end
+
+-- Celebratory golden star-glint & multi-color confetti fountain for rare
+-- hatches, milestones, and Colosseum victories.
+function Vfx.celebrationBurst(position: Vector3, accentColor: Color3?)
+	local accent = accentColor or GOLD
+	local palette = { GOLD, WHITE, accent, Color3.fromRGB(80, 232, 255) }
+	for i, col in palette do
+		task.delay((i - 1) * 0.05, function()
+			Vfx.burst(position + Vector3.new(0, 3.2 + (i - 1) * 0.5, 0), col, {
+				count = 16,
+				speedMin = 10,
+				speedMax = 28,
+				size = 1.05,
+				lifetime = 0.95,
+				drag = 1.6,
+			})
+		end)
+	end
+	Vfx.ring(position + Vector3.new(0, 0.8, 0), GOLD, 4.5, { duration = 0.85, grow = 5 })
+end
+
 -- The juice ladder (docs/VFX_REFERENCES.md): after the main shape, fan smaller
 -- copies around the impact and leave ambient particles in the air, so an
 -- effect keeps living for a second instead of vanishing in one frame.
@@ -904,7 +1048,11 @@ function Vfx.power(powerId: string, position: Vector3, opts: { isLocal: boolean?
 	local dir = viewFacingDir()
 	local top = position + Vector3.new(0, 4, 0)
 
+	-- Crisp wind-up telegraph ring before the signature burst.
+	Vfx.windupCharge(position, color, 4.6)
+
 	if powerId == "ember_dash" then
+		Vfx.groundCracks(position, Color3.fromRGB(255, 113, 56), 6, 7.5)
 		Vfx.slash(top, dir, Color3.fromRGB(255, 113, 56), { radius = 11, width = 4, span = math.rad(170), sweep = 1.8, drift = 4 })
 		Vfx.slash(top, dir, Color3.fromRGB(255, 196, 81), { radius = 8, width = 3, span = math.rad(140), roll = 0.5, sweep = -1.6, drift = 4 })
 		Vfx.pillar(position, Color3.fromRGB(255, 120, 50), 34, 3.4, 0.7)
@@ -967,6 +1115,7 @@ function Vfx.power(powerId: string, position: Vector3, opts: { isLocal: boolean?
 		Vfx.coreFlash(top, aqua, 4, 0.28)
 	elseif powerId == "stone_skin" then
 		local amber = Color3.fromRGB(217, 162, 92)
+		Vfx.groundCracks(position, amber, 7, 8.5)
 		Vfx.ring(position + Vector3.new(0, 0.8, 0), amber, 8, { duration = 0.9, grow = 5 })
 		Vfx.ring(position + Vector3.new(0, 1.2, 0), Color3.fromRGB(140, 103, 67), 5, { duration = 1.05, grow = 4 })
 		Vfx.shards(position + Vector3.new(0, 1.5, 0), Color3.fromRGB(160, 125, 90), 14)
@@ -974,6 +1123,7 @@ function Vfx.power(powerId: string, position: Vector3, opts: { isLocal: boolean?
 		Vfx.pillar(position, amber, 24, 3.0, 0.7)
 		Vfx.coreFlash(top, amber, 4.4, 0.28)
 	elseif powerId == "storm_call" then
+		Vfx.groundCracks(position, Color3.fromRGB(244, 228, 85), 6, 8)
 		for i = 1, 5 do
 			local delay = (i - 1) * 0.06
 			local boltColor = i % 2 == 0 and Color3.fromRGB(244, 228, 85) or Color3.fromRGB(139, 123, 255)
@@ -992,6 +1142,7 @@ function Vfx.power(powerId: string, position: Vector3, opts: { isLocal: boolean?
 		Vfx.coreFlash(top, Color3.fromRGB(244, 228, 85), 6, 0.3)
 		if isLocal then Vfx.flash(Color3.fromRGB(230, 225, 255), 0.5, 0.3) end
 	elseif powerId == "crystal_ward" then
+		Vfx.groundCracks(position, Color3.fromRGB(140, 244, 255), 6, 7.5)
 		Vfx.slash(top, dir, Color3.fromRGB(255, 134, 216), { radius = 10, width = 3.6, span = math.rad(160), sweep = 2.0 })
 		Vfx.slash(top, dir, Color3.fromRGB(140, 244, 255), { radius = 10, width = 3.6, span = math.rad(160), roll = 1.2, sweep = -2.0 })
 		Vfx.shards(position + Vector3.new(0, 2, 0), Color3.fromRGB(255, 160, 230), 10)
@@ -1144,6 +1295,8 @@ function Vfx.arenaClash(p: any)
 	Vfx.burst(top, color, { count = big and 44 or 24, speedMin = 10, speedMax = big and 34 or 24 })
 	Vfx.ring(impact + Vector3.new(0, 1.0, 0), color, big and 10 or 6, { duration = big and 0.85 or 0.6, grow = big and 5 or 4 })
 	if big then
+		Vfx.groundCracks(impact, color, 6, 8.5)
+		Vfx.shards(top, color, 10)
 		Vfx.slash(top, dir, WHITE, {
 			radius = 10.5,
 			width = 4.5,
@@ -1179,6 +1332,8 @@ function Vfx.arenaFinish(p: any)
 	Vfx.burst(position + Vector3.new(0, 5, 0), color, { count = 60, speedMin = 14, speedMax = 40, size = 1.5 })
 	Vfx.lightning(position, color)
 	Vfx.lightning(position, color)
+	Vfx.groundCracks(position, color, 8, 10)
+	Vfx.celebrationBurst(position, color)
 	Vfx.fan(position, color, 6)
 	Vfx.ambience(position, color, "motes")
 	if Vfx.near(position, 200) then
