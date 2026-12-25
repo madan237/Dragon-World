@@ -330,6 +330,10 @@ function HUD.build()
 	-- CoreUISafeInsets keeps the HUD clear of the Roblox topbar on every device
 	-- (GetGuiInset reports 58px on the emulated phone). The 70px bottom offset
 	-- and side margins keep controls clear of the notch and home indicator.
+	local playerGui = localPlayer:WaitForChild("PlayerGui")
+	if playerGui:IsA("PlayerGui") then
+		playerGui.ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
+	end
 	gui = new("ScreenGui", {
 		Name = "DK_HUD",
 		ResetOnSpawn = false,
@@ -337,7 +341,7 @@ function HUD.build()
 		ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		DisplayOrder = 10,
-	}, localPlayer:WaitForChild("PlayerGui"))
+	}, playerGui)
 	root = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, gui)
 
 	-- Top bar: 3 compact content-fit currency pills (GOLD, EGGS, TROPHY).
@@ -1279,7 +1283,6 @@ function HUD.build()
 	}, panelCard)
 	new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, panelBody)
 
-	local lastGeometry = ""
 
 	-- Responsive, de-cluttered layout: compact top pills, slim 4-button left
 	-- column + MORE drawer, single non-stacking top banner, and slim bottom
@@ -1389,12 +1392,15 @@ function HUD.build()
 		if narrow then
 			dashY = math.min(dashY, -98) -- clear the centred stats bar
 		end
+		local tightTouch = UserInputService.TouchEnabled and h <= 360
+		local actionStep = tightTouch and 44 or 52
+		local slowStep = tightTouch and 88 or 112
 		sprintButton.AnchorPoint = Vector2.new(0, 1)
 		sprintButton.Position = UDim2.new(1, -142, 1, dashY)
 		actionButton.AnchorPoint = Vector2.new(0, 1)
-		actionButton.Position = UDim2.new(1, -142, 1, dashY - 52)
+		actionButton.Position = UDim2.new(1, -142, 1, dashY - actionStep)
 		slowModeButton.AnchorPoint = Vector2.new(0, 1)
-		slowModeButton.Position = UDim2.new(1, -118, 1, dashY - 112)
+		slowModeButton.Position = UDim2.new(1, -118, 1, dashY - slowStep)
 		stats.AnchorPoint = Vector2.new(0.5, 1)
 		stats.Position = UDim2.new(0.5, 0, 1, -14)
 		cargoFrame.AnchorPoint = Vector2.new(0.5, 1)
@@ -1435,22 +1441,6 @@ function HUD.build()
 		end
 		runButtons.AnchorPoint = Vector2.new(0.5, 1)
 		runButtons.Position = UDim2.new(0.5, 0, 1, -16)
-		-- Studio-only: log real HUD geometry to diagnose bottom-edge clipping.
-		if game:GetService("RunService"):IsStudio() then
-			local cam = workspace.CurrentCamera
-			local inset = game:GetService("GuiService"):GetGuiInset()
-			local geometry = string.format(
-				"[DK HUD] viewport=%s guiPos=%s guiSize=%s inset=%s",
-				tostring(cam and cam.ViewportSize),
-				tostring(gui.AbsolutePosition),
-				tostring(gui.AbsoluteSize),
-				tostring(inset)
-			)
-			if geometry ~= lastGeometry then
-				lastGeometry = geometry
-				print(geometry)
-			end
-		end
 		runBanner.Size = narrow and UDim2.fromOffset(180, 54) or (compact and UDim2.fromOffset(190, 54) or UDim2.fromOffset(230, 62))
 		runBanner.Position = narrow and UDim2.fromScale(0.5, 0.32) or (compact and UDim2.fromScale(0.5, 0.28) or UDim2.fromScale(0.5, 0.22))
 	end
